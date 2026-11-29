@@ -205,7 +205,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('shows a loading indicator while the profile is read',
+  testWidgets('shows the catalog while the header waits for the profile',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -241,27 +241,28 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(find.text('Categories'), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.text('Categories'), findsOneWidget);
 
     storage.release();
     await tester.pumpAndSettle();
 
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(find.text('Hello, Malak'), findsOneWidget);
   });
 
   testWidgets('explains a failed load and retries on demand', (tester) async {
     final storage = await pumpHome(tester, failRead: true);
 
-    expect(find.text("We couldn't load your home screen"), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('Retry loading your name'), findsOneWidget);
+    expect(find.text('Categories'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
 
     storage.failRead = false;
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Try again'));
+    await tester.tap(find.text('Retry loading your name'));
     await tester.pumpAndSettle();
 
-    expect(find.text("We couldn't load your home screen"), findsNothing);
+    expect(find.text('Retry loading your name'), findsNothing);
     expect(find.text('Hello, Malak'), findsOneWidget);
   });
 

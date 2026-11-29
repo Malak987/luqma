@@ -78,6 +78,19 @@ class MenuItemListingState extends Equatable {
   final Failure? nextPageFailure;
   final bool stale;
 
+  /// Keep all loaded pages visible while retrying the first page.
+  MenuItemListingState forRefresh({required bool stale}) =>
+      MenuItemListingState._(
+          status: status,
+          items: items,
+          byId: byId,
+          pageNumber: pageNumber,
+          totalPages: totalPages,
+          totalCount: totalCount,
+          hasPreviousPage: hasPreviousPage,
+          hasNextPage: hasNextPage,
+          stale: stale);
+
   /// Footer-only changes reuse the same immutable list reference.
   MenuItemListingState withPagination({bool loading = false, Failure? error}) =>
       MenuItemListingState._(

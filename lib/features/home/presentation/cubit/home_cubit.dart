@@ -40,6 +40,7 @@ class HomeCubit extends Cubit<HomeState> {
 
   Future<void>? _categoriesRequest;
   Future<void>? _restaurantsRequest;
+  int _restaurantGeneration = 0;
 
   Future<void> load() async {
     if (isClosed || state.isLoading || state.status == HomeStatus.loaded) {
@@ -61,6 +62,12 @@ class HomeCubit extends Cubit<HomeState> {
       _loadProfile(),
       loadCategories(forceRefresh: cached != null),
     ]);
+  }
+
+  Future<void> retryProfile() async {
+    if (isClosed || state.status != HomeStatus.failure) return;
+    emit(state.copyWith(status: HomeStatus.loading, clearFailure: true));
+    await _loadProfile();
   }
 
   Future<void> _loadProfile() async {
@@ -131,20 +138,19 @@ class HomeCubit extends Cubit<HomeState> {
           clearCategoriesFailure: true,
         ),
       );
+      final currentCategoryId =
+          RestaurantCategoryResolver.resolve(immutable)?.id;
+      final categoryChanged = previousCategoryId?.toLowerCase() !=
+          currentCategoryId?.toLowerCase();
+      if (categoryChanged) {
+        _restaurantGeneration++;
+        _restaurantsRequest = null;
+      }
+      final preview = loadRestaurants(forceRefresh: categoryChanged);
       try {
         await _categoryCache?.writeMainCategories(immutable);
       } catch (_) {}
-      final currentCategoryId =
-          RestaurantCategoryResolver.resolve(immutable)?.id;
-      if (previousCategoryId?.toLowerCase() !=
-          currentCategoryId?.toLowerCase()) {
-        final previousRequest = _restaurantsRequest;
-        if (previousRequest != null) await previousRequest;
-        if (isClosed) return;
-        await loadRestaurants(forceRefresh: true);
-      } else {
-        await loadRestaurants();
-      }
+      await preview;
     } on FailureException catch (error) {
       if (isClosed) return;
       if (hasSnapshot) {
@@ -207,15 +213,16 @@ class HomeCubit extends Cubit<HomeState> {
       ));
       return Future<void>.value();
     }
+    final generation = _restaurantGeneration;
     return _restaurantsRequest =
-        _fetchRestaurants(category.id).whenComplete(() {
-      _restaurantsRequest = null;
+        _fetchRestaurants(category.id, generation).whenComplete(() {
+      if (generation == _restaurantGeneration) _restaurantsRequest = null;
     });
   }
 
   Future<void> retryRestaurants() => loadRestaurants(forceRefresh: true);
 
-  Future<void> _fetchRestaurants(String mainCategoryId) async {
+  Future<void> _fetchRestaurants(String mainCategoryId, int generation) async {
     emit(state.copyWith(
       restaurantsStatus: HomeRestaurantsStatus.loading,
       clearRestaurantsFailure: true,
@@ -231,11 +238,7 @@ class HomeCubit extends Cubit<HomeState> {
           pageSize: pageSize,
         ),
       );
-      if (isClosed ||
-          RestaurantCategoryResolver.resolve(state.categories)
-                  ?.id
-                  .toLowerCase() !=
-              mainCategoryId.toLowerCase()) return;
+      if (isClosed || generation != _restaurantGeneration) return;
       final stores = List<Store>.unmodifiable(page.items);
       emit(state.copyWith(
         restaurants: stores,
@@ -245,13 +248,13 @@ class HomeCubit extends Cubit<HomeState> {
         clearRestaurantsFailure: true,
       ));
     } on FailureException catch (error) {
-      if (isClosed) return;
+      if (isClosed || generation != _restaurantGeneration) return;
       emit(state.copyWith(
         restaurantsStatus: HomeRestaurantsStatus.error,
         restaurantsFailure: error.failure,
       ));
     } catch (error) {
-      if (isClosed) return;
+      if (isClosed || generation != _restaurantGeneration) return;
       emit(state.copyWith(
         restaurantsStatus: HomeRestaurantsStatus.error,
         restaurantsFailure: Failure(

@@ -11,6 +11,7 @@ import '../models/menu_category_model.dart';
 class CategorySnapshotCacheImpl implements CategorySnapshotCache {
   CategorySnapshotCacheImpl(this._preferences);
   final SharedPreferences _preferences;
+  Future<void> _mainWrite = Future<void>.value();
   static const _mainKey = 'catalog_categories_v1_main';
   static const _menuPrefix = 'catalog_categories_v1_menu_';
 
@@ -31,7 +32,14 @@ class CategorySnapshotCacheImpl implements CategorySnapshotCache {
       _read(_mainKey, (value) => MainCategoryModel.fromJson(value).toDomain());
 
   @override
-  Future<void> writeMainCategories(List<HomeCategory> categories) async {
+  Future<void> writeMainCategories(List<HomeCategory> categories) {
+    final write = _mainWrite.then((_) => _persistMainCategories(categories));
+    // A failed write must not block subsequent snapshots.
+    _mainWrite = write.catchError((Object _) {});
+    return write;
+  }
+
+  Future<void> _persistMainCategories(List<HomeCategory> categories) async {
     final values = categories
         .map((x) => <String, Object?>{
               'id': x.id,

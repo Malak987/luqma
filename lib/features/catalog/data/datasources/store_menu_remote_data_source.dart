@@ -54,8 +54,7 @@ class StoreMenuRemoteDataSourceImpl implements StoreMenuRemoteDataSource {
       return parse(response.data);
     } on DioException catch (error) {
       debugPrint('[catalog] GET $path -> ${error.type} '
-          'status=${error.response?.statusCode} body=${error.response?.data} '
-          'err=${error.error}');
+          'status=${error.response?.statusCode}');
       throw _mapError(error);
     } on RemoteException {
       rethrow;
