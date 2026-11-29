@@ -35,6 +35,15 @@ class PasswordResetCubit extends Cubit<PasswordResetState> {
 
   DateTime? _cooldownEndsAt;
 
+  /// Bumped whenever a session ends.
+  ///
+  /// A request that was already in flight when the session ended belongs to the
+  /// account that has just been signed out. Without this counter its result
+  /// would still be written into the state after [clearCachedEmail] had already
+  /// wiped that account's address, putting it straight back where the next
+  /// account can see it.
+  int _sessionGeneration = 0;
+
   /// Whole seconds remaining before another reset code can be requested.
   /// Starts at zero, because — unlike email verification — no code has been
   /// sent yet when the user first reaches the Forgot screen.
@@ -64,6 +73,8 @@ class PasswordResetCubit extends Cubit<PasswordResetState> {
       return;
     }
 
+    final generation = _sessionGeneration;
+
     emit(
       state.copyWith(
         status: PasswordResetStatus.inFlight,
@@ -76,24 +87,30 @@ class PasswordResetCubit extends Cubit<PasswordResetState> {
     try {
       final result = await _forgotPasswordUseCase(email: email);
       if (!isClosed) {
+        // The email really was sent, so the cooldown starts even when the rest
+        // of the result is discarded because the session ended while this was
+        // in flight. The cooldown carries no account data, so keeping it cannot
+        // leak anything, and dropping it would leave one send uncovered.
         _cooldownEndsAt = _now().add(_requestCooldown);
-        emit(
-          state.copyWith(
-            status: PasswordResetStatus.codeSent,
-            message: result.message,
-            lastAction: action,
-            email: email.trim(),
-            clearFailure: true,
-            clearPending: true,
-          ),
-        );
+        if (generation == _sessionGeneration) {
+          emit(
+            state.copyWith(
+              status: PasswordResetStatus.codeSent,
+              message: result.message,
+              lastAction: action,
+              email: email.trim(),
+              clearFailure: true,
+              clearPending: true,
+            ),
+          );
+        }
       }
     } on FailureException catch (error) {
-      if (!isClosed) {
+      if (!isClosed && generation == _sessionGeneration) {
         emit(_failureState(error.failure, action));
       }
     } catch (_) {
-      if (!isClosed) {
+      if (!isClosed && generation == _sessionGeneration) {
         // Never surface the raw error text.
         emit(
           _failureState(
@@ -117,6 +134,8 @@ class PasswordResetCubit extends Cubit<PasswordResetState> {
       return;
     }
 
+    final generation = _sessionGeneration;
+
     emit(
       state.copyWith(
         status: PasswordResetStatus.inFlight,
@@ -132,7 +151,7 @@ class PasswordResetCubit extends Cubit<PasswordResetState> {
         otp: otp,
         newPassword: newPassword,
       );
-      if (!isClosed) {
+      if (!isClosed && generation == _sessionGeneration) {
         emit(
           state.copyWith(
             status: PasswordResetStatus.resetDone,
@@ -144,11 +163,11 @@ class PasswordResetCubit extends Cubit<PasswordResetState> {
         );
       }
     } on FailureException catch (error) {
-      if (!isClosed) {
+      if (!isClosed && generation == _sessionGeneration) {
         emit(_failureState(error.failure, PasswordResetAction.reset));
       }
     } catch (_) {
-      if (!isClosed) {
+      if (!isClosed && generation == _sessionGeneration) {
         // Never surface the raw error: it can contain the OTP or password.
         emit(
           _failureState(
@@ -182,6 +201,34 @@ class PasswordResetCubit extends Cubit<PasswordResetState> {
         clearFailure: true,
         clearMessage: true,
         clearPending: true,
+      ),
+    );
+  }
+
+  /// Drops the address this cubit cached, for use when a session ends.
+  ///
+  /// This cubit is a singleton, so the address one account used would otherwise
+  /// still be sitting in [PasswordResetState.email] when the next account signs
+  /// in on the same device — and the Reset screen falls back to exactly that
+  /// field when it is opened without a route argument.
+  ///
+  /// The cooldown is deliberately left alone, and [requestCooldownRemaining]
+  /// keeps reporting it. Resetting it on logout would make the only rate limit
+  /// this client has trivially bypassable: logging out and back in costs
+  /// nothing, so a caller could cycle accounts to send unlimited reset emails.
+  /// The cost of keeping it is bounded — at most 60 seconds, visible as a live
+  /// countdown on both reset screens — and it cannot outlive the process.
+  void clearCachedEmail() {
+    // Discard anything still in flight before wiping the state, so a late
+    // result cannot re-write the previous account's address.
+    _sessionGeneration++;
+    emit(
+      state.copyWith(
+        status: PasswordResetStatus.idle,
+        clearFailure: true,
+        clearMessage: true,
+        clearPending: true,
+        email: '',
       ),
     );
   }

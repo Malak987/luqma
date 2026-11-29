@@ -97,6 +97,12 @@ class _MapLocationPickerViewState extends State<_MapLocationPickerView> {
   bool _isProgrammaticMove = false;
   LatLng? _pendingCameraLatLng;
 
+  /// How long our own camera animation counts as "programmatic", so its idle
+  /// callback is not read back as a user move. A timer rather than a bare
+  /// delayed callback, so it can be cancelled when the route goes away.
+  static const Duration _programmaticMoveWindow = Duration(milliseconds: 500);
+  Timer? _programmaticMoveTimer;
+
   // Keep last isDark to avoid redundant style updates.
   bool? _lastIsDark;
 
@@ -109,8 +115,28 @@ class _MapLocationPickerViewState extends State<_MapLocationPickerView> {
 
   @override
   void dispose() {
-    _mapController?.dispose();
+    // The controller belongs to MapLibreMap, which disposes it in its own
+    // dispose(). Children unmount before their parent, so by the time this
+    // runs the controller has already been torn down: calling dispose on it
+    // here is exactly what threw
+    // "A MapLibreMapController was used after being disposed".
+    // Drop the reference and stop anything still in flight instead.
+    _programmaticMoveTimer?.cancel();
+    _mapController = null;
     super.dispose();
+  }
+
+  /// The controller, but only while [MapLibreMap] still owns it.
+  ///
+  /// The widget builds the controller and disposes it, so a reference to one it
+  /// has already torn down must never be used. The map leaves the tree while
+  /// this state stays mounted — while the picker is loading, when the style
+  /// failed to load, or when the test seam replaces it — and every operation on
+  /// a disposed controller throws.
+  MapLibreMapController? get _liveController {
+    final controller = _mapController;
+    if (controller == null || controller.isDisposed) return null;
+    return controller;
   }
 
   /// Determines if the platform configuration is missing (for graceful error).
@@ -156,18 +182,17 @@ class _MapLocationPickerViewState extends State<_MapLocationPickerView> {
         _lastIsDark = isDark;
         _styleLoadingFailed = false;
       });
-      // If controller already exists, update its style without recreating.
-      if (_mapController != null && _lastIsDark != null) {
-        // MapLibre style can be updated via setting styleString; controller
-        // will handle reload. As fallback, try controller.setStyle if available.
-        try {
-          // ignore: avoid_dynamic_calls
-          await (_mapController as dynamic).setStyle(loaded);
-        } catch (_) {
-          // Fallback: widget will rebuild with new styleString
-        }
-      } else {
-        _lastIsDark = isDark;
+      // If the controller already exists, update its style without recreating
+      // the map: MapLibreMap reads styleString only when it builds, so the
+      // running map has to be told about the new one explicitly. When the map
+      // is not in the tree there is nothing to tell, and the next one picks the
+      // new style up from styleString when it is built.
+      final controller = _liveController;
+      if (controller == null) return;
+      try {
+        await controller.setStyle(loaded);
+      } catch (_) {
+        // The map left the tree while the style was loading. Nothing to apply.
       }
     } catch (_) {
       if (!mounted) return;
@@ -178,11 +203,12 @@ class _MapLocationPickerViewState extends State<_MapLocationPickerView> {
   }
 
   Future<void> _moveCamera(LocationCoordinates coords) async {
-    final controller = _mapController;
+    final controller = _liveController;
     if (controller == null) return;
     if (!mounted) return;
+    _programmaticMoveTimer?.cancel();
+    _isProgrammaticMove = true;
     try {
-      _isProgrammaticMove = true;
       final zoom = coords.isDeviceDetected
           ? MapLibreConfig.gpsZoom
           : MapLibreConfig.fallbackZoom;
@@ -195,12 +221,21 @@ class _MapLocationPickerViewState extends State<_MapLocationPickerView> {
     } catch (_) {
       // Controller may not be attached yet (e.g., in tests with fake builder)
     } finally {
-      Future.delayed(const Duration(milliseconds: 500), () {
+      // Our own animation must not be read back as a user move. The timer is
+      // cancelled in dispose, so it can never fire into a dead state.
+      _programmaticMoveTimer = Timer(_programmaticMoveWindow, () {
+        if (!mounted) return;
         _isProgrammaticMove = false;
       });
     }
   }
 
+  /// Receives the controller [MapLibreMap] built for us.
+  ///
+  /// This is a reference, not ownership: the widget that created the controller
+  /// disposes it, and it hands out a new one whenever the map is rebuilt (the
+  /// picker reloads its location on every entry). Nothing here may dispose it,
+  /// and every use goes through [_liveController].
   void _onMapCreated(MapLibreMapController controller, bool isDark) {
     _mapController = controller;
     _lastIsDark = isDark;
@@ -246,8 +281,9 @@ class _MapLocationPickerViewState extends State<_MapLocationPickerView> {
       });
     }
 
-    // Theme sync without recreating controller — update style if brightness changed.
-    if (_mapController != null && _lastIsDark != isDark) {
+    // Theme sync without recreating controller — update style if brightness
+    // changed and the map is still there to update.
+    if (_liveController != null && _lastIsDark != isDark) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _updateStyleIfNeeded(isDark);
       });
@@ -631,7 +667,7 @@ class _MapLocationPickerViewState extends State<_MapLocationPickerView> {
             _pendingCameraLatLng = position.target;
           },
           onCameraIdle: () {
-            if (_isProgrammaticMove) return;
+            if (!mounted || _isProgrammaticMove) return;
             final pending = _pendingCameraLatLng;
             if (pending == null) return;
             context.read<MapPickerCubit>().onMapMoved(pending);

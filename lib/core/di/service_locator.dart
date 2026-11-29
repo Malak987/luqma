@@ -10,6 +10,12 @@ import '../../features/address/domain/repositories/address_snapshot_cache.dart';
 import '../../features/address/domain/usecases/create_address_use_case.dart';
 import '../../features/address/domain/usecases/get_my_addresses_use_case.dart';
 import '../../features/address/domain/usecases/update_address_use_case.dart';
+import '../../features/account/data/datasources/profile_remote_data_source.dart';
+import '../../features/account/data/repositories/profile_repository_impl.dart';
+import '../../features/account/domain/repositories/profile_repository.dart';
+import '../../features/account/domain/usecases/get_profile_use_case.dart';
+import '../../features/account/domain/usecases/update_profile_use_case.dart';
+import '../../features/account/presentation/cubit/profile_cubit.dart';
 import '../../features/location/data/datasources/geolocator_location_data_source.dart';
 import '../../features/location/data/repositories/location_repository_impl.dart';
 import '../../features/location/domain/repositories/location_repository.dart';
@@ -315,7 +321,59 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
     sl.registerLazySingleton<AuthSessionCubit>(
       () => AuthSessionCubit(
         secureStorageService: sl<SecureStorageService>(),
-        onSessionCleared: () => sl<AddressSnapshotCache>().clear(),
+        onSessionCleared: () async {
+          await sl<AddressSnapshotCache>().clear();
+          // Per-account state that these singletons outlive: without this the
+          // next account to sign in on this device would briefly see the
+          // previous user's profile, or be offered the previous user's address
+          // on the Reset screen.
+          if (sl.isRegistered<ProfileCubit>()) {
+            sl<ProfileCubit>().reset();
+          }
+          if (sl.isRegistered<PasswordResetCubit>()) {
+            sl<PasswordResetCubit>().clearCachedEmail();
+          }
+        },
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------
+  // Account - Profile
+  // ------------------------------------------------------------
+
+  if (!sl.isRegistered<ProfileRemoteDataSource>()) {
+    sl.registerLazySingleton<ProfileRemoteDataSource>(
+      () => ProfileRemoteDataSourceImpl(sl<DioClient>()),
+    );
+  }
+
+  if (!sl.isRegistered<ProfileRepository>()) {
+    sl.registerLazySingleton<ProfileRepository>(
+      () => ProfileRepositoryImpl(sl<ProfileRemoteDataSource>()),
+    );
+  }
+
+  if (!sl.isRegistered<GetProfileUseCase>()) {
+    sl.registerLazySingleton<GetProfileUseCase>(
+      () => GetProfileUseCase(sl<ProfileRepository>()),
+    );
+  }
+
+  if (!sl.isRegistered<UpdateProfileUseCase>()) {
+    sl.registerLazySingleton<UpdateProfileUseCase>(
+      () => UpdateProfileUseCase(sl<ProfileRepository>()),
+    );
+  }
+
+  // A singleton, not a factory: the account tab, the edit screen and the
+  // in-app password reset all need the same freshly-loaded profile, and a
+  // per-page instance would mean one GET per screen for the same data.
+  if (!sl.isRegistered<ProfileCubit>()) {
+    sl.registerLazySingleton<ProfileCubit>(
+      () => ProfileCubit(
+        getProfileUseCase: sl<GetProfileUseCase>(),
+        updateProfileUseCase: sl<UpdateProfileUseCase>(),
       ),
     );
   }

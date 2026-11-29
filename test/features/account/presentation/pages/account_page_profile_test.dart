@@ -1,0 +1,321 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:luqma_app/core/error/failures.dart';
+import 'package:luqma_app/core/localization/app_localizations.dart';
+import 'package:luqma_app/core/presentation/cubit/app_settings_cubit.dart';
+import 'package:luqma_app/core/routing/app_routes.dart';
+import 'package:luqma_app/core/storage/preferences_storage_service.dart';
+import 'package:luqma_app/core/theme/app_theme.dart';
+import 'package:luqma_app/features/account/domain/entities/profile_draft.dart';
+import 'package:luqma_app/features/account/domain/entities/user_profile.dart';
+import 'package:luqma_app/features/account/presentation/cubit/profile_cubit.dart';
+import 'package:luqma_app/features/account/presentation/cubit/profile_state.dart';
+import 'package:luqma_app/features/account/presentation/pages/account_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+const _email = 'someone@example.test';
+
+UserProfile _profile({bool emailConfirmed = true}) => UserProfile(
+      id: 'id',
+      name: 'Luqma User',
+      email: _email,
+      phoneNumber: '+20349378080',
+      address: '1 Probe Street',
+      role: 'User',
+      emailConfirmed: emailConfirmed,
+      isArchived: false,
+      createdAt: DateTime.utc(2026, 11, 28),
+    );
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+
+  testWidgets('shows the profile loaded from GetProfile', (tester) async {
+    await _pumpAccount(tester, _FakeProfileCubit(profile: _profile()));
+
+    expect(find.text('Luqma User'), findsOneWidget);
+    expect(find.text(_email), findsWidgets,
+        reason: 'the hero and the email card both show the account address');
+    expect(find.text('+20349378080'), findsOneWidget);
+    expect(find.text('1 Probe Street'), findsOneWidget);
+    expect(find.text('Email verified'), findsOneWidget);
+    expect(find.text('Member since'), findsOneWidget);
+    expect(find.text('2026-11-28'), findsOneWidget);
+  });
+
+  testWidgets('shows a not-verified badge instead of claiming confirmation',
+      (tester) async {
+    await _pumpAccount(
+      tester,
+      _FakeProfileCubit(profile: _profile(emailConfirmed: false)),
+    );
+
+    expect(find.text('Email not verified'), findsOneWidget);
+    expect(find.text('Email verified'), findsNothing);
+  });
+
+  testWidgets('shows a loading state before the profile arrives', (tester) async {
+    await _pumpAccount(tester, _FakeProfileCubit());
+
+    expect(find.text('Loading your profile'), findsOneWidget);
+    expect(find.text('Currently unavailable'), findsWidgets);
+  });
+
+  testWidgets('shows a retryable error when the profile fails to load',
+      (tester) async {
+    // Arm the failure before the page's first load runs.
+    final cubit = _FakeProfileCubit(profile: _profile());
+    cubit.failNextLoad();
+    await _pumpAccount(tester, cubit);
+
+    expect(
+      find.textContaining('Your profile could not be loaded'),
+      findsOneWidget,
+    );
+    expect(find.text('Currently unavailable'), findsWidgets);
+
+    // A retry that succeeds replaces the error with the profile.
+    cubit.load();
+    await _settle(tester);
+    expect(find.textContaining('Your profile could not be loaded'), findsNothing);
+    expect(find.text('Luqma User'), findsOneWidget);
+  });
+
+  testWidgets('retry button re-requests the profile', (tester) async {
+    final cubit = _FakeProfileCubit(profile: _profile());
+    cubit.failNextLoad();
+    await _pumpAccount(tester, cubit);
+
+    cubit.loadCalls = 0;
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Retry'));
+    await _settle(tester);
+
+    expect(cubit.loadCalls, 1);
+    expect(find.text('Luqma User'), findsOneWidget);
+  });
+
+  testWidgets('edit profile action opens the edit route', (tester) async {
+    await _pumpAccount(tester, _FakeProfileCubit(profile: _profile()));
+
+    await _tapTile(tester, 'account_edit_profile_tile');
+    await _settle(tester);
+
+    expect(find.text('edit-profile-stub'), findsOneWidget);
+  });
+
+  testWidgets('change password action opens the in-app reset route',
+      (tester) async {
+    await _pumpAccount(tester, _FakeProfileCubit(profile: _profile()));
+
+    await _tapTile(tester, 'account_change_password_tile');
+    await _settle(tester);
+
+    expect(find.text('change-password-stub'), findsOneWidget);
+  });
+
+  testWidgets('adopts the profile the edit screen pops back', (tester) async {
+    final cubit = _FakeProfileCubit(profile: _profile());
+    await _pumpAccount(tester, cubit);
+
+    await _tapTile(tester, 'account_edit_profile_tile');
+    await _settle(tester);
+    expect(find.text('edit-profile-stub'), findsOneWidget);
+
+    // The stub stands in for EditProfilePage: it pops the record the server
+    // actually stored, which is what the real page does after a save.
+    await tester.tap(find.text('pop-edit-result'));
+    await _settle(tester);
+
+    expect(cubit.adopted, isNotNull);
+    expect(cubit.adopted!.email, _email);
+    // The tab keeps showing the account once the edit route is gone.
+    expect(find.byType(AccountPage), findsOneWidget);
+    expect(find.text('Luqma User'), findsOneWidget);
+  });
+
+  testWidgets('renders without a profile cubit in the tree', (tester) async {
+    // A widget test that pumps the page on its own must not crash: the tab
+    // degrades to placeholders instead.
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('en'),
+        home: const Scaffold(body: AccountPage()),
+      ),
+    );
+    await _settle(tester);
+
+    expect(find.byType(AccountPage), findsOneWidget);
+    expect(find.text('Currently unavailable'), findsWidgets);
+    expect(find.text('Loading your profile'), findsNothing);
+  });
+
+  testWidgets('keeps working in Arabic and dark mode', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final preferences = PreferencesStorageService(
+      await SharedPreferences.getInstance(),
+    );
+
+    await tester.pumpWidget(
+      BlocProvider<ProfileCubit>.value(
+        value: _FakeProfileCubit(profile: _profile()),
+        child: BlocProvider<AppSettingsCubit>(
+          create: (_) =>
+              AppSettingsCubit(preferencesStorageService: preferences),
+          child: MaterialApp(
+            theme: AppTheme.dark,
+            locale: const Locale('ar'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const Directionality(
+              textDirection: TextDirection.rtl,
+              child: Scaffold(body: AccountPage()),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('حسابي'), findsOneWidget);
+    expect(find.text(_email), findsWidgets);
+  });
+}
+
+Future<void> _tapTile(WidgetTester tester, String key) async {
+  await tester.ensureVisible(find.byKey(Key(key)));
+  await _settle(tester);
+  await tester.tap(find.byKey(Key(key)));
+}
+
+/// Bounded settle: the profile loading state animates a progress indicator
+/// forever, so `pumpAndSettle` would time out.
+Future<void> _settle(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pump();
+}
+
+Future<void> _pumpAccount(
+  WidgetTester tester,
+  ProfileCubit profileCubit,
+) async {
+  await tester.binding.setSurfaceSize(const Size(800, 2000));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+
+  final settings = AppSettingsCubit(
+    preferencesStorageService:
+        PreferencesStorageService(await SharedPreferences.getInstance()),
+  );
+  addTearDown(settings.close);
+  addTearDown(profileCubit.close);
+
+  await tester.pumpWidget(
+    MultiBlocProvider(
+      providers: <BlocProvider<dynamic>>[
+        BlocProvider<ProfileCubit>.value(value: profileCubit),
+        BlocProvider<AppSettingsCubit>.value(value: settings),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.light,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('en'),
+        onGenerateRoute: (settings) {
+          if (settings.name == AppRoutes.editProfile) {
+            return MaterialPageRoute<UserProfile?>(
+              settings: settings,
+              builder: (context) => Scaffold(
+                body: Column(
+                  children: <Widget>[
+                    const Text('edit-profile-stub'),
+                    ElevatedButton(
+                      onPressed: () =>
+                          Navigator.of(context).pop<UserProfile?>(_profile()),
+                      child: const Text('pop-edit-result'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+          if (settings.name == AppRoutes.changePassword) {
+            return MaterialPageRoute<void>(
+              settings: settings,
+              builder: (_) =>
+                  const Scaffold(body: Text('change-password-stub')),
+            );
+          }
+          return null;
+        },
+        home: const Scaffold(body: AccountPage()),
+      ),
+    ),
+  );
+  await _settle(tester);
+}
+
+/// A cubit that behaves like the real one for the states the page renders,
+/// without any Dio call.
+class _FakeProfileCubit extends Cubit<ProfileState>
+    implements ProfileCubit {
+  _FakeProfileCubit({UserProfile? profile})
+      : _profile = profile,
+        super(const ProfileState.initial());
+
+  UserProfile? _profile;
+  bool _failNext = false;
+  int loadCalls = 0;
+  UserProfile? adopted;
+
+  @override
+  Future<void> load() async {
+    loadCalls++;
+    emit(state.copyWith(status: ProfileStatus.loading, clearFailure: true));
+    await Future<void>.value();
+    if (_failNext) {
+      _failNext = false;
+      emit(state.copyWith(
+        status: ProfileStatus.failure,
+        failure: const Failure(FailureCode.network),
+      ));
+      return;
+    }
+    if (_profile != null) {
+      emit(state.copyWith(
+        status: ProfileStatus.ready,
+        profile: _profile,
+        clearFailure: true,
+      ));
+    }
+  }
+
+  void failNextLoad() => _failNext = true;
+
+  @override
+  void showProfile(UserProfile profile) {
+    _profile = profile;
+    adopted = profile;
+    emit(state.copyWith(
+      status: ProfileStatus.ready,
+      profile: profile,
+      clearFailure: true,
+    ));
+  }
+
+  @override
+  Future<void> update(ProfileDraft draft) async {}
+
+  @override
+  void clearSaveFailure() {}
+
+  @override
+  void reset() {}
+}

@@ -1,106 +1,205 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/di/service_locator.dart';
+import '../../../../core/localization/app_localizations.dart';
+import '../../../../core/routing/app_router.dart';
+import '../../../../core/routing/app_routes.dart';
 import '../../../../core/storage/secure_storage_service.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/app_section_feedback.dart';
 import '../../../address/domain/entities/address.dart';
 import '../../../address/presentation/cubit/address_setup_cubit.dart';
 import '../../../address/presentation/cubit/address_setup_state.dart';
 import '../../../address/presentation/widgets/address_manager_sheet.dart';
 import '../../../../core/presentation/cubit/app_settings_cubit.dart';
-import '../../../../core/presentation/cubit/app_settings_state.dart';
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_spacing.dart';
+import '../../domain/entities/user_profile.dart';
+import '../cubit/profile_cubit.dart';
+import '../cubit/profile_state.dart';
 import '../../../authentication/presentation/cubit/auth_session_cubit.dart';
 
-/// Account tab: language, theme and signing out. These controls used to live in
-/// the home header; they belong with the account, so Home stays focused.
-class AccountPage extends StatelessWidget {
+/// Account tab: the signed-in user's profile, its editing, and preferences.
+///
+/// The profile itself comes from `GET /api/Account/GetProfile`. When no
+/// [ProfileCubit] is reachable — a widget test that pumps this page on its own,
+/// for instance — the page degrades to the name held in secure storage and
+/// "currently unavailable" placeholders, exactly as it did before the profile
+/// feature existed.
+class AccountPage extends StatefulWidget {
   const AccountPage({super.key});
+
+  @override
+  State<AccountPage> createState() => _AccountPageState();
+}
+
+class _AccountPageState extends State<AccountPage> {
+  ProfileCubit? _profileCubit;
+
+  @override
+  void initState() {
+    super.initState();
+    _profileCubit = _resolveProfileCubit();
+    // A refresh on every visit keeps the displayed profile honest: the email
+    // shown here is the one the in-app password reset will use.
+    _profileCubit?.load();
+  }
+
+  /// Prefers a cubit already in the tree, then the composition root, then
+  /// nothing. Never throws: an absent profile feature must not break the tab.
+  ProfileCubit? _resolveProfileCubit() {
+    try {
+      return context.read<ProfileCubit>();
+    } catch (_) {
+      // Not provided above this page.
+    }
+    try {
+      return sl<ProfileCubit>();
+    } catch (_) {
+      // Dependency injection is not configured (isolated widget tests).
+      return null;
+    }
+  }
+
+  @override
+  void dispose() {
+    super.dispose();
+  }
+
+  Future<void> _openEditProfile() async {
+    final cubit = _profileCubit;
+    if (cubit == null) {
+      return;
+    }
+    final updated = await AppRouter.pushNamed<UserProfile>(
+      context,
+      AppRoutes.editProfile,
+    );
+    // The edit screen pops the authoritative record the server stored, so the
+    // tab can adopt it without a second request.
+    if (updated != null && mounted) {
+      cubit.showProfile(updated);
+    }
+  }
+
+  void _openChangePassword() {
+    AppRouter.pushNamed<void>(context, AppRoutes.changePassword);
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final colors =
-        theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
+    final cubit = _profileCubit;
 
+    // One BlocBuilder drives the whole tab, so the hero reacts to the profile
+    // arriving exactly like the cards below it do.
+    if (cubit == null) {
+      return _scaffold(context, _content(context, l10n, null, null));
+    }
+    return BlocBuilder<ProfileCubit, ProfileState>(
+      bloc: cubit,
+      builder: (context, state) =>
+          _scaffold(context, _content(context, l10n, cubit, state)),
+    );
+  }
+
+  Widget _scaffold(BuildContext context, Widget content) {
+    final colors = Theme.of(context).extension<AppSemanticColors>() ??
+        AppSemanticColors.light;
     return ColoredBox(
       color: colors.background,
       child: SafeArea(
         bottom: false,
-        child: ListView(
-          children: <Widget>[
-            _ProfileHero(),
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _SectionTitle(l10n.account.overview),
-                    const SizedBox(height: AppSpacing.sm),
-                    Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                              child: _OverviewCard(
-                                  icon: Icons.phone_outlined,
-                                  title: l10n.account.phone,
-                                  value: l10n.account.unavailable)),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(child: _ProfileAddressCard()),
-                        ]),
-                    const SizedBox(height: AppSpacing.lg),
-                    _SectionTitle(l10n.account.accountSection),
-                    const SizedBox(height: AppSpacing.sm),
-                    _DisabledProfileAction(
-                        icon: Icons.person_outline,
-                        title: l10n.account.editProfile),
-                    const SizedBox(height: AppSpacing.xs),
-                    _DisabledProfileAction(
-                        icon: Icons.lock_outline,
-                        title: l10n.account.changePassword),
-                    const SizedBox(height: AppSpacing.lg),
-                    _SectionTitle(l10n.account.appearance),
-                    const SizedBox(height: AppSpacing.sm),
-                    BlocSelector<AppSettingsCubit, AppSettingsState, Locale>(
-                      selector: (state) => state.locale,
-                      builder: (context, locale) => _AccountTile(
-                        key: const Key('account_language_tile'),
-                        icon: Icons.language,
-                        title: l10n.common.language,
-                        subtitle: l10n.account.languageSubtitle,
-                        trailing: Text(
-                            locale.languageCode == 'ar'
-                                ? l10n.common.languageArabic
-                                : l10n.common.languageEnglish,
-                            style: theme.textTheme.labelLarge
-                                ?.copyWith(color: colors.link)),
-                        onTap: context.read<AppSettingsCubit>().toggleLocale,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    BlocSelector<AppSettingsCubit, AppSettingsState, ThemeMode>(
-                      selector: (state) => state.themeMode,
-                      builder: (context, mode) => _ThemeTile(
-                          mode: mode,
-                          onChanged:
-                              context.read<AppSettingsCubit>().setThemeMode),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    _AccountTile(
-                      key: const Key('account_logout_tile'),
-                      icon: Icons.logout,
-                      title: l10n.account.logout,
-                      destructive: true,
-                      onTap: () => _confirmLogout(context),
-                    ),
-                  ]),
-            ),
-          ],
-        ),
+        child: content,
       ),
+    );
+  }
+
+  bool _hasSettingsCubit(BuildContext context) =>
+      context.findAncestorWidgetOfExactType<BlocProvider<AppSettingsCubit>>() !=
+      null;
+
+  Widget _content(
+    BuildContext context,
+    AppLocalizations l10n,
+    ProfileCubit? cubit,
+    ProfileState? state,
+  ) {
+    final theme = Theme.of(context);
+    final colors =
+        theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
+
+    return ListView(
+      children: <Widget>[
+        _ProfileHero(
+          name: state?.profile?.name,
+          email: state?.profile?.email,
+        ),
+        Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _SectionTitle(l10n.account.overview),
+              const SizedBox(height: AppSpacing.sm),
+              if (cubit == null || state == null)
+                _OverviewFallback(l10n: l10n)
+              else
+                _OverviewSection(
+                  state: state,
+                  l10n: l10n,
+                  onRetry: cubit.load,
+                ),
+              const SizedBox(height: AppSpacing.lg),
+              _SectionTitle(l10n.account.accountSection),
+              const SizedBox(height: AppSpacing.sm),
+              _AccountTile(
+                key: const Key('account_edit_profile_tile'),
+                icon: Icons.person_outline,
+                title: l10n.account.editProfile,
+                subtitle: l10n.account.editProfileSubtitle,
+                onTap: _openEditProfile,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              _AccountTile(
+                key: const Key('account_change_password_tile'),
+                icon: Icons.lock_outline,
+                title: l10n.account.changePassword,
+                subtitle: l10n.account.changePasswordSubtitle,
+                onTap: _openChangePassword,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              _SectionTitle(l10n.account.appearance),
+              const SizedBox(height: AppSpacing.sm),
+              // The appearance controls need the settings cubit. When the tab
+              // is pumped without one (a widget test on its own) they are left
+              // out rather than throwing.
+              if (_hasSettingsCubit(context)) ...<Widget>[
+                _LanguageTile(
+                  l10n: l10n,
+                  labelStyle: theme.textTheme.labelLarge?.copyWith(
+                    color: colors.link,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                _ThemeTile(
+                  onChanged: (mode) =>
+                      context.read<AppSettingsCubit>().setThemeMode(mode),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.lg),
+              _AccountTile(
+                key: const Key('account_logout_tile'),
+                icon: Icons.logout,
+                title: l10n.account.logout,
+                destructive: true,
+                onTap: () => _confirmLogout(context),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -139,17 +238,206 @@ class AccountPage extends StatelessWidget {
   }
 }
 
+/// The profile cards, driven by the cubit.
+///
+/// Loading, load failure and a loaded profile each get their own presentation;
+/// a save failure never clears the cards, because the profile on screen is
+/// still the one the server last reported.
+class _OverviewSection extends StatelessWidget {
+  const _OverviewSection({
+    required this.state,
+    required this.l10n,
+    required this.onRetry,
+  });
+
+  final ProfileState state;
+  final AppLocalizations l10n;
+  final Future<void> Function() onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    if (state.hasLoadFailure) {
+      return AppSectionFeedback(
+        icon: Icons.cloud_off_outlined,
+        message: l10n.account.profileLoadFailed,
+        action: _RetryButton(label: l10n.account.retry, onRetry: onRetry),
+      );
+    }
+
+    final profile = state.profile;
+    if (profile == null) {
+      return AppSectionFeedback(
+        icon: Icons.person_outline,
+        message: l10n.account.profileLoading,
+        loading: true,
+      );
+    }
+
+    final copy = l10n.account;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(
+              child: _OverviewCard(
+                icon: Icons.mail_outline,
+                title: copy.email,
+                value: profile.hasEmail ? profile.email : copy.unavailable,
+                badge: profile.hasEmail
+                    ? _EmailStatusBadge(
+                        verified: profile.emailConfirmed,
+                        verifiedLabel: copy.emailVerified,
+                        unverifiedLabel: copy.emailNotVerified,
+                      )
+                    : null,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: _OverviewCard(
+                icon: Icons.phone_outlined,
+                title: copy.phone,
+                value:
+                    profile.hasPhoneNumber ? profile.phoneNumber : copy.unavailable,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(
+              child: _OverviewCard(
+                icon: Icons.home_outlined,
+                title: copy.address,
+                value: profile.hasAddress ? profile.address : copy.unavailable,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            const Expanded(child: _ProfileAddressCard()),
+          ],
+        ),
+        if (profile.createdAt != null) ...<Widget>[
+          const SizedBox(height: AppSpacing.sm),
+          _OverviewCard(
+            icon: Icons.event_outlined,
+            title: copy.memberSince,
+            value: _formatDate(profile.createdAt!),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Shown when no profile cubit could be resolved, so the tab still renders.
+class _OverviewFallback extends StatelessWidget {
+  const _OverviewFallback({required this.l10n});
+
+  final AppLocalizations l10n;
+
+  @override
+  Widget build(BuildContext context) {
+    final copy = l10n.account;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Expanded(
+          child: _OverviewCard(
+            icon: Icons.phone_outlined,
+            title: copy.phone,
+            value: copy.unavailable,
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        const Expanded(child: _ProfileAddressCard()),
+      ],
+    );
+  }
+}
+
+class _RetryButton extends StatelessWidget {
+  const _RetryButton({required this.label, required this.onRetry});
+
+  final String label;
+  final Future<void> Function() onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppButton(text: label, onPressed: onRetry);
+  }
+}
+
+class _EmailStatusBadge extends StatelessWidget {
+  const _EmailStatusBadge({
+    required this.verified,
+    required this.verifiedLabel,
+    required this.unverifiedLabel,
+  });
+
+  final bool verified;
+  final String verifiedLabel;
+  final String unverifiedLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors =
+        theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
+    final tint = verified ? colors.accent : colors.mutedText;
+
+    return Semantics(
+      label: verified ? verifiedLabel : unverifiedLabel,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(
+            verified ? Icons.verified_outlined : Icons.error_outline,
+            size: 14,
+            color: tint,
+          ),
+          const SizedBox(width: AppSpacing.xxs),
+          Flexible(
+            child: Text(
+              verified ? verifiedLabel : unverifiedLabel,
+              style: theme.textTheme.labelSmall?.copyWith(color: tint),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Formats a date for display without pulling in a localization package.
+String _formatDate(DateTime value) {
+  final utc = value.toUtc();
+  final month = utc.month.toString().padLeft(2, '0');
+  final day = utc.day.toString().padLeft(2, '0');
+  return '${utc.year}-$month-$day';
+}
+
 class _ProfileHero extends StatefulWidget {
+  const _ProfileHero({this.name, this.email});
+
+  /// Values come from the loaded profile; `null` falls back to secure storage.
+  final String? name;
+  final String? email;
+
   @override
   State<_ProfileHero> createState() => _ProfileHeroState();
 }
 
 class _ProfileHeroState extends State<_ProfileHero> {
-  late final Future<String?> _name;
+  late final Future<String?> _storedName;
+
   @override
   void initState() {
     super.initState();
-    _name = sl.isRegistered<SecureStorageService>()
+    _storedName = sl.isRegistered<SecureStorageService>()
         ? sl<SecureStorageService>().getUserName().catchError((_) => null)
         : Future<String?>.value(null);
   }
@@ -160,13 +448,15 @@ class _ProfileHeroState extends State<_ProfileHero> {
         AppSemanticColors.light;
     final copy = AppLocalizations.of(context).account;
     final theme = Theme.of(context);
+
     return Container(
       padding: const EdgeInsets.fromLTRB(
           AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.xl),
       decoration: BoxDecoration(
-          color: colors.primary,
-          borderRadius:
-              const BorderRadius.vertical(bottom: Radius.circular(30))),
+        color: colors.primary,
+        borderRadius:
+            const BorderRadius.vertical(bottom: Radius.circular(30)),
+      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(copy.title,
             style: theme.textTheme.headlineSmall?.copyWith(
@@ -177,11 +467,14 @@ class _ProfileHeroState extends State<_ProfileHero> {
                 theme.textTheme.bodyMedium?.copyWith(color: colors.onPrimary)),
         const SizedBox(height: AppSpacing.lg),
         FutureBuilder<String?>(
-            future: _name,
+            future: _storedName,
             builder: (context, snapshot) {
-              final name = snapshot.data?.trim();
-              final displayName =
-                  name == null || name.isEmpty ? copy.unavailable : name;
+              final stored = snapshot.data?.trim();
+              final fromProfile = widget.name?.trim();
+              final displayName = (fromProfile != null && fromProfile.isNotEmpty)
+                  ? fromProfile
+                  : (stored == null || stored.isEmpty ? copy.unavailable : stored);
+              final displayEmail = widget.email?.trim();
               return Container(
                 padding: const EdgeInsets.all(AppSpacing.md),
                 decoration: BoxDecoration(
@@ -197,10 +490,23 @@ class _ProfileHeroState extends State<_ProfileHero> {
                           color: colors.onPrimary, size: 32)),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
-                      child: Text(displayName,
+                      child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(displayName,
                           style: theme.textTheme.titleLarge?.copyWith(
                               color: colors.onPrimary,
-                              fontWeight: FontWeight.w800))),
+                              fontWeight: FontWeight.w800)),
+                      if (displayEmail != null && displayEmail.isNotEmpty)
+                        ...<Widget>[
+                          const SizedBox(height: AppSpacing.xxs),
+                          Text(displayEmail,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                  color:
+                                      colors.onPrimary.withValues(alpha: .85))),
+                        ],
+                    ],
+                  )),
                 ]),
               );
             }),
@@ -226,10 +532,12 @@ class _OverviewCard extends StatelessWidget {
       {required this.icon,
       required this.title,
       required this.value,
-      this.onTap});
+      this.onTap,
+      this.badge});
   final IconData icon;
   final String title, value;
   final VoidCallback? onTap;
+  final Widget? badge;
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).extension<AppSemanticColors>() ??
@@ -264,12 +572,18 @@ class _OverviewCard extends StatelessWidget {
                             .textTheme
                             .bodySmall
                             ?.copyWith(color: colors.mutedText)),
+                    if (badge != null) ...<Widget>[
+                      const SizedBox(height: AppSpacing.xs),
+                      badge!,
+                    ],
                   ]),
             )));
   }
 }
 
 class _ProfileAddressCard extends StatelessWidget {
+  const _ProfileAddressCard();
+
   @override
   Widget build(BuildContext context) {
     final copy = AppLocalizations.of(context).account;
@@ -279,17 +593,19 @@ class _ProfileAddressCard extends StatelessWidget {
     } catch (_) {
       cubit = null;
     }
-    if (cubit == null)
+    if (cubit == null) {
       return _OverviewCard(
-          icon: Icons.location_on_outlined,
-          title: copy.address,
-          value: copy.unavailable);
+        icon: Icons.location_on_outlined,
+        title: copy.deliveryAddress,
+        value: copy.unavailable,
+      );
+    }
     return BlocSelector<AddressSetupCubit, AddressSetupState, Address?>(
       bloc: cubit,
       selector: (state) => state.selectedAddress,
       builder: (context, address) => _OverviewCard(
           icon: Icons.location_on_outlined,
-          title: copy.address,
+          title: copy.deliveryAddress,
           value: address == null
               ? copy.unavailable
               : [address.title, address.city]
@@ -300,59 +616,24 @@ class _ProfileAddressCard extends StatelessWidget {
   }
 }
 
-class _DisabledProfileAction extends StatelessWidget {
-  const _DisabledProfileAction({required this.icon, required this.title});
-  final IconData icon;
-  final String title;
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<AppSemanticColors>() ??
-        AppSemanticColors.light;
-    return Semantics(
-        enabled: false,
-        child: Opacity(
-            opacity: .65,
-            child: Container(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              decoration: BoxDecoration(
-                  color: colors.surface,
-                  border: Border.all(color: colors.border),
-                  borderRadius: BorderRadius.circular(16)),
-              child: Row(children: [
-                Icon(icon, color: colors.mutedText),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                      Text(title),
-                      Text(AppLocalizations.of(context).account.unavailable,
-                          style: Theme.of(context).textTheme.bodySmall)
-                    ])),
-                Icon(
-                    Directionality.of(context) == TextDirection.rtl
-                        ? Icons.chevron_left
-                        : Icons.chevron_right,
-                    color: colors.mutedText)
-              ]),
-            )));
-  }
-}
-
+/// Theme picker. Reads the settings cubit when it is in the tree; when it is
+/// not (a widget test pumping this page on its own) the row simply does not
+/// render, so the page degrades instead of throwing.
 class _ThemeTile extends StatelessWidget {
-  const _ThemeTile({required this.mode, required this.onChanged});
+  const _ThemeTile({required this.onChanged});
 
-  final ThemeMode mode;
   final ValueChanged<ThemeMode> onChanged;
 
   @override
   Widget build(BuildContext context) {
+    final cubit = context.watch<AppSettingsCubit>();
     final l10n = AppLocalizations.of(context).common;
     final theme = Theme.of(context);
     final colors =
         theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
 
     return Container(
+      key: const Key('account_theme_tile'),
       padding: const EdgeInsets.all(AppSpacing.sm),
       decoration: BoxDecoration(
         color: colors.surface,
@@ -375,7 +656,7 @@ class _ThemeTile extends StatelessWidget {
             child: SegmentedButton<ThemeMode>(
               key: const Key('account_theme_selector'),
               showSelectedIcon: false,
-              selected: <ThemeMode>{mode},
+              selected: <ThemeMode>{cubit.state.themeMode},
               onSelectionChanged: (selection) => onChanged(selection.first),
               segments: <ButtonSegment<ThemeMode>>[
                 ButtonSegment<ThemeMode>(
@@ -395,6 +676,33 @@ class _ThemeTile extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Language row. Reads the settings cubit, so it is only built when one is in
+/// the tree.
+class _LanguageTile extends StatelessWidget {
+  const _LanguageTile({required this.l10n, required this.labelStyle});
+
+  final AppLocalizations l10n;
+  final TextStyle? labelStyle;
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = context.watch<AppSettingsCubit>();
+    return _AccountTile(
+      key: const Key('account_language_tile'),
+      icon: Icons.language,
+      title: l10n.common.language,
+      subtitle: l10n.account.languageSubtitle,
+      trailing: Text(
+        cubit.state.locale.languageCode == 'ar'
+            ? l10n.common.languageArabic
+            : l10n.common.languageEnglish,
+        style: labelStyle,
+      ),
+      onTap: cubit.toggleLocale,
     );
   }
 }
