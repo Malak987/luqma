@@ -121,11 +121,12 @@ class StoreMenuCubit extends Cubit<StoreMenuState> {
   Future<void> _fetchCategories(String storeId, int generation) async {
     final hasSnapshot = state.categories.status == MenuStatus.success ||
         state.categories.status == MenuStatus.empty;
+    final memory = _getCategories.snapshot(storeId);
     if (!hasSnapshot) {
       emit(state.copyWith(
           categories: MenuCategoryState(
               status: MenuStatus.loading, items: state.categories.items)));
-    } else if (_getCategories.snapshot(storeId)?.fresh == false) {
+    } else if (memory?.fresh == false) {
       emit(state.copyWith(
           categories: MenuCategoryState(
               status: state.categories.status,
@@ -133,7 +134,9 @@ class StoreMenuCubit extends Cubit<StoreMenuState> {
               stale: true)));
     }
     try {
-      final categories = await _getCategories(storeId);
+      // The memory repository stores normalized, store-scoped categories.
+      final cached = memory?.fresh == true ? memory!.value : null;
+      final categories = cached ?? await _getCategories(storeId);
       if (!_currentCategoryRequest(storeId, generation)) return;
       final selected = state.filters.menuCategoryId;
       final removed = selected != null &&
@@ -144,11 +147,13 @@ class StoreMenuCubit extends Cubit<StoreMenuState> {
               status:
                   categories.isEmpty ? MenuStatus.empty : MenuStatus.success,
               items: categories)));
-      try {
-        await _categoryCache?.writeMenuCategories(storeId, categories);
-      } catch (_) {}
+      if (cached == null) {
+        try {
+          await _categoryCache?.writeMenuCategories(storeId, categories);
+        } catch (_) {}
+      }
       if (!_currentCategoryRequest(storeId, generation)) return;
-      if (removed)
+      if (removed && state.filters.menuCategoryId == selected)
         await _reloadProducts(filters: state.filters.withCategory(null));
     } on FailureException catch (error) {
       _categoriesFailed(storeId, generation, error.failure);
@@ -189,7 +194,7 @@ class StoreMenuCubit extends Cubit<StoreMenuState> {
         filters: filters ?? state.filters,
         pageNumber: _paging.firstPage,
         pageSize: _paging.pageSize);
-    if (_initialRequest == query && state.products.status == MenuStatus.loading)
+    if (_initialRequest == query)
       return;
     final generation = ++_productGeneration;
     _initialRequest = query;
@@ -199,7 +204,7 @@ class StoreMenuCubit extends Cubit<StoreMenuState> {
         (state.products.status == MenuStatus.success ||
             state.products.status == MenuStatus.empty);
     final old = sameQuery
-        ? _retained(state.products,
+        ? state.products.forRefresh(
             stale: snapshot?.fresh == false || state.products.stale)
         : snapshot == null
             ? null
@@ -210,6 +215,9 @@ class StoreMenuCubit extends Cubit<StoreMenuState> {
     try {
       final page = await _getItems(query);
       if (isClosed || generation != _productGeneration) return;
+      // A fresh snapshot for a new listing was already indexed and emitted.
+      if (!sameQuery && snapshot?.fresh == true &&
+          identical(snapshot!.value, page)) return;
       emit(state.copyWith(products: _listing(page)));
     } on FailureException catch (error) {
       _productsFailed(generation, error.failure);
@@ -242,18 +250,6 @@ class StoreMenuCubit extends Cubit<StoreMenuState> {
               status: MenuStatus.failure, failure: failure)));
     }
   }
-
-  MenuItemListingState _retained(MenuItemListingState current,
-          {required bool stale}) =>
-      MenuItemListingState(
-          status: current.status,
-          items: current.items,
-          pageNumber: current.pageNumber,
-          totalPages: current.totalPages,
-          totalCount: current.totalCount,
-          hasPreviousPage: current.hasPreviousPage,
-          hasNextPage: current.hasNextPage,
-          stale: stale);
 
   MenuItemListingState _listing(CatalogPage<MenuItem> page,
       {bool stale = false}) {

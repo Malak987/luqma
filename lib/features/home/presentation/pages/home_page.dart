@@ -8,9 +8,7 @@ import '../../../../core/routing/app_router.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/routing/catalog_route_arguments.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_sizes.dart';
 import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/widgets/app_button.dart';
 import '../../domain/entities/home_ad_banner.dart';
 import '../cubit/home_cubit.dart';
 import '../cubit/home_state.dart';
@@ -72,7 +70,6 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  static const double _errorActionWidth = 220;
   Timer? _categoryRefreshTimer;
 
   @override
@@ -111,7 +108,15 @@ class _HomePageState extends State<HomePage> {
           body: Column(
             children: <Widget>[
               _buildHomeAppBar(context, state),
-              Expanded(child: _bodyFor(context, state)),
+              if (state.isLoading)
+                const LinearProgressIndicator()
+              else if (state.hasFailure)
+                TextButton.icon(
+                  onPressed: context.read<HomeCubit>().retryProfile,
+                  icon: const Icon(Icons.refresh),
+                  label: Text(AppLocalizations.of(context).home.retryProfileName),
+                ),
+              Expanded(child: _buildContent(context, state)),
             ],
           ),
         );
@@ -140,22 +145,6 @@ class _HomePageState extends State<HomePage> {
         AppLocalizations.of(context).home.searchUnavailable,
       ),
     );
-  }
-
-  Widget _bodyFor(BuildContext context, HomeState state) {
-    switch (state.status) {
-      case HomeStatus.initial:
-      case HomeStatus.loading:
-        return Center(
-          child: CircularProgressIndicator(
-            color: Theme.of(context).colorScheme.primary,
-          ),
-        );
-      case HomeStatus.failure:
-        return _buildErrorView(context);
-      case HomeStatus.loaded:
-        return _buildContent(context, state);
-    }
   }
 
   Widget _buildContent(BuildContext context, HomeState state) {
@@ -235,40 +224,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildErrorView(BuildContext context) {
-    final theme = Theme.of(context);
-    final l10n = AppLocalizations.of(context);
-    final colors =
-        theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(
-              Icons.error_outline,
-              size: AppSizes.iconLarge,
-              color: colors.mutedText,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              l10n.home.loadFailed,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            SizedBox(
-              width: _errorActionWidth,
-              child: AppButton(text: l10n.home.retry, onPressed: _retry),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   /// Responsive page padding. The horizontal value comes from the same helper
   /// the header uses, so the search field and the sections share one edge.
   EdgeInsets _paddingFor(BoxConstraints constraints) {
@@ -276,10 +231,6 @@ class _HomePageState extends State<HomePage> {
       horizontal: homeHorizontalPadding(constraints.maxWidth),
       vertical: AppSpacing.lg,
     );
-  }
-
-  void _retry() {
-    context.read<HomeCubit>().load();
   }
 
   void _showMessage(String message) {

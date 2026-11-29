@@ -126,5 +126,9 @@ class HomeTranslations {
       ? 'تعذر تحميل الصفحة الرئيسية'
       : "We couldn't load your home screen";
 
+  String get retryProfileName => _isArabic
+      ? 'إعادة محاولة تحميل اسمك'
+      : 'Retry loading your name';
+
   String get retry => _isArabic ? 'حاول مرة أخرى' : 'Try again';
 }
