@@ -191,6 +191,12 @@ abstract final class AppRouter {
         );
       case AppRoutes.addressDetails:
         final args = settings.arguments;
+        if (args is Address) {
+          return MaterialPageRoute<Address?>(
+            settings: settings,
+            builder: (_) => AddressDetailsPage(initialAddress: args),
+          );
+        }
         if (args is LocationCoordinates) {
           return MaterialPageRoute<bool?>(
             settings: settings,
@@ -204,15 +210,6 @@ abstract final class AppRouter {
             create: (_) => sl<AddressSetupCubit>()..load(),
             child: const AddressSetupPage(),
           ),
-        );
-      case AppRoutes.addressEdit:
-        final editArguments = settings.arguments;
-        if (editArguments is! Address) {
-          return _invalidCatalogRoute(settings);
-        }
-        return MaterialPageRoute<Address?>(
-          settings: settings,
-          builder: (_) => AddressDetailsPage(initialAddress: editArguments),
         );
       case AppRoutes.editProfile:
         // No argument: the profile is loaded for the account that owns the

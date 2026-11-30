@@ -192,7 +192,6 @@ class CartPageContent extends StatelessWidget {
                     subTotal: cart.subTotal,
                     pricesAreStale: state.pricesAreStale,
                     addressSection: const _CartAddressSection(),
-                    onApplyPromo: (_) => _showMessage(context, copy.promoUnavailable),
                   );
                 }
                 final line = cart.items[index];

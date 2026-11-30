@@ -15,7 +15,6 @@ abstract final class AppRoutes {
 
   /// Edits an existing address (`PUT /api/Address/Update/{id}`); the argument is
   /// the stored `Address` and the route result is the updated one.
-  static const String addressEdit = '/address-edit';
 
   /// Edits the signed-in user's profile (`PUT /api/Account/UpdateProfile`).
   /// Takes no argument — the profile is loaded for the stored token — and pops

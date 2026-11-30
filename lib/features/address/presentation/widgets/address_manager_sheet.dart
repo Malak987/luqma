@@ -185,7 +185,7 @@ class _AddressManagerSheet extends StatelessWidget {
     final messenger = ScaffoldMessenger.maybeOf(context);
     final saved = await AppRouter.pushNamed<Address>(
       context,
-      AppRoutes.addressEdit,
+      AppRoutes.addressDetails,
       arguments: address,
     );
     if (saved == null || !context.mounted) return;
