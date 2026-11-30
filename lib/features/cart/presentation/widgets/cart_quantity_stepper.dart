@@ -15,11 +15,13 @@ class CartQuantityStepper extends StatelessWidget {
     required this.canIncrease,
     required this.onDecrease,
     required this.onIncrease,
+    this.outlinedGroup = false,
     this.decreaseLabel,
     this.increaseLabel,
     super.key,
   });
 
+  final bool outlinedGroup;
   final int quantity;
   final bool canDecrease;
   final bool canIncrease;
@@ -44,24 +46,29 @@ class CartQuantityStepper extends StatelessWidget {
             key: const Key('cart_step_decrease'),
             icon: Icons.remove_rounded,
             label: decreaseLabel ?? l10n.cart.decrease,
+            grouped: outlinedGroup,
             filled: false,
             onPressed: canDecrease ? onDecrease : null,
           ),
           ConstrainedBox(
             constraints: const BoxConstraints(minWidth: 24),
-            child: Text(
+            child: AnimatedSwitcher(
+              duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 160),
+              child: Text(
               l10n.catalog.number(quantity),
+              key: ValueKey(quantity),
               textAlign: TextAlign.center,
               style: theme.textTheme.titleSmall?.copyWith(
                 color: colors.bodyText,
                 fontWeight: FontWeight.w800,
               ),
-            ),
+            )),
           ),
           _StepButton(
             key: const Key('cart_step_increase'),
             icon: Icons.add_rounded,
             label: increaseLabel ?? l10n.cart.increase,
+            grouped: outlinedGroup,
             filled: true,
             onPressed: canIncrease ? onIncrease : null,
           ),
@@ -76,6 +83,7 @@ class _StepButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.filled,
+    required this.grouped,
     required this.onPressed,
     super.key,
   });
@@ -83,6 +91,7 @@ class _StepButton extends StatelessWidget {
   final IconData icon;
   final String label;
   final bool filled;
+  final bool grouped;
   final VoidCallback? onPressed;
 
   @override
@@ -90,8 +99,8 @@ class _StepButton extends StatelessWidget {
     final colors = Theme.of(context).extension<AppSemanticColors>() ??
         AppSemanticColors.light;
     final enabled = onPressed != null;
-    final background = filled ? colors.primary : Colors.transparent;
-    final foreground = filled ? colors.onPrimary : colors.bodyText;
+    final background = filled && !grouped ? colors.primary : Colors.transparent;
+    final foreground = grouped ? colors.link : filled ? colors.onPrimary : colors.bodyText;
     return Semantics(
       button: true,
       enabled: enabled,
@@ -109,7 +118,7 @@ class _StepButton extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: background,
-                  border: filled
+                  border: filled || grouped
                       ? null
                       : Border.all(color: colors.elevatedBorder, width: 1.2),
                 ),

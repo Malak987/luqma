@@ -1,3 +1,7 @@
+import '../cubit/cart_state.dart' show cartLineMutationKey;
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../favorites/presentation/widgets/favorite_toggle_button.dart';
+import '../cubit/cart_bookmarks_cubit.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/localization/app_localizations.dart';
@@ -74,7 +78,8 @@ class CartLineCard extends StatelessWidget {
         ),
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.sm),
-          child: Row(
+          child: Column(children: [
+            Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               ClipRRect(
@@ -144,11 +149,6 @@ class CartLineCard extends StatelessWidget {
                         ),
                       ),
                     const SizedBox(height: AppSpacing.xs),
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      runSpacing: AppSpacing.xxs,
-                      children: <Widget>[
                         Text(
                           copy.amount(line.lineTotal),
                           key: Key('cart_line_total_${line.id}'),
@@ -157,20 +157,32 @@ class CartLineCard extends StatelessWidget {
                             fontWeight: FontWeight.w900,
                           ),
                         ),
-                        CartQuantityStepper(
+
+                  ],
+                ),
+              ),
+            ]),
+            const SizedBox(height: AppSpacing.xs),
+            Wrap(alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  FavoriteToggleButton(menuItemId: line.menuItemId, backgroundColor: Colors.transparent),
+                  _BookmarkButton(lineKey: cartLineMutationKey(line)),
+                ]),
+                DecoratedBox(decoration: BoxDecoration(
+                  border: Border.all(color: colors.border),
+                  borderRadius: BorderRadius.circular(12),
+                ), child: CartQuantityStepper(
+                          outlinedGroup: true,
                           quantity: line.quantity,
                           canDecrease: canDecrease,
                           canIncrease: canIncrease,
                           onDecrease: () => onQuantityChanged(-1),
                           onIncrease: () => onQuantityChanged(1),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+                        )),
+              ]),
+          ], crossAxisAlignment: CrossAxisAlignment.stretch),
         ),
       ),
     );
@@ -217,6 +229,28 @@ class _MoreMenu extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _BookmarkButton extends StatelessWidget {
+  const _BookmarkButton({required this.lineKey});
+  final String lineKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = context.watch<CartBookmarksCubit?>();
+    final saved = cubit?.state.contains(lineKey) ?? false;
+    final copy = AppLocalizations.of(context).cart;
+    return IconButton(
+      tooltip: saved ? copy.unsave : copy.bookmark,
+      icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border),
+      onPressed: cubit == null ? null : () async {
+        final messenger = ScaffoldMessenger.of(context);
+        if (!await cubit.toggle(lineKey) && messenger.mounted) {
+          messenger.showSnackBar(SnackBar(content: Text(copy.actionFailed)));
+        }
+      },
     );
   }
 }
