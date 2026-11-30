@@ -128,8 +128,8 @@ class _StoreDiscoveryViewState extends State<StoreDiscoveryView> {
                     padding: EdgeInsets.symmetric(horizontal:
                         ((MediaQuery.sizeOf(context).width - 760) / 2).clamp(0.0, double.infinity).toDouble()),
                     sliver: SliverMainAxisGroup(slivers: [
-                  const SliverToBoxAdapter(child: DiscoveryFilterBar()),
                   const SliverToBoxAdapter(child: DiscoveryCuisineFilter()),
+                  const SliverToBoxAdapter(child: DiscoveryFilterBar()),
                   SliverToBoxAdapter(
                     child: DiscoverySectionHeader(
                       title: widget.sectionTitle,
