@@ -1,3 +1,6 @@
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../../../core/storage/secure_storage_service.dart';
+import '../../../cart/presentation/cubit/cart_bookmarks_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -46,6 +49,8 @@ class MainShellPage extends StatelessWidget {
         BlocProvider<MainShellCubit>(create: (_) => sl<MainShellCubit>()),
         BlocProvider<HomeCubit>(create: (_) => sl<HomeCubit>()),
         BlocProvider<HomeAdsCubit>(create: (_) => sl<HomeAdsCubit>()..load()),
+        BlocProvider<CartBookmarksCubit>(create: (_) => CartBookmarksCubit(
+            sl<SharedPreferences>(), sl<SecureStorageService>().getUserId)..load()),
         BlocProvider<CartCubit>(create: (_) => sl<CartCubit>()..load()),
         BlocProvider<FavoritesCubit>(
           create: (_) => sl<FavoritesCubit>()..load(),

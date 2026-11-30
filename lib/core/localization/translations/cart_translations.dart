@@ -96,6 +96,11 @@ class CartTranslations {
   String get changeAddress => _ar ? 'تغيير' : 'Change';
   String get addressNotSelected =>
       _ar ? 'لا يوجد عنوان محدد' : 'No address selected';
+  String get bookmark => _ar ? 'حفظ الصنف' : 'Save item';
+  String get unsave => _ar ? 'إلغاء حفظ الصنف' : 'Unsave item';
+  String get shippingAndTax => _ar ? 'التوصيل والضرائب' : 'Shipping and tax';
+  String get payment => _ar ? 'طريقة الدفع' : 'Payment method';
+  String get paymentPending => _ar ? 'طرق الدفع غير متاحة حاليًا' : 'Payment methods are currently unavailable';
   String get promoCode => _ar ? 'كود الخصم' : 'Promo code';
   String get apply => _ar ? 'تطبيق' : 'Apply';
   String get promoUnavailable => _ar
