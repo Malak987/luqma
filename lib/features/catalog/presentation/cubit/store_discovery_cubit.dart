@@ -97,9 +97,10 @@ class StoreDiscoveryCubit extends Cubit<StoreDiscoveryState> {
     );
     if (!serverChanged) {
       emit(next);
-      return;
+    } else {
+      await _reloadStores(stateOverride: next);
     }
-    await _reloadStores(stateOverride: next);
+    if (priceRange != null) await searchRemainingPages();
   }
 
   /// Clears every filter and the search text.
@@ -125,6 +126,28 @@ class StoreDiscoveryCubit extends Cubit<StoreDiscoveryState> {
       return;
     }
     await _reloadStores(stateOverride: clearedState);
+  }
+
+  /// Explicit search walks the existing paginated API; typing only filters
+  /// the pages already on screen. Stop when the customer changes scope.
+  Future<void> searchRemainingPages() async {
+    final generation = _generation;
+    final query = state.searchQuery;
+    final price = state.priceRange;
+    if (query.isEmpty && price == null) return;
+    while (!isClosed && generation == _generation &&
+        query == state.searchQuery && price == state.priceRange) {
+      final listing = state.stores;
+      if (listing.status == CatalogStatus.loading || listing.isLoadingMore) {
+        await stream.firstWhere((next) => next.stores != listing ||
+            next.searchQuery != query, orElse: () => state);
+        continue;
+      }
+      if (listing.status != CatalogStatus.success || !listing.hasNextPage ||
+          listing.nextPageFailure != null || listing.pageNumber == null) return;
+      await loadNextPage();
+      if (listing.pageNumber == state.stores.pageNumber) return;
+    }
   }
 
   Future<void> retryCuisines() => _loadCuisines();

@@ -16,6 +16,7 @@ class CatalogTranslations {
   String get stores => _ar ? 'المتاجر' : 'Stores';
   String get storesHint =>
       _ar ? 'اكتشف المتاجر المناسبة لذوقك' : 'Discover something you will love';
+  String get availableStores => _ar ? 'المحلات المتاحة' : 'Available stores';
   String get openNowFilter => _ar ? 'المفتوح الآن فقط' : 'Open now only';
   String get clearFilters => _ar ? 'مسح التصفية' : 'Clear filters';
   String get open => _ar ? 'مفتوح الآن' : 'Open now';

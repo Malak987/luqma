@@ -22,23 +22,13 @@ class DiscoveryFilterBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final copy = AppLocalizations.of(context).catalog;
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md, vertical: AppSpacing.xs),
-      child: Row(
-        children: [
-          BlocSelector<StoreDiscoveryCubit, StoreDiscoveryState, bool>(
-            selector: (state) => state.openNowOnly,
-            builder: (context, openNow) => _FilterPill(
-              key: const Key('open_now_filter'),
-              icon: Icons.schedule_rounded,
-              label: copy.openNowFilter,
-              selected: openNow,
-              onTap: () =>
-                  context.read<StoreDiscoveryCubit>().setOpenNowOnly(!openNow),
-            ),
-          ),
-        ],
+    return BlocSelector<StoreDiscoveryCubit, StoreDiscoveryState, bool>(
+      selector: (state) => state.openNowOnly,
+      builder: (context, available) => SwitchListTile.adaptive(
+        key: const Key('open_now_filter'),
+        title: Text(copy.availableStores),
+        value: available,
+        onChanged: context.read<StoreDiscoveryCubit>().setOpenNowOnly,
       ),
     );
   }
@@ -75,58 +65,6 @@ class DiscoveryFilterButton extends StatelessWidget {
   }
 }
 
-class _FilterPill extends StatelessWidget {
-  const _FilterPill({
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    super.key,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors =
-        theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
-    final foreground = selected ? colors.onPrimary : colors.bodyText;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      excludeSemantics: true,
-      child: Material(
-        color: selected ? colors.primary : colors.surface,
-        shape: StadiumBorder(
-          side: BorderSide(color: selected ? colors.primary : colors.border),
-        ),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md, vertical: AppSpacing.sm),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icon, size: 18, color: foreground),
-              const SizedBox(width: AppSpacing.xs),
-              Text(label,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                      color: foreground, fontWeight: FontWeight.w600)),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Full filter sheet: dining option, categories (cuisines), price range, open
-/// now and sort. Edits a local draft; nothing changes until "Apply".
 class DiscoveryFilterSheet extends StatefulWidget {
   const DiscoveryFilterSheet({super.key});
 
@@ -135,20 +73,20 @@ class DiscoveryFilterSheet extends StatefulWidget {
 }
 
 class _DiscoveryFilterSheetState extends State<DiscoveryFilterSheet> {
-  static const int _collapsedCategories = 4;
 
-  late String? _cuisineId;
+
+
   late bool _openNow;
   late StorePriceRange? _price;
   late StoreSort _sort;
   late StoreOrderMode _mode;
-  bool _showAllCategories = false;
+
 
   @override
   void initState() {
     super.initState();
     final state = context.read<StoreDiscoveryCubit>().state;
-    _cuisineId = state.selectedCuisineId;
+
     _openNow = state.openNowOnly;
     _price = state.priceRange;
     _sort = state.sort;
@@ -162,7 +100,7 @@ class _DiscoveryFilterSheetState extends State<DiscoveryFilterSheet> {
 
   void _apply() {
     context.read<StoreDiscoveryCubit>().applyFilters(
-          cuisineId: _cuisineId,
+          cuisineId: context.read<StoreDiscoveryCubit>().state.selectedCuisineId,
           openNowOnly: _openNow,
           priceRange: _price,
           sort: _sort,
@@ -182,7 +120,6 @@ class _DiscoveryFilterSheetState extends State<DiscoveryFilterSheet> {
     final colors =
         theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
     final copy = AppLocalizations.of(context).catalog;
-    final arabic = AppLocalizations.of(context).locale.languageCode == 'ar';
     final height = MediaQuery.sizeOf(context).height;
 
     return ConstrainedBox(
@@ -252,9 +189,6 @@ class _DiscoveryFilterSheetState extends State<DiscoveryFilterSheet> {
                     onChanged: (value) => setState(() => _mode = value),
                   ),
                   const SizedBox(height: AppSpacing.lg),
-                  _SectionLabel(copy.filterCategories),
-                  _buildCategories(context, arabic),
-                  const SizedBox(height: AppSpacing.lg),
                   _SectionLabel(copy.priceRange),
                   _PriceRow(
                     key: const Key('filters_price_row'),
@@ -268,7 +202,7 @@ class _DiscoveryFilterSheetState extends State<DiscoveryFilterSheet> {
                     contentPadding: EdgeInsets.zero,
                     activeColor: colors.primary,
                     value: _openNow,
-                    title: Text(copy.openNowFilter,
+                    title: Text(copy.availableStores,
                         style: theme.textTheme.bodyLarge
                             ?.copyWith(color: colors.bodyText)),
                     onChanged: (value) => setState(() => _openNow = value),
@@ -336,71 +270,6 @@ class _DiscoveryFilterSheetState extends State<DiscoveryFilterSheet> {
     );
   }
 
-  Widget _buildCategories(BuildContext context, bool arabic) {
-    final copy = AppLocalizations.of(context).catalog;
-    final colors = Theme.of(context).extension<AppSemanticColors>() ??
-        AppSemanticColors.light;
-    return BlocSelector<StoreDiscoveryCubit, StoreDiscoveryState,
-        CuisineSectionState>(
-      selector: (state) => state.cuisines,
-      builder: (context, cuisines) {
-        if (cuisines.status == CatalogStatus.initial ||
-            cuisines.status == CatalogStatus.loading) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-            child: LinearProgressIndicator(
-                color: colors.primary,
-                borderRadius: AppRadius.pillRadius,
-                semanticsLabel: copy.loadingCuisines),
-          );
-        }
-        if (cuisines.items.isEmpty) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-            child: Text(
-                cuisines.status == CatalogStatus.failure
-                    ? copy.cuisinesFailed
-                    : copy.cuisinesEmpty,
-                style: Theme.of(context).textTheme.bodySmall),
-          );
-        }
-        final all = cuisines.items;
-        final visible = _showAllCategories || all.length <= _collapsedCategories
-            ? all
-            : all.take(_collapsedCategories).toList(growable: false);
-        return Column(
-          children: [
-            for (var i = 0; i < visible.length; i++)
-              _CategoryRow(
-                key: ValueKey('filter_cuisine_${visible[i].id}'),
-                label: arabic ? visible[i].nameAr : visible[i].nameEn,
-                checked: _cuisineId?.toLowerCase() ==
-                    visible[i].id.toLowerCase(),
-                showDivider: i < visible.length - 1,
-                // The stores endpoint takes one cuisine at a time.
-                onChanged: (checked) => setState(
-                    () => _cuisineId = checked ? visible[i].id : null),
-              ),
-            if (all.length > _collapsedCategories)
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton(
-                  key: const Key('filters_more_categories'),
-                  style: TextButton.styleFrom(foregroundColor: colors.link),
-                  onPressed: () => setState(
-                      () => _showAllCategories = !_showAllCategories),
-                  child: Text(
-                      _showAllCategories
-                          ? copy.fewerCategories
-                          : copy.moreCategories,
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
 }
 
 class _SectionLabel extends StatelessWidget {
@@ -495,63 +364,6 @@ class _OrderModeSwitch extends StatelessWidget {
         segment(StoreOrderMode.pickup, Icons.directions_walk_rounded,
             pickupLabel),
       ]),
-    );
-  }
-}
-
-class _CategoryRow extends StatelessWidget {
-  const _CategoryRow({
-    required this.label,
-    required this.checked,
-    required this.onChanged,
-    required this.showDivider,
-    super.key,
-  });
-
-  final String label;
-  final bool checked;
-  final bool showDivider;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors =
-        theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
-    return InkWell(
-      onTap: () => onChanged(!checked),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        decoration: BoxDecoration(
-          border: showDivider
-              ? Border(bottom: BorderSide(color: colors.divider))
-              : null,
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(label,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                      color: colors.bodyText, fontWeight: FontWeight.w600)),
-            ),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 120),
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                color: checked ? colors.primary : Colors.transparent,
-                borderRadius: BorderRadius.circular(7),
-                border: Border.all(
-                    color: checked ? colors.primary : colors.divider,
-                    width: 1.6),
-              ),
-              child: checked
-                  ? Icon(Icons.check_rounded, size: 16, color: colors.onPrimary)
-                  : null,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

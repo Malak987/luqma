@@ -3,13 +3,11 @@ import 'package:flutter/material.dart';
 import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/localization/translations/catalog_translations.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_sizes.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_network_image.dart';
 import '../../domain/entities/store.dart';
 import '../utils/store_location.dart';
-import 'store_status_badge.dart';
 
 /// A compact, data-driven Store/GetAll card used by Home and discovery.
 ///
@@ -61,18 +59,6 @@ class StoreCard extends StatelessWidget {
     final copy = AppLocalizations.of(context).catalog;
     final arabic = AppLocalizations.of(context).locale.languageCode == 'ar';
     final name = arabic ? store.nameAr : store.nameEn;
-    final categoryName = arabic
-        ? store.mainCategoryNameAr ?? store.mainCategoryNameEn
-        : store.mainCategoryNameEn ?? store.mainCategoryNameAr;
-    final description = _localizedText(
-      arabic ? store.descriptionAr : store.descriptionEn,
-      arabic ? store.descriptionEn : store.descriptionAr,
-    );
-    final cuisineNames = store.cuisines
-        .map((cuisine) => cuisine.localizedName(arabic))
-        .whereType<String>()
-        .toSet()
-        .toList(growable: false);
     final locationUri = StoreLocation.googleMapsUri(
       latitude: store.latitude,
       longitude: store.longitude,
@@ -110,12 +96,12 @@ class StoreCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               SizedBox(
-                height: 120,
+                height: 142,
                 child: Stack(
                   fit: StackFit.expand,
                   children: <Widget>[
-                    Positioned.fill(bottom: 20, child: artwork),
-                    const Positioned.fill(bottom: 20, child: DecoratedBox(
+                    Positioned.fill(bottom: 42, child: artwork),
+                    const Positioned.fill(bottom: 42, child: DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
@@ -131,7 +117,7 @@ class StoreCard extends StatelessWidget {
                       start: AppSpacing.md,
                       bottom: 0,
                       child: Container(
-                        width: 48, height: 48,
+                        width: 64, height: 64,
                         padding: const EdgeInsets.all(3),
                         decoration: BoxDecoration(shape: BoxShape.circle, color: colors.surface),
                         child: ClipOval(child: AppNetworkImage(
@@ -140,18 +126,13 @@ class StoreCard extends StatelessWidget {
                         )),
                       ),
                     ),
-                    if (store.isOpenNow != null)
-                      PositionedDirectional(
-                        top: AppSpacing.sm,
-                        start: AppSpacing.sm,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: colors.surface.withValues(alpha: .94),
-                            borderRadius: AppRadius.pillRadius,
-                          ),
-                          child: StoreStatusBadge(isOpenNow: store.isOpenNow!),
-                        ),
-                      ),
+                    PositionedDirectional(
+                      start: AppSpacing.md + 76, end: AppSpacing.md, bottom: 0,
+                      height: 42,
+                      child: Align(alignment: AlignmentDirectional.centerStart,
+                        child: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
+                    ),
                     if (promotionBadge != null)
                       PositionedDirectional(
                         top: AppSpacing.sm,
@@ -166,76 +147,12 @@ class StoreCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Expanded(
-                          child: Text(
-                            name,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: colors.bodyText,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        ExcludeSemantics(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: colors.primary,
-                              shape: BoxShape.circle,
-                            ),
-                            child: SizedBox.square(
-                              dimension: 32,
-                              child: Icon(
-                                Icons.arrow_forward_rounded,
-                                size: AppSizes.iconSmall,
-                                color: colors.onPrimary,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (categoryName?.isNotEmpty == true) ...<Widget>[
-                      const SizedBox(height: AppSpacing.xxs),
-                      Text(
-                        categoryName!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelMedium
-                            ?.copyWith(color: colors.primary),
-                      ),
-                    ],
-                    if (cuisineNames.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: AppSpacing.xxs),
-                      Text(
-                        cuisineNames.join(' • '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall
-                            ?.copyWith(color: colors.mutedText),
-                      ),
-                    ],
                     if (metadata.isNotEmpty) ...<Widget>[
                       const SizedBox(height: AppSpacing.sm),
                       Wrap(
-                        spacing: AppSpacing.sm,
-                        runSpacing: AppSpacing.xs,
+                        spacing: AppSpacing.lg,
+                        runSpacing: AppSpacing.sm,
                         children: metadata,
-                      ),
-                    ],
-                    if (description != null) ...<Widget>[
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        description,
-                        key: const Key('store_description'),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall
-                            ?.copyWith(color: colors.mutedText, height: 1.35),
                       ),
                     ],
                     if (locationUri != null) ...<Widget>[
@@ -318,7 +235,11 @@ class StoreCard extends StatelessWidget {
           text: copy.deliveryFee(deliveryFee!),
           semanticsLabel: copy.deliveryFee(deliveryFee!),
         ),
-      if (priceLevel != null && priceLevel.isNotEmpty)
+      if (store.priceFrom != null || store.priceTo != null)
+        _StoreMetaItem(icon: Icons.payments_outlined, iconColor: colors.primary,
+            text: copy.priceBand(store.priceFrom ?? store.priceTo!, store.priceTo ?? store.priceFrom!),
+            semanticsLabel: copy.priceRange),
+      if (store.priceFrom == null && store.priceTo == null && priceLevel != null && priceLevel.isNotEmpty)
         _StoreMetaItem(
           icon: Icons.payments_outlined,
           iconColor: colors.primary,
@@ -350,12 +271,7 @@ class StoreCard extends StatelessWidget {
       );
   }
 
-  String? _localizedText(String? preferred, String? fallback) {
-    final preferredValue = preferred?.trim();
-    if (preferredValue?.isNotEmpty == true) return preferredValue;
-    final fallbackValue = fallback?.trim();
-    return fallbackValue?.isNotEmpty == true ? fallbackValue : null;
-  }
+
 }
 
 class _StoreMetaItem extends StatelessWidget {

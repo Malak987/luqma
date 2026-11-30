@@ -165,39 +165,21 @@ class CartPageContent extends StatelessWidget {
           child: RefreshIndicator(
             color: colors.primary,
             onRefresh: onRetry,
-            child: ListView.separated(
+            child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.xs,
-                AppSpacing.md,
-                AppSpacing.md,
-              ),
-              itemCount: cart.items.length + 1,
-              separatorBuilder: (_, __) =>
-                  const SizedBox(height: AppSpacing.sm),
-              findItemIndexCallback: (key) {
-                if (key is! ValueKey<String>) return null;
-                final index = cart.items.indexWhere(
-                  (line) => key.value == cartLineMutationKey(line),
-                );
-                return index < 0 ? null : index;
-              },
-              itemBuilder: (context, index) {
-                if (index == cart.items.length) {
-                  return CartCheckoutPanel(
-                    subTotal: cart.subTotal,
-                    pricesAreStale: state.pricesAreStale,
-                    onCheckout: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute(builder: (_) => const CheckoutReviewPage()),
-                    ),
-                  );
-                }
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                  sliver: SliverList(delegate: SliverChildBuilderDelegate(
+                    (context, index) {
                 final line = cart.items[index];
                 final name = line.nameFor(
                   AppLocalizations.of(context).locale.languageCode == 'ar',
                 );
-                return CartSwipeReveal(
+                return Padding(
+                  key: ValueKey<String>(cartLineMutationKey(line)),
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  child: CartSwipeReveal(
                   // Stable identity: a neighbour changing never rebuilds this
                   // row's state (open/closed swipe, image).
                   key: ValueKey<String>(cartLineMutationKey(line)),
@@ -217,8 +199,34 @@ class CartPageContent extends StatelessWidget {
                       }
                     },
                   ),
-                );
-              },
+                ));
+                    },
+                    childCount: cart.items.length,
+                    findChildIndexCallback: (key) {
+                      final index = cart.items.indexWhere((line) =>
+                          key == ValueKey<String>(cartLineMutationKey(line)));
+                      return index < 0 ? null : index;
+                    },
+                  )),
+                ),
+                SliverLayoutBuilder(builder: (context, constraints) {
+                  final remaining = constraints.viewportMainAxisExtent - constraints.precedingScrollExtent;
+                  return SliverToBoxAdapter(child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: remaining > 0 ? remaining : 0),
+                    child: Align(alignment: Alignment.bottomCenter,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 32, 16, 16),
+                      child: CartCheckoutPanel(
+                        subTotal: cart.subTotal, pricesAreStale: state.pricesAreStale,
+                        onCheckout: () => Navigator.of(context).push<void>(
+                          MaterialPageRoute(builder: (_) => const CheckoutReviewPage()),
+                        ),
+                      ),
+                    ),
+                  ),
+                  ));
+                }),
+              ],
             ),
           ),
         ),

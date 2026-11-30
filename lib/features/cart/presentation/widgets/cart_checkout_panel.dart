@@ -48,24 +48,58 @@ class _PromoTicket extends StatelessWidget {
   Widget build(BuildContext context) {
     final copy = AppLocalizations.of(context).cart;
     final colors = Theme.of(context).extension<AppSemanticColors>() ?? AppSemanticColors.light;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: colors.iconSurface, borderRadius: BorderRadius.circular(16)),
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return CustomPaint(
+      painter: _TicketPainter(colors.iconSurface, colors.surface, rtl),
       child: Row(children: [
-        Icon(Icons.local_offer_outlined, color: colors.link),
-        const SizedBox(width: 12),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(copy.promoUnavailable, style: Theme.of(context).textTheme.labelMedium),
-          const SizedBox(height: 6),
-          Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
-            SizedBox(width: 120, child: TextField(enabled: false,
-                decoration: InputDecoration(isDense: true, hintText: copy.promoCode))),
-            FilledButton(onPressed: null, child: Text(copy.apply)),
+        SizedBox(width: 48, child: Center(child: RotatedBox(
+          quarterTurns: rtl ? 1 : 3,
+          child: Text(copy.discount, style: Theme.of(context).textTheme.labelLarge),
+        ))),
+        Expanded(child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(copy.promoQuestion, style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(child: TextField(enabled: false, decoration: InputDecoration(
+                isDense: true, filled: true, hintText: copy.promoCode,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(24),
+                    borderSide: BorderSide.none)))),
+              const SizedBox(width: 6),
+              Tooltip(message: copy.promoUnavailable,
+                  child: FilledButton(onPressed: null, child: Text(copy.apply))),
+            ]),
           ]),
-        ])),
+        )),
       ]),
     );
   }
+}
+
+class _TicketPainter extends CustomPainter {
+  const _TicketPainter(this.fill, this.perforation, this.rtl);
+  final Color fill, perforation;
+  final bool rtl;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final x = rtl ? size.width - 48 : 48.0;
+    final paint = Paint()..color = fill;
+    canvas.drawRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(18)), paint);
+    paint.color = perforation;
+    for (final y in [0.0, size.height]) {
+      canvas.drawCircle(Offset(x, y), 6, paint);
+    }
+    paint.strokeWidth = 2;
+    for (double y = 10; y < size.height - 10; y += 9) {
+      canvas.drawLine(Offset(x, y), Offset(x, y + 5), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TicketPainter old) =>
+      old.fill != fill || old.perforation != perforation || old.rtl != rtl;
 }
 
 class CartPriceBreakdown extends StatelessWidget {

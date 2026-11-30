@@ -114,9 +114,9 @@ class Store extends Equatable {
   }
 
   /// True when the store's price band overlaps [min]..[max]. A store that
-  /// publishes no price data is never hidden by a price filter.
+  /// publishes no price data cannot match an explicit budget.
   bool matchesPriceRange(num min, num max) {
-    if (priceFrom == null && priceTo == null) return true;
+    if (priceFrom == null && priceTo == null) return false;
     final low = priceFrom ?? priceTo!;
     final high = priceTo ?? priceFrom!;
     return low <= max && high >= min;

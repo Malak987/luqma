@@ -101,6 +101,8 @@ class CartTranslations {
   String get shippingAndTax => _ar ? 'التوصيل والضرائب' : 'Shipping and tax';
   String get payment => _ar ? 'طريقة الدفع' : 'Payment method';
   String get paymentPending => _ar ? 'طرق الدفع غير متاحة حاليًا' : 'Payment methods are currently unavailable';
+  String get discount => _ar ? 'خصم' : 'Discount';
+  String get promoQuestion => _ar ? 'عندك كود خصم؟' : 'Do you have a promo code?';
   String get promoCode => _ar ? 'كود الخصم' : 'Promo code';
   String get apply => _ar ? 'تطبيق' : 'Apply';
   String get promoUnavailable => _ar

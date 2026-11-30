@@ -58,6 +58,7 @@ class _DiscoverySearchBarState extends State<DiscoverySearchBar> {
           key: const Key('discovery_search'),
           controller: _controller,
           textInputAction: TextInputAction.search,
+          onSubmitted: (_) => context.read<StoreDiscoveryCubit>().searchRemainingPages(),
           onChanged: context.read<StoreDiscoveryCubit>().setSearchQuery,
           decoration: InputDecoration(
             hintText: widget.hintText,

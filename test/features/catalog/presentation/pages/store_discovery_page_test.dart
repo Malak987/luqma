@@ -81,10 +81,8 @@ void main() {
         isTrue);
     expect(
         tester
-            .widget<Semantics>(find.descendant(
-                of: find.byKey(const Key('open_now_filter')),
-                matching: find.byType(Semantics)).first)
-            .properties.selected,
+            .widget<SwitchListTile>(find.byKey(const Key('open_now_filter')))
+            .value,
         isFalse);
     expect(find.byKey(const Key('stores_loading')), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);

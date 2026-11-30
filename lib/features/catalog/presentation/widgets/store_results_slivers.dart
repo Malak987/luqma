@@ -24,7 +24,8 @@ class StoreResultsSliver extends StatelessWidget {
           previous.stores.status != current.stores.status ||
           !identical(previous.stores.items, current.stores.items) ||
           previous.stores.failure != current.stores.failure ||
-          previous.searchQuery != current.searchQuery,
+          previous.searchQuery != current.searchQuery ||
+          previous.priceRange != current.priceRange || previous.sort != current.sort,
       builder: (context, state) {
         final stores = state.stores;
         final copy = AppLocalizations.of(context).catalog;
