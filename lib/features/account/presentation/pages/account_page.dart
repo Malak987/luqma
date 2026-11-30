@@ -1,3 +1,4 @@
+import '../../../../core/widgets/brand_header_surface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -449,14 +450,9 @@ class _ProfileHeroState extends State<_ProfileHero> {
     final copy = AppLocalizations.of(context).account;
     final theme = Theme.of(context);
 
-    return Container(
+    return BrandHeaderSurface(child: Padding(
       padding: const EdgeInsets.fromLTRB(
           AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.xl),
-      decoration: BoxDecoration(
-        color: colors.primary,
-        borderRadius:
-            const BorderRadius.vertical(bottom: Radius.circular(30)),
-      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(copy.title,
             style: theme.textTheme.headlineSmall?.copyWith(
@@ -511,7 +507,7 @@ class _ProfileHeroState extends State<_ProfileHero> {
               );
             }),
       ]),
-    );
+    ));
   }
 }
 

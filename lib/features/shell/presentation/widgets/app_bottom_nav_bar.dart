@@ -6,6 +6,9 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../cubit/main_shell_state.dart';
 
+const _burgundy = Color(0xFF7B1E28);
+const _cream = Color(0xFFF6F1E7);
+
 /// One destination of [AppBottomNavBar].
 class AppNavItem {
   const AppNavItem({
@@ -40,10 +43,6 @@ class AppBottomNavBar extends StatelessWidget {
     final theme = Theme.of(context);
     final colors =
         theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
-    final barColor = theme.brightness == Brightness.dark
-        ? colors.elevatedSurface
-        : colors.bodyText;
-
     return SafeArea(
       top: false,
       child: Padding(
@@ -54,7 +53,7 @@ class AppBottomNavBar extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 560),
             child: Material(
               key: const Key('bottom_navigation_pill'),
-              color: barColor,
+              color: _burgundy,
               borderRadius: AppRadius.pillRadius,
               elevation: 6,
               shadowColor: colors.bodyText.withValues(alpha: .20),
@@ -84,7 +83,6 @@ class AppBottomNavBar extends StatelessWidget {
                             key: Key('nav_${item.tab.name}'),
                             item: item,
                             selected: item.tab == currentTab,
-                            colors: colors,
                             onTap: () => onSelected(item.tab),
                           ),
                         ),
@@ -104,14 +102,12 @@ class _NavButton extends StatelessWidget {
   const _NavButton({
     required this.item,
     required this.selected,
-    required this.colors,
     required this.onTap,
     super.key,
   });
 
   final AppNavItem item;
   final bool selected;
-  final AppSemanticColors colors;
   final VoidCallback onTap;
 
   @override
@@ -126,7 +122,7 @@ class _NavButton extends StatelessWidget {
         : MaterialLocalizations.of(context).formatDecimal(item.badgeCount);
     final label = item.badgeCount > 0 ? '${item.label}, $count' : item.label;
     final iconColor =
-        selected ? colors.onPrimary : colors.onPrimary.withValues(alpha: .72);
+        selected ? _burgundy : _cream;
 
     return Semantics(
       button: true,
@@ -145,10 +141,10 @@ class _NavButton extends StatelessWidget {
               duration: duration,
               height: 56,
               decoration: BoxDecoration(
-                color: selected ? colors.primary : Colors.transparent,
+                color: selected ? _cream : Colors.transparent,
                 borderRadius: AppRadius.pillRadius,
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
@@ -156,7 +152,6 @@ class _NavButton extends StatelessWidget {
                   _NavIcon(
                       item: item,
                       color: iconColor,
-                      colors: colors,
                       selected: selected),
                   if (selected) ...<Widget>[
                     const SizedBox(width: 6),
@@ -166,7 +161,7 @@ class _NavButton extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelLarge?.copyWith(
-                          color: colors.onPrimary,
+                          color: iconColor,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -186,12 +181,10 @@ class _NavIcon extends StatelessWidget {
   const _NavIcon(
       {required this.item,
       required this.color,
-      required this.colors,
       required this.selected});
 
   final AppNavItem item;
   final Color color;
-  final AppSemanticColors colors;
   final bool selected;
 
   @override
@@ -200,10 +193,12 @@ class _NavIcon extends StatelessWidget {
         ? '99+'
         : MaterialLocalizations.of(context).formatDecimal(item.badgeCount);
     return SizedBox(
-      width: item.badgeCount > 0 ? 32 : 24,
+      width: item.tab == MainShellTab.cart ? 36 : 24,
       height: 36,
       child: Stack(
-        alignment: AlignmentDirectional.centerStart,
+        alignment: item.tab == MainShellTab.cart
+            ? AlignmentDirectional.centerStart
+            : Alignment.center,
         clipBehavior: Clip.hardEdge,
         children: <Widget>[
           Icon(item.icon, color: color, size: 24),
@@ -216,7 +211,7 @@ class _NavIcon extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 3),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: selected ? colors.onPrimary : colors.primary,
+                  color: selected ? _burgundy : _cream,
                   borderRadius: AppRadius.pillRadius,
                 ),
                 child: Text(
@@ -224,7 +219,7 @@ class _NavIcon extends StatelessWidget {
                   maxLines: 1,
                   textScaler: TextScaler.noScaling,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: selected ? colors.primary : colors.onPrimary,
+                        color: selected ? _cream : _burgundy,
                         fontSize: 9,
                         fontWeight: FontWeight.w800,
                       ),

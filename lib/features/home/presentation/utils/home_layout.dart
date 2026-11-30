@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+export '../../../../core/widgets/brand_header_surface.dart' show homeHeaderGradient;
+
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_sizes.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -33,11 +35,4 @@ Color homeAccent(BuildContext context) {
   return theme.brightness == Brightness.dark
       ? const Color(0xFFE59AA3)
       : colors.primary;
-}
-
-/// Burgundy gradient stops for the Home header (top-start → bottom-end).
-List<Color> homeHeaderGradient(Brightness brightness) {
-  return brightness == Brightness.dark
-      ? const <Color>[Color(0xFF74202B), Color(0xFF4A0F18)]
-      : const <Color>[Color(0xFF93283A), Color(0xFF65151F)];
 }

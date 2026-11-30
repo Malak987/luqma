@@ -146,9 +146,6 @@ class CartPageContent extends StatelessWidget {
       );
     }
 
-    final canCheckout = !state.isClearing &&
-        cart.items.every((line) => line.isAvailable && !line.isRemoved);
-
     return Column(
       key: const Key('cart_populated_state'),
       children: <Widget>[
@@ -179,7 +176,7 @@ class CartPageContent extends StatelessWidget {
                 AppSpacing.md,
                 AppSpacing.md,
               ),
-              itemCount: cart.items.length,
+              itemCount: cart.items.length + 1,
               separatorBuilder: (_, __) =>
                   const SizedBox(height: AppSpacing.sm),
               findItemIndexCallback: (key) {
@@ -190,6 +187,14 @@ class CartPageContent extends StatelessWidget {
                 return index < 0 ? null : index;
               },
               itemBuilder: (context, index) {
+                if (index == cart.items.length) {
+                  return CartCheckoutPanel(
+                    subTotal: cart.subTotal,
+                    pricesAreStale: state.pricesAreStale,
+                    addressSection: const _CartAddressSection(),
+                    onApplyPromo: (_) => _showMessage(context, copy.promoUnavailable),
+                  );
+                }
                 final line = cart.items[index];
                 final name = line.nameFor(
                   AppLocalizations.of(context).locale.languageCode == 'ar',
@@ -219,14 +224,7 @@ class CartPageContent extends StatelessWidget {
             ),
           ),
         ),
-        CartCheckoutPanel(
-          subTotal: cart.subTotal,
-          pricesAreStale: state.pricesAreStale,
-          addressSection: const _CartAddressSection(),
-          canCheckout: canCheckout,
-          onApplyPromo: (_) => _showMessage(context, copy.promoUnavailable),
-          onCheckout: () => _showMessage(context, copy.checkoutUnavailable),
-        ),
+        CartCheckoutBar(subTotal: cart.subTotal, stale: state.pricesAreStale),
       ],
     );
   }
