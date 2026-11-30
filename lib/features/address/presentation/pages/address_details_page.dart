@@ -54,7 +54,6 @@ class AddressDetailsPage extends StatelessWidget {
     return BlocProvider<AddressFormCubit>(
       create: (_) => sl<AddressFormCubit>(param1: request),
       child: _AddressDetailsView(
-        isEditing: isEditing,
         onAddressCreated: onAddressCreated,
         onAddressUpdated: onAddressUpdated,
       ),
@@ -64,12 +63,10 @@ class AddressDetailsPage extends StatelessWidget {
 
 class _AddressDetailsView extends StatefulWidget {
   const _AddressDetailsView({
-    required this.isEditing,
     this.onAddressCreated,
     this.onAddressUpdated,
   });
 
-  final bool isEditing;
   final VoidCallback? onAddressCreated;
   final ValueChanged<Address>? onAddressUpdated;
 
@@ -155,7 +152,7 @@ class _AddressDetailsViewState extends State<_AddressDetailsView> {
             onPressed: () => Navigator.of(context).maybePop(),
           ),
           title: Text(
-            widget.isEditing ? l10n.editTitle : l10n.detailsTitle,
+            l10n.detailsTitle,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   color: colors.headingText,
                   fontWeight: FontWeight.w700,
@@ -176,9 +173,7 @@ class _AddressDetailsViewState extends State<_AddressDetailsView> {
                       children: [
                         // Subtitle
                         Text(
-                          widget.isEditing
-                              ? l10n.editSubtitle
-                              : l10n.detailsSubtitle,
+                          l10n.detailsSubtitle,
                           style:
                               Theme.of(context).textTheme.bodyMedium?.copyWith(
                                     color: colors.mutedText,
@@ -292,9 +287,7 @@ class _AddressDetailsViewState extends State<_AddressDetailsView> {
                           key: const Key('address_details_submit'),
                           text: state.isSubmitting
                               ? l10n.detailsSubmitting
-                              : widget.isEditing
-                                  ? l10n.saveChanges
-                                  : l10n.detailsSubmit,
+                              : l10n.detailsSubmit,
                           // Keep the localized progress label visible alongside
                           // the spinner while the disabled button blocks repeats.
                           icon: state.isSubmitting
@@ -313,9 +306,7 @@ class _AddressDetailsViewState extends State<_AddressDetailsView> {
                               : () => context.read<AddressFormCubit>().submit(),
                           semanticLabel: state.isSubmitting
                               ? l10n.detailsSubmitting
-                              : widget.isEditing
-                                  ? l10n.saveChanges
-                                  : l10n.detailsSubmit,
+                              : l10n.detailsSubmit,
                         ),
                         const SizedBox(height: AppSpacing.sm),
                         // Accessibility hint

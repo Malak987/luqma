@@ -25,7 +25,6 @@ void main() {
               body: SingleChildScrollView(
                   child: CartCheckoutPanel(
                     subTotal: 12345.67,
-                    onApplyPromo: (_) {},
                   ))),
         ));
         await tester.pump();

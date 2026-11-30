@@ -1,5 +1,6 @@
 import '../../../../core/widgets/brand_header_surface.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/di/service_locator.dart';
@@ -108,12 +109,9 @@ class _AccountPageState extends State<AccountPage> {
   Widget _scaffold(BuildContext context, Widget content) {
     final colors = Theme.of(context).extension<AppSemanticColors>() ??
         AppSemanticColors.light;
-    return ColoredBox(
-      color: colors.background,
-      child: SafeArea(
-        bottom: false,
-        child: content,
-      ),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent),
+      child: ColoredBox(color: colors.background, child: content),
     );
   }
 
@@ -132,6 +130,7 @@ class _AccountPageState extends State<AccountPage> {
         theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
 
     return ListView(
+      padding: EdgeInsets.zero,
       children: <Widget>[
         _ProfileHero(
           name: state?.profile?.name,
@@ -155,21 +154,22 @@ class _AccountPageState extends State<AccountPage> {
               const SizedBox(height: AppSpacing.lg),
               _SectionTitle(l10n.account.accountSection),
               const SizedBox(height: AppSpacing.sm),
-              _AccountTile(
-                key: const Key('account_edit_profile_tile'),
-                icon: Icons.person_outline,
-                title: l10n.account.editProfile,
-                subtitle: l10n.account.editProfileSubtitle,
-                onTap: _openEditProfile,
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              _AccountTile(
-                key: const Key('account_change_password_tile'),
-                icon: Icons.lock_outline,
-                title: l10n.account.changePassword,
-                subtitle: l10n.account.changePasswordSubtitle,
-                onTap: _openChangePassword,
-              ),
+              _ProfileDetailsGroup(children: [
+                _AccountTile(
+                  key: const Key('account_edit_profile_tile'),
+                  icon: Icons.person_outline,
+                  title: l10n.account.editProfile,
+                  subtitle: l10n.account.editProfileSubtitle,
+                  onTap: _openEditProfile,
+                ),
+                _AccountTile(
+                  key: const Key('account_change_password_tile'),
+                  icon: Icons.lock_outline,
+                  title: l10n.account.changePassword,
+                  subtitle: l10n.account.changePasswordSubtitle,
+                  onTap: _openChangePassword,
+                ),
+              ]),
               const SizedBox(height: AppSpacing.lg),
               _SectionTitle(l10n.account.appearance),
               const SizedBox(height: AppSpacing.sm),
@@ -275,62 +275,20 @@ class _OverviewSection extends StatelessWidget {
     }
 
     final copy = l10n.account;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(
-              child: _OverviewCard(
-                icon: Icons.mail_outline,
-                title: copy.email,
-                value: profile.hasEmail ? profile.email : copy.unavailable,
-                badge: profile.hasEmail
-                    ? _EmailStatusBadge(
-                        verified: profile.emailConfirmed,
-                        verifiedLabel: copy.emailVerified,
-                        unverifiedLabel: copy.emailNotVerified,
-                      )
-                    : null,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: _OverviewCard(
-                icon: Icons.phone_outlined,
-                title: copy.phone,
-                value:
-                    profile.hasPhoneNumber ? profile.phoneNumber : copy.unavailable,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(
-              child: _OverviewCard(
-                icon: Icons.home_outlined,
-                title: copy.address,
-                value: profile.hasAddress ? profile.address : copy.unavailable,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            const Expanded(child: _ProfileAddressCard()),
-          ],
-        ),
-        if (profile.createdAt != null) ...<Widget>[
-          const SizedBox(height: AppSpacing.sm),
-          _OverviewCard(
-            icon: Icons.event_outlined,
-            title: copy.memberSince,
-            value: _formatDate(profile.createdAt!),
-          ),
-        ],
-      ],
-    );
+    return _ProfileDetailsGroup(children: [
+      _OverviewCard(icon: Icons.mail_outline, title: copy.email,
+          value: profile.hasEmail ? profile.email : copy.unavailable,
+          badge: profile.hasEmail ? _EmailStatusBadge(verified: profile.emailConfirmed,
+              verifiedLabel: copy.emailVerified, unverifiedLabel: copy.emailNotVerified) : null),
+      _OverviewCard(icon: Icons.phone_outlined, title: copy.phone,
+          value: profile.hasPhoneNumber ? profile.phoneNumber : copy.unavailable),
+      _OverviewCard(icon: Icons.home_outlined, title: copy.address,
+          value: profile.hasAddress ? profile.address : copy.unavailable),
+      const _ProfileAddressCard(),
+      if (profile.createdAt != null)
+        _OverviewCard(icon: Icons.event_outlined, title: copy.memberSince,
+            value: _formatDate(profile.createdAt!)),
+    ]);
   }
 }
 
@@ -343,20 +301,10 @@ class _OverviewFallback extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final copy = l10n.account;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Expanded(
-          child: _OverviewCard(
-            icon: Icons.phone_outlined,
-            title: copy.phone,
-            value: copy.unavailable,
-          ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        const Expanded(child: _ProfileAddressCard()),
-      ],
-    );
+    return _ProfileDetailsGroup(children: [
+      _OverviewCard(icon: Icons.phone_outlined, title: copy.phone, value: copy.unavailable),
+      const _ProfileAddressCard(),
+    ]);
   }
 }
 
@@ -450,7 +398,7 @@ class _ProfileHeroState extends State<_ProfileHero> {
     final copy = AppLocalizations.of(context).account;
     final theme = Theme.of(context);
 
-    return BrandHeaderSurface(child: Padding(
+    return BrandHeaderSurface(child: SafeArea(bottom: false, child: Padding(
       padding: const EdgeInsets.fromLTRB(
           AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.xl),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -507,7 +455,7 @@ class _ProfileHeroState extends State<_ProfileHero> {
               );
             }),
       ]),
-    ));
+    )));
   }
 }
 
@@ -538,42 +486,16 @@ class _OverviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).extension<AppSemanticColors>() ??
         AppSemanticColors.light;
-    return Material(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(24),
-        child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(24),
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 145),
-              padding: const EdgeInsets.all(AppSpacing.md),
-              decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: colors.border)),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    DecoratedBox(
-                        decoration: BoxDecoration(
-                            color: colors.primary.withValues(alpha: .12),
-                            borderRadius: BorderRadius.circular(12)),
-                        child: Padding(
-                            padding: const EdgeInsets.all(AppSpacing.sm),
-                            child: Icon(icon, color: colors.link))),
-                    const SizedBox(height: AppSpacing.lg),
-                    Text(title, style: Theme.of(context).textTheme.titleSmall),
-                    const SizedBox(height: AppSpacing.xxs),
-                    Text(value,
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.copyWith(color: colors.mutedText)),
-                    if (badge != null) ...<Widget>[
-                      const SizedBox(height: AppSpacing.xs),
-                      badge!,
-                    ],
-                  ]),
-            )));
+    return ListTile(
+      leading: Icon(icon, color: colors.link),
+      title: Text(title, style: Theme.of(context).textTheme.labelMedium),
+      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(value, style: Theme.of(context).textTheme.bodyLarge),
+        if (badge != null) badge!,
+      ]),
+      trailing: onTap == null ? null : const Icon(Icons.arrow_forward_ios, size: 16),
+      onTap: onTap,
+    );
   }
 }
 
@@ -728,44 +650,34 @@ class _AccountTile extends StatelessWidget {
         theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
     final tint = destructive ? theme.colorScheme.error : colors.headingText;
 
+    return ListTile(
+      leading: Icon(icon, color: tint),
+      title: Text(title, style: theme.textTheme.titleSmall?.copyWith(color: tint)),
+      subtitle: subtitle == null ? null : Text(subtitle!),
+      trailing: trailing ?? (destructive ? null : const Icon(Icons.arrow_forward_ios, size: 16)),
+      onTap: onTap,
+    );
+  }
+}
+
+class _ProfileDetailsGroup extends StatelessWidget {
+  const _ProfileDetailsGroup({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<AppSemanticColors>() ?? AppSemanticColors.light;
     return Material(
       color: colors.surface,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: colors.border),
-          ),
-          child: Row(
-            children: <Widget>[
-              Icon(icon, color: tint),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      title,
-                      style: theme.textTheme.titleSmall?.copyWith(color: tint),
-                    ),
-                    if (subtitle != null)
-                      Text(
-                        subtitle!,
-                        style: theme.textTheme.bodySmall
-                            ?.copyWith(color: colors.mutedText),
-                      ),
-                  ],
-                ),
-              ),
-              if (trailing != null) trailing!,
-            ],
-          ),
-        ),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: colors.border)),
+      clipBehavior: Clip.antiAlias,
+      child: Column(children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) Divider(height: 1, color: colors.divider),
+          children[i],
+        ],
+      ]),
     );
   }
 }
