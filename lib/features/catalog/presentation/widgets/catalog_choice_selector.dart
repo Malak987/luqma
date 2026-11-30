@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_network_image.dart';
 
@@ -33,7 +32,7 @@ class CatalogChoiceSelector extends StatelessWidget {
         AppSemanticColors.light;
     final scale = MediaQuery.textScalerOf(context).scale(1);
     return SizedBox(
-      height: math.max(60.0, 40 * scale + 20),
+      height: math.max(98.0, 66 + 36 * scale),
       child: ListView.separated(
         key: const PageStorageKey('catalog_choices'),
         scrollDirection: Axis.horizontal,
@@ -45,42 +44,37 @@ class CatalogChoiceSelector extends StatelessWidget {
           final selected = choice == null
               ? selectedId == null
               : choice.id.toLowerCase() == selectedId?.toLowerCase();
-          return Center(
-              child: ChoiceChip(
-            key: ValueKey(choice == null
-                ? 'catalog_choice_all'
-                : 'catalog_choice_${choice.id}'),
-            label: ConstrainedBox(
-              constraints: BoxConstraints(
-                  maxWidth: MediaQuery.sizeOf(context).width * .65),
-              child: Text(choice?.label ?? allLabel,
-                  maxLines: 1, overflow: TextOverflow.ellipsis),
+          final label = choice?.label ?? allLabel;
+          final ring = selected ? colors.link : colors.border;
+          return Semantics(
+            key: ValueKey(choice == null ? 'catalog_choice_all' : 'catalog_choice_${choice.id}'),
+            button: true, selected: selected, label: label,
+            excludeSemantics: true,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => onSelected(choice?.id),
+              child: SizedBox(width: 80, child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 52, height: 52, padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(shape: BoxShape.circle,
+                        color: colors.surface, border: Border.all(color: ring, width: selected ? 2 : 1)),
+                    child: ClipOval(child: ColoredBox(color: colors.iconSurface,
+                      child: choice == null
+                          ? Icon(Icons.grid_view_rounded, color: colors.link)
+                          : AppNetworkImage(url: choice.imageUrl, fit: BoxFit.contain,
+                              placeholder: Icon(Icons.restaurant_menu_rounded, color: colors.link)))),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(label, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: selected ? colors.link : colors.bodyText,
+                          fontWeight: selected ? FontWeight.w700 : FontWeight.w500)),
+                ],
+              )),
             ),
-            avatar: choice == null
-                ? const Icon(Icons.apps, size: 18)
-                : choice.imageUrl == null
-                    ? null
-                    : ClipRRect(
-                        borderRadius: AppRadius.smallRadius,
-                        child: SizedBox.square(
-                            dimension: 24,
-                            child: AppNetworkImage(
-                              url: choice.imageUrl,
-                              placeholder:
-                                  const Icon(Icons.restaurant_menu, size: 18),
-                            )),
-                      ),
-            selected: selected,
-            onSelected: (_) => onSelected(choice?.id),
-            showCheckmark: false,
-            selectedColor: colors.primary,
-            backgroundColor: colors.surface,
-            labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: selected ? colors.onPrimary : colors.bodyText),
-            side: BorderSide(color: selected ? colors.primary : colors.border),
-            shape: RoundedRectangleBorder(borderRadius: AppRadius.pillRadius),
-            materialTapTargetSize: MaterialTapTargetSize.padded,
-          ));
+          );
         },
       ),
     );

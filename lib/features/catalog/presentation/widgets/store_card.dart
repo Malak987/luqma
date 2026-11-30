@@ -81,7 +81,7 @@ class StoreCard extends StatelessWidget {
     final metadata = _metadata(copy, colors);
 
     Widget artwork = AppNetworkImage(
-      url: store.iconUrl,
+      url: store.hasUploadedCover ? store.coverImageUrl : null,
       placeholder: const StoreArtworkPlaceholder(),
     );
     if (store.isOpenNow == false) {
@@ -109,13 +109,13 @@ class StoreCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              AspectRatio(
-                aspectRatio: 16 / 9,
+              SizedBox(
+                height: 120,
                 child: Stack(
                   fit: StackFit.expand,
                   children: <Widget>[
-                    artwork,
-                    const DecoratedBox(
+                    Positioned.fill(bottom: 20, child: artwork),
+                    const Positioned.fill(bottom: 20, child: DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
@@ -125,6 +125,19 @@ class StoreCard extends StatelessWidget {
                             Color(0x00000000),
                           ],
                         ),
+                      ),
+                    )),
+                    PositionedDirectional(
+                      start: AppSpacing.md,
+                      bottom: 0,
+                      child: Container(
+                        width: 48, height: 48,
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: colors.surface),
+                        child: ClipOval(child: AppNetworkImage(
+                          url: store.iconUrl,
+                          placeholder: const StoreArtworkPlaceholder(),
+                        )),
                       ),
                     ),
                     if (store.isOpenNow != null)
@@ -149,7 +162,7 @@ class StoreCard extends StatelessWidget {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.all(AppSpacing.md),
+                padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.xxs, AppSpacing.md, AppSpacing.sm),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[

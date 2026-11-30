@@ -19,6 +19,34 @@ import 'price_range_sheet.dart';
 class DiscoveryFilterBar extends StatelessWidget {
   const DiscoveryFilterBar({super.key});
 
+  @override
+  Widget build(BuildContext context) {
+    final copy = AppLocalizations.of(context).catalog;
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+      child: Row(
+        children: [
+          BlocSelector<StoreDiscoveryCubit, StoreDiscoveryState, bool>(
+            selector: (state) => state.openNowOnly,
+            builder: (context, openNow) => _FilterPill(
+              key: const Key('open_now_filter'),
+              icon: Icons.schedule_rounded,
+              label: copy.openNowFilter,
+              selected: openNow,
+              onTap: () =>
+                  context.read<StoreDiscoveryCubit>().setOpenNowOnly(!openNow),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class DiscoveryFilterButton extends StatelessWidget {
+  const DiscoveryFilterButton({super.key});
+
   void _openSheet(BuildContext context) {
     final cubit = context.read<StoreDiscoveryCubit>();
     showModalBottomSheet<void>(
@@ -35,37 +63,15 @@ class DiscoveryFilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<AppSemanticColors>() ??
-        AppSemanticColors.light;
     final copy = AppLocalizations.of(context).catalog;
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md, vertical: AppSpacing.xs),
-      child: Row(
-        children: [
-          AppCircleIconButton(
+    return AppCircleIconButton(
             key: const Key('discovery_filters_button'),
             icon: Icons.tune_rounded,
             tooltip: copy.filters,
-            backgroundColor: colors.primary,
-            iconColor: colors.onPrimary,
+            backgroundColor: Colors.white.withValues(alpha: .16),
+            iconColor: Colors.white,
             onPressed: () => _openSheet(context),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          BlocSelector<StoreDiscoveryCubit, StoreDiscoveryState, bool>(
-            selector: (state) => state.openNowOnly,
-            builder: (context, openNow) => _FilterPill(
-              key: const Key('open_now_filter'),
-              icon: Icons.schedule_rounded,
-              label: copy.openNowFilter,
-              selected: openNow,
-              onTap: () =>
-                  context.read<StoreDiscoveryCubit>().setOpenNowOnly(!openNow),
-            ),
-          ),
-        ],
-      ),
-    );
+          );
   }
 }
 

@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../../../../core/widgets/brand_header_surface.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -89,28 +91,43 @@ class _StoreDiscoveryViewState extends State<StoreDiscoveryView> {
 
     return Scaffold(
       backgroundColor: colors.background,
-      body: SafeArea(
-        bottom: false,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: BlocListener<StoreDiscoveryCubit, StoreDiscoveryState>(
-              listenWhen: (previous, current) =>
-                  previous.selectedCuisineId != current.selectedCuisineId ||
-                  previous.openNowOnly != current.openNowOnly,
-              listener: (_, __) => _resetScroll(),
-              child: CustomScrollView(
+      body: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent),
+        child: BlocListener<StoreDiscoveryCubit, StoreDiscoveryState>(
+          listenWhen: (previous, current) =>
+              previous.selectedCuisineId != current.selectedCuisineId ||
+              previous.openNowOnly != current.openNowOnly,
+          listener: (_, __) => _resetScroll(),
+          child: CustomScrollView(
                 key: const PageStorageKey('store_discovery_scroll'),
                 controller: _scrollController,
                 slivers: [
                   SliverToBoxAdapter(
-                    child: DiscoveryHeader(
-                        title: widget.title, showBack: canGoBack),
+                    child: BrandHeaderSurface(
+                      child: SafeArea(bottom: false, child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 760),
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                            child: Column(children: [
+                              DiscoveryHeader(title: widget.title, showBack: canGoBack),
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(end: AppSpacing.md),
+                                child: Row(children: [
+                                  Expanded(child: DiscoverySearchBar(hintText: widget.searchHint)),
+                                  const DiscoveryFilterButton(),
+                                ]),
+                              ),
+                            ]),
+                          ),
+                        ),
+                      )),
+                    ),
                   ),
-                  SliverToBoxAdapter(
-                    child: DiscoverySearchBar(hintText: widget.searchHint),
-                  ),
+                  SliverPadding(
+                    padding: EdgeInsets.symmetric(horizontal:
+                        ((MediaQuery.sizeOf(context).width - 760) / 2).clamp(0.0, double.infinity).toDouble()),
+                    sliver: SliverMainAxisGroup(slivers: [
                   const SliverToBoxAdapter(child: DiscoveryFilterBar()),
                   const SliverToBoxAdapter(child: DiscoveryCuisineFilter()),
                   SliverToBoxAdapter(
@@ -123,9 +140,9 @@ class _StoreDiscoveryViewState extends State<StoreDiscoveryView> {
                   const StorePaginationSliver(),
                   const SliverToBoxAdapter(
                       child: SizedBox(height: AppSpacing.lg)),
+                    ]),
+                  ),
                 ],
-              ),
-            ),
           ),
         ),
       ),

@@ -75,14 +75,16 @@ void main() {
     await pumpDiscovery(tester, repository, settle: false);
     expect(
         tester
-            .widget<ChoiceChip>(
+            .widget<Semantics>(
                 find.byKey(const ValueKey('catalog_choice_all')))
-            .selected,
+            .properties.selected,
         isTrue);
     expect(
         tester
-            .widget<SwitchListTile>(find.byKey(const Key('open_now_filter')))
-            .value,
+            .widget<Semantics>(find.descendant(
+                of: find.byKey(const Key('open_now_filter')),
+                matching: find.byType(Semantics)).first)
+            .properties.selected,
         isFalse);
     expect(find.byKey(const Key('stores_loading')), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
