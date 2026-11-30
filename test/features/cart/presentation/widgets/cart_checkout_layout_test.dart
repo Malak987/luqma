@@ -22,13 +22,10 @@ void main() {
             child: child!,
           ),
           home: Scaffold(
-              body: Align(
-                  alignment: Alignment.bottomCenter,
+              body: SingleChildScrollView(
                   child: CartCheckoutPanel(
                     subTotal: 12345.67,
-                    canCheckout: true,
                     onApplyPromo: (_) {},
-                    onCheckout: () {},
                   ))),
         ));
         await tester.pump();

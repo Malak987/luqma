@@ -113,11 +113,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
     return BlocListener<ProfileCubit, ProfileState>(
       listenWhen: (previous, current) =>
-          previous.status != current.status ||
-          previous.profile != current.profile ||
-          previous.isSaving != current.isSaving ||
-          previous.hasSaveFailure != current.hasSaveFailure ||
-          previous.emailChangeIgnored != current.emailChangeIgnored,
+          _submitted && previous.isSaving && !current.isSaving,
       listener: (context, state) => _onStateChanged(context, l10n, state),
       child: Scaffold(
         backgroundColor: colors.background,
@@ -249,6 +245,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     AppLocalizations l10n,
     ProfileState state,
   ) {
+    _submitted = false;
     if (state.hasSaveFailure) {
       _showMessage(context, l10n.account.profileSaveFailed);
       return;
@@ -271,6 +268,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
     }
   }
 
+  bool _submitted = false;
+
   void _submit() {
     FocusScope.of(context).unfocus();
     if (!(_formKey.currentState?.validate() ?? false)) {
@@ -280,7 +279,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
     // The endpoint clears every field it is not given, so the draft always
     // carries all four values: the unchanged ones come from the loaded profile
     // rather than from an empty field.
-    context.read<ProfileCubit>().update(_draft);
+    final cubit = context.read<ProfileCubit>();
+    if (cubit.state.isSaving) return;
+    _submitted = true;
+    cubit.update(_draft);
   }
 
   void _showMessage(BuildContext context, String message) {

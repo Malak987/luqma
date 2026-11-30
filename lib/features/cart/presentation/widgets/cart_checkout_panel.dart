@@ -6,27 +6,18 @@ import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_button.dart';
 
-/// Bottom panel of the cart: promo code, order summary and the checkout
-/// button. It holds only the promo text; amounts come from the cart state.
-///
-/// The backend has no promo-code or delivery-fee contract yet, so [onApplyPromo]
-/// and [onCheckout] are owned by the page, and the delivery row says the fee is
-/// calculated at checkout instead of inventing a number.
+/// Address, promo and pricing details at the end of the cart list.
 class CartCheckoutPanel extends StatefulWidget {
   const CartCheckoutPanel({
     required this.subTotal,
-    required this.canCheckout,
     required this.onApplyPromo,
-    required this.onCheckout,
     this.addressSection,
     this.pricesAreStale = false,
     super.key,
   });
 
   final num subTotal;
-  final bool canCheckout;
   final ValueChanged<String> onApplyPromo;
-  final VoidCallback onCheckout;
   final Widget? addressSection;
   final bool pricesAreStale;
 
@@ -49,7 +40,7 @@ class _CartCheckoutPanelState extends State<CartCheckoutPanel> {
     final theme = Theme.of(context);
     final colors =
         theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
-    final maxHeight = MediaQuery.sizeOf(context).height * .55;
+
     final amount = widget.pricesAreStale
         ? copy.pricesPending
         : copy.amount(widget.subTotal);
@@ -67,9 +58,7 @@ class _CartCheckoutPanelState extends State<CartCheckoutPanel> {
           ),
         ],
       ),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxHeight),
-        child: SingleChildScrollView(
+      child: Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.md,
             AppSpacing.md,
@@ -80,14 +69,6 @@ class _CartCheckoutPanelState extends State<CartCheckoutPanel> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Center(
-                  child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                          color: colors.border,
-                          borderRadius: BorderRadius.circular(4)))),
-              const SizedBox(height: AppSpacing.md),
               _UnavailablePanelRow(
                   icon: Icons.access_time,
                   title: copy.orderTime,
@@ -148,17 +129,8 @@ class _CartCheckoutPanelState extends State<CartCheckoutPanel> {
                   style: theme.textTheme.bodySmall
                       ?.copyWith(color: colors.mutedText)),
               const SizedBox(height: AppSpacing.xs),
-              AppButton(
-                key: const Key('cart_checkout_button'),
-                text: copy.checkout,
-                height: 56,
-                borderRadius: AppRadius.pillRadius,
-                enabled: false,
-                onPressed: null,
-              ),
             ],
           ),
-        ),
       ),
     );
   }
@@ -363,6 +335,41 @@ class _SummaryRow extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class CartCheckoutBar extends StatelessWidget {
+  const CartCheckoutBar({required this.subTotal, required this.stale, super.key});
+  final num subTotal;
+  final bool stale;
+
+  @override
+  Widget build(BuildContext context) {
+    final copy = AppLocalizations.of(context).cart;
+    return Material(
+      elevation: 3,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(children: [
+          Expanded(child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(copy.subTotal, style: Theme.of(context).textTheme.labelMedium),
+              Text(stale ? copy.pricesPending : copy.amount(subTotal),
+                  style: Theme.of(context).textTheme.titleMedium),
+            ],
+          )),
+          const SizedBox(width: 12),
+          Expanded(child: AppButton(
+            key: const Key('cart_checkout_button'),
+            text: copy.checkout,
+            enabled: false,
+            onPressed: null,
+          )),
+        ]),
+      ),
     );
   }
 }

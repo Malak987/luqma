@@ -6,6 +6,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_logo.dart';
+import '../../../../core/widgets/brand_header_surface.dart';
 import '../utils/home_layout.dart';
 import 'home_search_bar.dart';
 
@@ -36,8 +37,6 @@ class HomeAppBar extends StatelessWidget {
     super.key,
   });
 
-  /// Rounds the bottom edge only; the top stays flush with the screen.
-  static const double _bottomRadius = 34;
 
   /// Height of the wordmark (38 originally, then 60, now 76). The row simply
   /// grows with it; every padding and gap around it is unchanged.
@@ -63,11 +62,6 @@ class HomeAppBar extends StatelessWidget {
     final theme = Theme.of(context);
     final colors =
         theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
-    final gradient = homeHeaderGradient(theme.brightness);
-    const radius = BorderRadius.vertical(
-      bottom: Radius.circular(_bottomRadius),
-    );
-
     return AnnotatedRegion<SystemUiOverlayStyle>(
       // Light status-bar icons: the band behind them is burgundy.
       value: SystemUiOverlayStyle.light.copyWith(
@@ -79,120 +73,58 @@ class HomeAppBar extends StatelessWidget {
         builder: (context, constraints) {
           final horizontal = homeHorizontalPadding(constraints.maxWidth);
 
-          return DecoratedBox(
-            key: const Key('home_header'),
-            // The shadow lives on the outer box; the clip below would cut it.
-            decoration: BoxDecoration(
-              borderRadius: radius,
-              boxShadow: <BoxShadow>[
-                BoxShadow(
-                  color: gradient.last.withValues(alpha: .38),
-                  blurRadius: 22,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: radius,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: AlignmentDirectional.topStart,
-                    end: AlignmentDirectional.bottomEnd,
-                    colors: gradient,
+          return BrandHeaderSurface(
+            surfaceKey: const Key('home_header'),
+            child: SafeArea(
+              bottom: false,
+              child: Center(
+                // heightFactor keeps the header as tall as its content
+                // instead of filling the screen; the column is still
+                // centred on wide screens.
+                heightFactor: 1,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: homeContentMaxWidth,
                   ),
-                ),
-                child: Stack(
-                  children: <Widget>[
-                    // Key light: a wide, faint glow from the top corner.
-                    const Positioned.fill(
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: RadialGradient(
-                              center: AlignmentDirectional(.95, -1.1),
-                              radius: 1.05,
-                              colors: <Color>[
-                                Color(0x2EFFFFFF),
-                                Color(0x00FFFFFF),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.fromSTEB(
+                      horizontal,
+                      AppSpacing.md,
+                      horizontal,
+                      AppSpacing.xl,
                     ),
-                    // Fill light: a smaller, softer glow low on the other side
-                    // so the band does not look lit from one point only.
-                    const Positioned.fill(
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: RadialGradient(
-                              center: AlignmentDirectional(-1, 1.2),
-                              radius: .9,
-                              colors: <Color>[
-                                Color(0x14FFFFFF),
-                                Color(0x00FFFFFF),
-                              ],
-                            ),
-                          ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        _TopRow(
+                          logoHeight: _logoHeight,
+                          userName: userName,
+                          deliveryAddress: deliveryAddress,
+                          favoritesCount: favoritesCount,
+                          hasUnreadNotifications:
+                              hasUnreadNotifications,
+                          onFavoritesPressed: onFavoritesPressed,
+                          onNotificationsPressed:
+                              onNotificationsPressed,
+                          onAddressPressed: onAddressPressed,
                         ),
-                      ),
-                    ),
-                    SafeArea(
-                      bottom: false,
-                      child: Center(
-                        // heightFactor keeps the header as tall as its content
-                        // instead of filling the screen; the column is still
-                        // centred on wide screens.
-                        heightFactor: 1,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            maxWidth: homeContentMaxWidth,
-                          ),
-                          child: Padding(
-                            padding: EdgeInsetsDirectional.fromSTEB(
-                              horizontal,
-                              AppSpacing.md,
-                              horizontal,
-                              AppSpacing.xl,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              mainAxisSize: MainAxisSize.min,
-                              children: <Widget>[
-                                _TopRow(
-                                  logoHeight: _logoHeight,
-                                  userName: userName,
-                                  deliveryAddress: deliveryAddress,
-                                  favoritesCount: favoritesCount,
-                                  hasUnreadNotifications:
-                                      hasUnreadNotifications,
-                                  onFavoritesPressed: onFavoritesPressed,
-                                  onNotificationsPressed:
-                                      onNotificationsPressed,
-                                  onAddressPressed: onAddressPressed,
-                                ),
-                                const SizedBox(height: AppSpacing.lg),
-                                HomeSearchBar(
-                                  hintText: l10n.home.searchHint,
-                                  clearTooltip: l10n.home.clearSearch,
-                                  // A light field on the burgundy band keeps
-                                  // the search the clearest control in both
-                                  // themes.
-                                  backgroundColor:
-                                      theme.brightness == Brightness.dark
-                                          ? colors.surface
-                                          : const Color(0xFFFFFBF5),
-                                  onSubmitted: onSearchSubmitted,
-                                ),
-                              ],
-                            ),
-                          ),
+                        const SizedBox(height: AppSpacing.lg),
+                        HomeSearchBar(
+                          hintText: l10n.home.searchHint,
+                          clearTooltip: l10n.home.clearSearch,
+                          // A light field on the burgundy band keeps
+                          // the search the clearest control in both
+                          // themes.
+                          backgroundColor:
+                              theme.brightness == Brightness.dark
+                                  ? colors.surface
+                                  : const Color(0xFFFFFBF5),
+                          onSubmitted: onSearchSubmitted,
                         ),
-                      ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),

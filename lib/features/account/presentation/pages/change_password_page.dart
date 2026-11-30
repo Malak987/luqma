@@ -214,13 +214,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Text(
-              copy.changePasswordIntro,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
-                  ?.copyWith(color: _muted(context)),
-            ),
+            _PasswordIntro(text: copy.changePasswordIntro),
             const SizedBox(height: AppSpacing.md),
             // Read-only context: the address the code went to. There is no
             // email field on this screen, by design.
@@ -246,30 +240,37 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
               onSubmitted: (_) => _passwordFocusNode.requestFocus(),
             ),
             const SizedBox(height: AppSpacing.md),
-            AuthPasswordField(
-              controller: _newPasswordController,
-              hintText: l10n.auth.newPassword,
-              focusNode: _passwordFocusNode,
-              textInputAction: TextInputAction.next,
-              validator: (value) =>
-                  l10n.validationMessage(Validators.strongPassword(value)),
-              onSubmitted: (_) => _confirmPasswordFocusNode.requestFocus(),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            PasswordRequirements(controller: _newPasswordController),
-            const SizedBox(height: AppSpacing.md),
-            AuthPasswordField(
-              controller: _confirmPasswordController,
-              hintText: l10n.auth.confirmNewPassword,
-              focusNode: _confirmPasswordFocusNode,
-              textInputAction: TextInputAction.done,
-              validator: (value) => l10n.validationMessage(
-                Validators.confirmPassword(
-                  value,
-                  _newPasswordController.text,
-                ),
+            _PasswordFieldsCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AuthPasswordField(
+                    controller: _newPasswordController,
+                    hintText: l10n.auth.newPassword,
+                    focusNode: _passwordFocusNode,
+                    textInputAction: TextInputAction.next,
+                    validator: (value) =>
+                        l10n.validationMessage(Validators.strongPassword(value)),
+                    onSubmitted: (_) => _confirmPasswordFocusNode.requestFocus(),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  PasswordRequirements(controller: _newPasswordController),
+                  const SizedBox(height: AppSpacing.md),
+                  AuthPasswordField(
+                    controller: _confirmPasswordController,
+                    hintText: l10n.auth.confirmNewPassword,
+                    focusNode: _confirmPasswordFocusNode,
+                    textInputAction: TextInputAction.done,
+                    validator: (value) => l10n.validationMessage(
+                      Validators.confirmPassword(
+                        value,
+                        _newPasswordController.text,
+                      ),
+                    ),
+                    onSubmitted: (_) => _submit(),
+                  ),
+                ],
               ),
-              onSubmitted: (_) => _submit(),
             ),
             const SizedBox(height: AppSpacing.lg),
             BlocSelector<PasswordResetCubit, PasswordResetState, bool>(
@@ -415,11 +416,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Color _muted(BuildContext context) {
-    final colors = Theme.of(context).extension<AppSemanticColors>() ??
-        AppSemanticColors.light;
-    return colors.mutedText;
-  }
+
 }
 
 /// Shows the account address as read-only context. It is intentionally not a
@@ -536,6 +533,49 @@ class _CenteredFeedback extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _PasswordIntro extends StatelessWidget {
+  const _PasswordIntro({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: colors.primaryContainer,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(children: [
+        Icon(Icons.lock_outline_rounded, color: colors.onPrimaryContainer),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(child: Text(text, style: Theme.of(context).textTheme.bodyLarge
+            ?.copyWith(color: colors.onPrimaryContainer))),
+      ]),
+    );
+  }
+}
+
+class _PasswordFieldsCard extends StatelessWidget {
+  const _PasswordFieldsCard({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<AppSemanticColors>() ??
+        AppSemanticColors.light;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: colors.border),
+      ),
+      child: child,
     );
   }
 }
