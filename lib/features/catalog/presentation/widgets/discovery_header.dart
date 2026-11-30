@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/localization/app_localizations.dart';
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_circle_icon_button.dart';
 
@@ -16,8 +15,6 @@ class DiscoveryHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors =
-        theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
     final l10n = AppLocalizations.of(context);
 
     return Padding(
@@ -30,7 +27,8 @@ class DiscoveryHeader extends StatelessWidget {
               key: const Key('discovery_back'),
               icon: Icons.arrow_back_ios_new_rounded,
               tooltip: l10n.common.back,
-              borderColor: colors.border,
+              backgroundColor: Colors.white.withValues(alpha: .16),
+              iconColor: Colors.white,
               onPressed: () => Navigator.of(context).maybePop(),
             )
           else
@@ -44,7 +42,7 @@ class DiscoveryHeader extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleLarge?.copyWith(
-                  color: colors.headingText,
+                  color: Colors.white,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -54,7 +52,8 @@ class DiscoveryHeader extends StatelessWidget {
             key: const Key('discovery_notifications'),
             icon: Icons.notifications_none_rounded,
             tooltip: l10n.catalog.notifications,
-            borderColor: colors.border,
+            backgroundColor: Colors.white.withValues(alpha: .16),
+              iconColor: Colors.white,
             onPressed: () => ScaffoldMessenger.of(context)
               ..hideCurrentSnackBar()
               ..showSnackBar(SnackBar(
