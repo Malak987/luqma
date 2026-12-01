@@ -23,6 +23,10 @@ abstract final class ApiConstants {
   /// user. The identifier is always the persisted address the user selected.
   static String updateAddress(String id) => '$address/Update/${Uri.encodeComponent(id)}';
 
+  static const String storeTables = '/api/Tables/GetAll';
+  static const String checkout = '/api/Order/Checkout';
+  static const String myOrders = '/api/Order/GetMyOrders';
+
   // Cart
   static const String addToCart = '$cart/AddToCart';
   static const String updateToCart = '$cart/UpdateToCart';

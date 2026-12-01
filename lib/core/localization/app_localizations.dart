@@ -6,6 +6,7 @@ import 'translations/account_translations.dart';
 import 'translations/address_translations.dart';
 import 'translations/auth_translations.dart';
 import 'translations/cart_translations.dart';
+import 'translations/order_translations.dart';
 import 'translations/catalog_translations.dart';
 import 'translations/common_translations.dart';
 import 'translations/home_translations.dart';
@@ -26,6 +27,7 @@ class AppLocalizations {
   HomeTranslations get home => HomeTranslations(locale);
   CatalogTranslations get catalog => CatalogTranslations(locale);
   CartTranslations get cart => CartTranslations(locale);
+  OrderTranslations get orders => OrderTranslations(locale);
   FavoritesTranslations get favorites => FavoritesTranslations(locale);
   OnboardingTranslations get onboarding => OnboardingTranslations(locale);
   AddressTranslations get address => AddressTranslations(locale);

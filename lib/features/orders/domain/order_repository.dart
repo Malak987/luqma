@@ -1,0 +1,79 @@
+import '../../../core/error/failures.dart';
+import '../../cart/domain/entities/cart.dart';
+import '../../catalog/domain/queries/catalog_identifiers.dart';
+import '../../catalog/domain/queries/catalog_paging.dart';
+import '../../catalog/domain/queries/menu_item_query.dart';
+import '../../catalog/domain/usecases/get_menu_items_use_case.dart';
+import 'customer_order.dart';
+
+/// Supply only codes confirmed by the deployed backend. No ordinal defaults.
+enum CheckoutMethod {
+  delivery(int.fromEnvironment('LUQMA_ORDER_TYPE_DELIVERY', defaultValue: -1)),
+  pickup(int.fromEnvironment('LUQMA_ORDER_TYPE_PICKUP', defaultValue: -1)),
+  dineIn(int.fromEnvironment('LUQMA_ORDER_TYPE_DINE_IN', defaultValue: -1));
+
+  const CheckoutMethod(this.code);
+  final int code;
+
+  bool get isConfirmed => code >= 0 && code <= 2 &&
+      values.where((method) => method.code == code).length == 1;
+}
+
+abstract interface class OrderRepository {
+  Future<CustomerOrder> checkout({
+    required CheckoutMethod method,
+    String? addressId,
+    String? tableId,
+    String? notes,
+  });
+  Future<OrdersPage> myOrders({required int pageNumber, int? status});
+  Future<List<RestaurantTable>> tables(String storeId);
+}
+
+class PlaceOrderUseCase {
+  const PlaceOrderUseCase(this._orders);
+  final OrderRepository _orders;
+
+  Future<CustomerOrder> call(CheckoutMethod method, {String? addressId,
+      String? storeId, RestaurantTable? table, String? notes}) {
+    if (!method.isConfirmed ||
+        (method == CheckoutMethod.delivery && (addressId == null || !isCatalogId(addressId))) ||
+        (method == CheckoutMethod.dineIn && (table == null || table.storeId != storeId))) {
+      throw const FailureException(Failure(FailureCode.validation));
+    }
+    return _orders.checkout(method: method,
+        addressId: method == CheckoutMethod.delivery ? addressId : null,
+        tableId: method == CheckoutMethod.dineIn ? table!.id : null,
+        notes: notes);
+  }
+}
+
+class GetStoreTablesUseCase {
+  const GetStoreTablesUseCase(this._orders, this._menu, this._paging);
+  final OrderRepository _orders;
+  final GetMenuItemsUseCase _menu;
+  final CatalogPaging _paging;
+
+  Future<List<RestaurantTable>> call(String storeId, Cart cart) async {
+    const mismatch = FailureException(Failure(FailureCode.validation,
+        backendCode: 'unknown_store'));
+    final remaining = cart.items.map((line) => line.menuItemId.toLowerCase()).toSet();
+    if (remaining.isEmpty || !isCatalogId(storeId)) throw mismatch;
+    var number = _paging.firstPage;
+    while (remaining.isNotEmpty) {
+      final page = await _menu(MenuItemQuery(storeId: storeId,
+          pageNumber: number, pageSize: _paging.pageSize));
+      remaining.removeAll(page.items.map((item) => item.id.toLowerCase()));
+      if (remaining.isNotEmpty && !page.hasNextPage) throw mismatch;
+      number++;
+    }
+    return _orders.tables(storeId);
+  }
+}
+
+class GetMyOrdersUseCase {
+  const GetMyOrdersUseCase(this._orders);
+  final OrderRepository _orders;
+  Future<OrdersPage> call(int page, int? status) =>
+      _orders.myOrders(pageNumber: page, status: status);
+}

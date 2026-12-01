@@ -1,0 +1,80 @@
+import 'package:dio/dio.dart';
+
+import '../../../core/error/failures.dart';
+import '../../../core/network/api_constants.dart';
+import '../../../core/network/dio_client.dart';
+import '../../../core/network/retry_interceptor.dart';
+import '../domain/customer_order.dart';
+import 'order_mapper.dart';
+
+class OrderRemoteDataSource {
+  const OrderRemoteDataSource(this.client);
+  final DioClient client;
+
+  Future<CustomerOrder> checkout({
+    required int orderType, String? addressId, String? tableId, String? notes,
+  }) => _request(
+    () => client.dio.post<Object?>(ApiConstants.checkout,
+      data: {
+        'orderType': orderType,
+        if (addressId != null) 'addressId': addressId,
+        if (tableId != null) 'tableId': tableId,
+        if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+      },
+      options: Options(extra: {
+        DioClient.requiresAuthenticationExtraKey: true,
+        RetryInterceptor.disableKey: true,
+      }),
+    ), readOrder,
+  );
+
+  Future<OrdersPage> myOrders({required int pageNumber, int? status}) =>
+      _request(
+        () => client.dio.get<Object?>(ApiConstants.myOrders,
+          queryParameters: {
+            'pageNumber': pageNumber, 'pageSize': 10,
+            if (status != null) 'status': status,
+          },
+          options: Options(extra: {DioClient.requiresAuthenticationExtraKey: true}),
+        ), (data) => readOrdersPage(data, pageNumber),
+      );
+
+  Future<List<RestaurantTable>> tables(String storeId) => _request(
+    () => client.dio.get<Object?>(ApiConstants.storeTables,
+      queryParameters: {'storeId': storeId, 'isActive': true},
+      options: Options(extra: {DioClient.requiresAuthenticationExtraKey: true}),
+    ), (data) => readTables(data, storeId),
+  );
+
+  Future<T> _request<T>(Future<Response<Object?>> Function() send,
+      T Function(Object?) parse) async {
+    try {
+      final response = await send();
+      final envelope = orderObject(response.data);
+      if (envelope['isSucceeded'] == false) {
+        throw _rejection(envelope);
+      }
+      if (envelope['isSucceeded'] != true) throw const FormatException();
+      return parse(envelope['data']);
+    } on DioException catch (error) {
+      final status = error.response?.statusCode;
+      if (status == 401 || status == 403) {
+        throw const FailureException(Failure(FailureCode.invalidCredentials));
+      }
+      if (status == 400 || status == 409 || status == 422) {
+        throw _rejection(error.response?.data);
+      }
+      throw const FailureException(Failure(FailureCode.network));
+    } on FormatException {
+      throw const FailureException(Failure(FailureCode.unknown));
+    } on TypeError {
+      throw const FailureException(Failure(FailureCode.unknown));
+    }
+  }
+
+  FailureException _rejection(Object? data) {
+    final message = data is Map ? data['message'] : null;
+    return FailureException(Failure(FailureCode.validation,
+        debugMessage: message is String && message.trim().isNotEmpty ? message.trim() : null));
+  }
+}

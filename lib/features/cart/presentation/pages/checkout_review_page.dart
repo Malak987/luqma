@@ -1,3 +1,7 @@
+import '../../../orders/domain/order_repository.dart';
+import '../../../orders/presentation/order_cubits.dart';
+import '../../../orders/presentation/order_details_page.dart';
+import '../../../../core/routing/app_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -5,55 +9,120 @@ import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../cubit/cart_cubit.dart';
-import '../cubit/cart_state.dart';
+import '../../domain/entities/cart.dart';
+import '../../../orders/domain/customer_order.dart';
+import '../../../orders/presentation/table_picker.dart';
 import '../widgets/cart_checkout_panel.dart';
 import '../../../address/domain/entities/address.dart';
 import '../../../address/presentation/cubit/address_setup_cubit.dart';
 import '../../../address/presentation/cubit/address_setup_state.dart';
 import '../../../address/presentation/widgets/address_manager_sheet.dart';
 
-class CheckoutReviewPage extends StatelessWidget {
+class CheckoutReviewPage extends StatefulWidget {
   const CheckoutReviewPage({super.key});
+  @override
+  State<CheckoutReviewPage> createState() => _CheckoutReviewPageState();
+}
+
+class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
+  final _notes = TextEditingController();
+  CheckoutMethod _method = CheckoutMethod.values.where((m) => m.isConfirmed).firstOrNull ?? CheckoutMethod.delivery;
+  RestaurantTable? _table;
+  Cart? _tableCart;
+  Address? _submittedAddress;
+
+  @override
+  void dispose() {
+    _notes.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final copy = l10n.cart;
-    return Scaffold(
-      appBar: AppBar(title: Text(copy.checkout)),
-      body: SafeArea(child: BlocBuilder<CartCubit, CartState>(
-        builder: (context, state) {
-          final cart = state.cart;
-          if (cart == null || cart.items.isEmpty) {
-            return Center(child: Text(copy.emptyTitle));
-          }
-          return ListView(padding: const EdgeInsets.all(AppSpacing.md), children: [
-            const _CartAddressSection(),
+    final l = AppLocalizations.of(context);
+    final cubit = context.read<CheckoutCubit>();
+    final checkout = context.watch<CheckoutCubit>().state;
+    final cartCubit = context.watch<CartCubit>();
+    final state = cartCubit.state;
+    final cart = state.cart;
+    final addresses = context.watch<AddressSetupCubit?>()?.state;
+    final delivery = _method == CheckoutMethod.delivery;
+    final address = delivery && addresses?.isPopulated == true ? addresses?.selectedAddress : null;
+    final available = cart != null && cart.items.isNotEmpty &&
+        cart.items.every((line) => line.isAvailable && !line.isRemoved && line.quantity > 0);
+    final storeId = cartCubit.storeHint;
+    final dineIn = _method == CheckoutMethod.dineIn;
+    final ready = available && _method.isConfirmed && (!delivery || address != null) &&
+        (!dineIn || (_table != null && _table!.storeId == storeId && _tableCart == cart)) &&
+        !state.isMutating && !state.isSynchronizing && !state.pricesAreStale &&
+        !state.isSynchronizationFailure && !state.hasError;
+    return BlocListener<CheckoutCubit, CheckoutState>(
+      listenWhen: (previous, next) => previous.order == null && next.order != null,
+      listener: (context, next) => Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => OrderDetailsPage(
+          next.order!, confirmed: true, requestedAddress: _submittedAddress,
+        )),
+      ),
+      child: PopScope(canPop: !checkout.busy, child: Scaffold(
+        appBar: AppBar(title: Text(l.cart.checkout)),
+        body: SafeArea(child: ListView(padding: const EdgeInsets.all(AppSpacing.md), children: [
+          if (checkout.busy) const LinearProgressIndicator(),
+          if (checkout.checkHistory) ...[
+            Text(l.orders.verifyHistory),
+            FilledButton(onPressed: () => Navigator.pushReplacementNamed(context, AppRoutes.myOrders),
+                child: Text(l.orders.myOrders)),
+          ] else if (cart == null || cart.items.isEmpty)
+            Text(l.cart.emptyTitle)
+          else ...[
+            Text(l.orders.method, style: Theme.of(context).textTheme.titleLarge),
+            Wrap(spacing: 8, children: [
+              for (final method in CheckoutMethod.values)
+                ChoiceChip(label: Text(l.orders.methodName(method)), selected: _method == method,
+                    onSelected: checkout.busy ? null : (_) => setState(() {
+                      _method = method;
+                      _table = null;
+                    })),
+            ]),
+            if (!_method.isConfirmed) Text(l.orders.pendingMethods),
+            if (dineIn && storeId == null) Text(l.orders.unknownStore),
+            if (dineIn && storeId != null) IgnorePointer(ignoring: checkout.busy,
+              child: TablePicker(key: ValueKey((storeId, cart)), storeId: storeId, cart: cart,
+                selected: _tableCart == cart ? _table : null,
+                onSelected: (value) => setState(() {
+                  _table = value;
+                  _tableCart = cart;
+                })),
+            ),
+            if (delivery) IgnorePointer(ignoring: checkout.busy, child: const _CartAddressSection()),
             const SizedBox(height: AppSpacing.md),
-            Text(copy.orderSummary, style: Theme.of(context).textTheme.titleLarge),
-            for (final line in cart.items)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(line.nameFor(l10n.locale.languageCode == 'ar')),
-                subtitle: Text([
-                  if (line.optionNameFor(l10n.locale.languageCode == 'ar')?.isNotEmpty == true)
-                    line.optionNameFor(l10n.locale.languageCode == 'ar')!,
-                  ...line.addons.map((addon) => addon.nameFor(l10n.locale.languageCode == 'ar')),
-                  copy.itemsInCart(line.quantity),
-                ].join(' · ')),
-                trailing: Text(copy.amount(line.lineTotal)),
-              ),
-            TextField(maxLines: 2, textInputAction: TextInputAction.done,
-                decoration: InputDecoration(labelText: copy.additionalDetails,
+            Text(l.cart.orderSummary, style: Theme.of(context).textTheme.titleLarge),
+            for (final line in cart.items) ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(line.nameFor(l.orders.ar)),
+              subtitle: Text([
+                if (line.optionNameFor(l.orders.ar) case final option?) option,
+                ...line.addons.map((addon) => addon.nameFor(l.orders.ar)),
+                '${l.orders.count(line.quantity)} × ${l.cart.amount(line.unitPrice)}',
+                '${l.cart.lineTotal} · ${l.cart.amount(line.lineTotal)}',
+                if (line.isRemoved || !line.isAvailable) l.cart.unavailable,
+              ].join(' · ')),
+            ),
+            TextField(controller: _notes, enabled: !checkout.busy, maxLines: 2,
+                decoration: InputDecoration(labelText: l.cart.additionalDetails,
                     border: const OutlineInputBorder())),
             const SizedBox(height: AppSpacing.md),
-            CartPriceBreakdown(subTotal: cart.subTotal, stale: state.pricesAreStale),
-            const Divider(),
-            ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.payments_outlined),
-                title: Text(copy.payment), subtitle: Text(copy.paymentPending)),
-            Text(copy.checkoutUnavailable, textAlign: TextAlign.center),
-          ]);
-        },
+            CartPriceBreakdown(subTotal: cart.subTotal, stale: state.pricesAreStale,
+                deliveryRequested: delivery),
+            if (checkout.failure case final failure?) Text(l.orders.failure(failure)),
+            if (state.isSynchronizationFailure || state.hasError)
+              TextButton(onPressed: () => cartCubit.refresh(force: true), child: Text(l.cart.retry)),
+            FilledButton(onPressed: !ready || checkout.busy ? null : () {
+              _submittedAddress = address;
+              cubit.submit(cartCubit, cart, _method, addressId: address?.id,
+                  table: dineIn ? _table : null, notes: _notes.text);
+            }, child: Text(l.orders.submit)),
+          ],
+        ])),
       )),
     );
   }
@@ -78,9 +147,9 @@ class _CartAddressSection extends StatelessWidget {
         final copy = AppLocalizations.of(context).cart;
         final value = address == null
             ? copy.addressNotSelected
-            : [address.title, address.district, address.city]
+            : [address.title, address.city, address.district, address.details]
                 .where((s) => s.trim().isNotEmpty)
-                .join('، ');
+                .join(' · ');
         return Material(
             color: colors.iconSurface,
             borderRadius: BorderRadius.circular(16),

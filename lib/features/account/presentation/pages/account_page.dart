@@ -156,6 +156,11 @@ class _AccountPageState extends State<AccountPage> {
               const SizedBox(height: AppSpacing.sm),
               _ProfileDetailsGroup(children: [
                 _AccountTile(
+                  icon: Icons.receipt_long_outlined,
+                  title: l10n.orders.myOrders,
+                  onTap: () => AppRouter.pushNamed<void>(context, AppRoutes.myOrders),
+                ),
+                _AccountTile(
                   key: const Key('account_edit_profile_tile'),
                   icon: Icons.person_outline,
                   title: l10n.account.editProfile,
