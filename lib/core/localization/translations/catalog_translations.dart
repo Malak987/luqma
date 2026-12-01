@@ -68,6 +68,9 @@ class CatalogTranslations {
   String get searchProducts => _ar ? 'ابحث في القائمة' : 'Search the menu';
   String get clearSearch => _ar ? 'مسح البحث' : 'Clear search';
   String get productFilters => _ar ? 'تصفية المنتجات' : 'Filter products';
+  String get priceRangeUnavailable => _ar
+      ? 'تعذر تحديد نطاق الأسعار لهذا التصنيف.'
+      : 'The price range for this category is unavailable.';
   String get minPrice => _ar ? 'أقل سعر' : 'Minimum price';
   String get maxPrice => _ar ? 'أعلى سعر' : 'Maximum price';
   String get applyPrices => _ar ? 'تطبيق السعر' : 'Apply prices';

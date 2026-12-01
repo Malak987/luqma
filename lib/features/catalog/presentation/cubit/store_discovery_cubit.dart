@@ -130,11 +130,31 @@ class StoreDiscoveryCubit extends Cubit<StoreDiscoveryState> {
 
   /// Explicit search walks the existing paginated API; typing only filters
   /// the pages already on screen. Stop when the customer changes scope.
-  Future<void> searchRemainingPages() async {
+  Future<void> searchRemainingPages() => _loadRemainingPages();
+
+  /// Upper bound from the published menu price bands in this listing scope.
+  Future<num?> loadPriceCeiling() async {
+    final generation = _generation;
+    await _loadRemainingPages(forPriceCeiling: true);
+    if (isClosed || generation != _generation ||
+        state.stores.hasNextPage || state.stores.nextPageFailure != null) {
+      return null;
+    }
+    num? ceiling;
+    for (final store in state.stores.items) {
+      final price = store.priceTo ?? store.priceFrom;
+      if (price != null && price.isFinite && (ceiling == null || price > ceiling)) {
+        ceiling = price;
+      }
+    }
+    return ceiling;
+  }
+
+  Future<void> _loadRemainingPages({bool forPriceCeiling = false}) async {
     final generation = _generation;
     final query = state.searchQuery;
     final price = state.priceRange;
-    if (query.isEmpty && price == null) return;
+    if (!forPriceCeiling && query.isEmpty && price == null) return;
     while (!isClosed && generation == _generation &&
         query == state.searchQuery && price == state.priceRange) {
       final listing = state.stores;

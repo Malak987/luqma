@@ -72,21 +72,21 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('renders every valid Store API card value in English',
+  testWidgets('renders the compact delivery and rating metrics in English',
       (tester) async {
     await pumpCard(tester, completeStore);
 
     expect(find.text('Nile Kitchen'), findsOneWidget);
-    expect(find.text('Restaurants'), findsOneWidget);
-    expect(find.text('Egyptian • Grills'), findsOneWidget);
-    expect(find.text('Open now'), findsOneWidget);
+    expect(find.text('Restaurants'), findsNothing);
+    expect(find.text('Egyptian • Grills'), findsNothing);
+    expect(find.text('Open now'), findsNothing);
     expect(find.text('4.5'), findsOneWidget);
-    expect(find.text('(18 reviews)'), findsOneWidget);
-    expect(find.text('2.5 km'), findsOneWidget);
+    expect(find.text('(18 reviews)'), findsNothing);
+    expect(find.text('2.5 km'), findsNothing);
     expect(find.text('35 min'), findsOneWidget);
     expect(find.text('20 EGP'), findsOneWidget);
-    expect(find.text(r'$$'), findsOneWidget);
-    expect(find.text(completeStore.descriptionEn!), findsOneWidget);
+    expect(find.text(r'$$'), findsNothing);
+    expect(find.text(completeStore.descriptionEn!), findsNothing);
     expect(find.byKey(const Key('store_location_action')), findsOneWidget);
     expect(find.byKey(const Key('store_discount_badge')), findsNothing);
   });
@@ -102,11 +102,11 @@ void main() {
     );
 
     expect(find.text('مطعم النيل'), findsOneWidget);
-    expect(find.text('مطاعم'), findsOneWidget);
-    expect(find.text('مصري • مشويات'), findsOneWidget);
-    expect(find.text('مفتوح الآن'), findsOneWidget);
+    expect(find.text('مطاعم'), findsNothing);
+    expect(find.text('مصري • مشويات'), findsNothing);
+    expect(find.text('مفتوح الآن'), findsNothing);
     expect(find.text('وصف عربي حقيقي للمطعم يوضح الأطباق والخدمة.'),
-        findsOneWidget);
+        findsNothing);
     expect(Directionality.of(tester.element(find.byType(StoreCard))),
         TextDirection.rtl);
     final material = tester.widget<Material>(find
@@ -120,7 +120,7 @@ void main() {
     expect(material.color, colors.surface);
   });
 
-  testWidgets('uses the server status for a visually distinct closed badge',
+  testWidgets('keeps the closed cover treatment without status text',
       (tester) async {
     const closedStore = Store(
       id: '00000000-0000-4000-8000-000000000016',
@@ -132,7 +132,7 @@ void main() {
     );
     await pumpCard(tester, closedStore);
 
-    expect(find.text('Closed now'), findsOneWidget);
+    expect(find.text('Closed now'), findsNothing);
     expect(find.byType(ColorFiltered), findsOneWidget);
   });
 
@@ -167,7 +167,7 @@ void main() {
     expect(find.byIcon(Icons.delivery_dining_outlined), findsNothing);
   });
 
-  testWidgets('bounds long descriptions and remains safe at large text scale',
+  testWidgets('keeps descriptions out of the compact card at large text scale',
       (tester) async {
     final longDescription = List<String>.filled(80, 'description').join(' ');
     final store = Store(
@@ -180,10 +180,7 @@ void main() {
     );
     await pumpCard(tester, store, textScale: 2);
 
-    final description =
-        tester.widget<Text>(find.byKey(const Key('store_description')));
-    expect(description.maxLines, 2);
-    expect(description.overflow, TextOverflow.ellipsis);
+    expect(find.byKey(const Key('store_description')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

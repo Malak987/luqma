@@ -93,8 +93,24 @@ class _DiscoveryFilterSheetState extends State<DiscoveryFilterSheet> {
     _mode = state.orderMode;
   }
 
+  bool _loadingPrices = false;
+
   Future<void> _pickPrice() async {
-    final result = await PriceRangeSheet.show(context, initial: _price);
+    if (_loadingPrices) return;
+    final cubit = context.read<StoreDiscoveryCubit>();
+    setState(() => _loadingPrices = true);
+    final ceiling = await cubit.loadPriceCeiling();
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    setState(() => _loadingPrices = false);
+    if (ceiling == null || ceiling < PriceRangeSheet.minimum) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(AppLocalizations.of(context).catalog.priceRangeUnavailable),
+      ));
+      return;
+    }
+    final result = await PriceRangeSheet.show(
+      context, initial: _price, ceiling: ceiling,
+    );
     if (result != null && mounted) setState(() => _price = result);
   }
 
@@ -190,6 +206,7 @@ class _DiscoveryFilterSheetState extends State<DiscoveryFilterSheet> {
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   _SectionLabel(copy.priceRange),
+                  if (_loadingPrices) const LinearProgressIndicator(),
                   _PriceRow(
                     key: const Key('filters_price_row'),
                     range: _price,
