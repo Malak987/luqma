@@ -14,13 +14,11 @@ import '../cubit/store_menu_state.dart';
 /// extra band simply shows the page background.
 class MenuCategoryTabsDelegate extends SliverPersistentHeaderDelegate {
   const MenuCategoryTabsDelegate({
-    required this.onOpenFilters,
     required this.topInset,
   });
 
   static const double barHeight = 64;
 
-  final VoidCallback onOpenFilters;
   final double topInset;
 
   @override
@@ -38,23 +36,21 @@ class MenuCategoryTabsDelegate extends SliverPersistentHeaderDelegate {
       color: overlapsContent ? colors.surface : colors.background,
       child: Padding(
         padding: EdgeInsets.only(top: topInset),
-        child: MenuCategoryTabs(onOpenFilters: onOpenFilters),
+        child: const MenuCategoryTabs(),
       ),
     );
   }
 
   @override
   bool shouldRebuild(covariant MenuCategoryTabsDelegate oldDelegate) =>
-      oldDelegate.onOpenFilters != onOpenFilters ||
       oldDelegate.topInset != topInset;
 }
 
 /// "All" plus one chip per menu category, and the filters button. Loading and
 /// failure of the categories never hide the products below.
 class MenuCategoryTabs extends StatelessWidget {
-  const MenuCategoryTabs({required this.onOpenFilters, super.key});
+  const MenuCategoryTabs({super.key});
 
-  final VoidCallback onOpenFilters;
 
   @override
   Widget build(BuildContext context) {
@@ -137,15 +133,6 @@ class MenuCategoryTabs extends StatelessWidget {
                     ],
                   );
                 },
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: AppSpacing.xs),
-              child: IconButton(
-                key: const Key('menu_filters_button'),
-                tooltip: copy.productFilters,
-                icon: Icon(Icons.tune_rounded, color: colors.primary),
-                onPressed: onOpenFilters,
               ),
             ),
           ],

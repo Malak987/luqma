@@ -1,5 +1,9 @@
 import 'dart:async';
 
+import '../../../../core/widgets/share_text.dart';
+import '../utils/store_location.dart';
+import '../widgets/store_offers.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -156,7 +160,18 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
           : null,
       builder: (_) {
         final details = context.read<StoreDetailsCubit?>();
-        final sheet = MenuItemDetailsSheet(item: item);
+        final store = details?.state.store ?? widget.store;
+        final sheet = MenuItemDetailsSheet(
+          item: item,
+          onShare: () {
+            final arabic = AppLocalizations.of(context).locale.languageCode == 'ar';
+            unawaited(shareText(context, [
+              arabic ? item.nameAr : item.nameEn,
+              arabic ? store.nameAr : store.nameEn,
+              if (item.imageUrl.isNotEmpty) item.imageUrl,
+            ].join('\n')));
+          },
+        );
         return details == null
             ? sheet
             : BlocProvider<StoreDetailsCubit>.value(
@@ -228,14 +243,6 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
     );
   }
 
-  void _showComingSoon() {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(AppLocalizations.of(context).common.comingSoon)),
-      );
-  }
-
   @override
   void dispose() {
     _revealGeneration++;
@@ -270,9 +277,35 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
                   SliverToBoxAdapter(
                     child: _DetailsHeader(
                       fallback: widget.store,
-                      onFavorite: _showComingSoon,
-                      onShare: _showComingSoon,
+                      onShare: () {
+                        final store = context.read<StoreDetailsCubit?>()?.state.store ?? widget.store;
+                        final arabic = AppLocalizations.of(context).locale.languageCode == 'ar';
+                        final map = StoreLocation.googleMapsUri(latitude: store.latitude,
+                            longitude: store.longitude, address: store.address);
+                        unawaited(shareText(context, [
+                          arabic ? store.nameAr : store.nameEn,
+                          if (map != null) map.toString(),
+                        ].join('\n')));
+                      },
                     ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: IconButton(
+                        key: const Key('menu_filters_button'),
+                        tooltip: AppLocalizations.of(context).catalog.productFilters,
+                        icon: const Icon(Icons.tune_rounded),
+                        onPressed: _openFilters,
+                      ),
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: StoreOffers(onOpenItem: _openItem, onViewAll: () {
+                      final menu = context.read<StoreMenuCubit>();
+                      unawaited(menu.showOffers());
+                      _revealProducts();
+                    }),
                   ),
                   // Marker just above the pinned chips, so revealing it puts the
                   // first product right under them.
@@ -280,7 +313,6 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
                   SliverPersistentHeader(
                     pinned: true,
                     delegate: MenuCategoryTabsDelegate(
-                      onOpenFilters: _openFilters,
                       topInset: MediaQuery.paddingOf(context).top,
                     ),
                   ),
@@ -319,16 +351,15 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
 class _DetailsHeader extends StatelessWidget {
   const _DetailsHeader(
       {required this.fallback,
-      required this.onFavorite,
       required this.onShare});
   final Store fallback;
-  final VoidCallback onFavorite, onShare;
+  final VoidCallback onShare;
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<StoreDetailsCubit?>();
     if (cubit == null)
       return StoreDetailsHeader(
-          store: fallback, onFavorite: onFavorite, onShare: onShare);
+          store: fallback, onShare: onShare);
     return BlocBuilder<StoreDetailsCubit, StoreDetailsState>(
       bloc: cubit,
       builder: (context, state) {
@@ -337,7 +368,7 @@ class _DetailsHeader extends StatelessWidget {
             AppSemanticColors.light;
         return Column(children: [
           StoreDetailsHeader(
-              store: state.store, onFavorite: onFavorite, onShare: onShare),
+              store: state.store, onShare: onShare),
           if (state.stale)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),

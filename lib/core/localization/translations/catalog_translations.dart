@@ -77,6 +77,8 @@ class CatalogTranslations {
   String get invalidPrices => _ar
       ? 'أدخل أسعارًا صحيحة غير سالبة، وأقل سعر لا يتجاوز الأعلى.'
       : 'Enter valid nonnegative prices, with minimum no greater than maximum.';
+  String get offers => _ar ? 'العروض' : 'Offers';
+  String get noRatingsYet => _ar ? 'بدون تقييم' : 'Not yet rated';
   String get saleOnly => _ar ? 'العروض فقط' : 'On sale only';
   String get productDetails => _ar ? 'تفاصيل المنتج' : 'Product details';
   String get sale => _ar ? 'عرض' : 'On sale';
@@ -227,6 +229,8 @@ class CatalogTranslations {
   String deliveryFee(num fee) => money(fee);
   String priceLevelValue(String value) =>
       _ar ? 'مستوى السعر: $value' : 'Price level: $value';
+  String get phoneOpenFailed => _ar ? 'تعذر فتح تطبيق الاتصال' : 'Unable to open the phone app';
+  String get offersEmpty => _ar ? 'لا توجد عروض متاحة' : 'No offers available';
   String get openLocation => _ar ? 'فتح الموقع' : 'Open location';
   String get locationOpenFailed => _ar
       ? 'تعذر فتح موقع المطعم.'

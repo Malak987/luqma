@@ -96,6 +96,19 @@ class StoreMenuCubit extends Cubit<StoreMenuState> {
       _changeFilters(state.filters.withPriceRange(minimum, maximum));
   Future<void> setSaleOnly(bool value) =>
       _changeFilters(state.filters.withSaleOnly(value));
+  Future<List<MenuItem>> loadOffers(String storeId, MenuItemFilters filters) async {
+    final page = await _getItems(MenuItemQuery(
+      storeId: storeId,
+      pageNumber: _paging.firstPage,
+      pageSize: _paging.pageSize,
+      filters: filters.withCategory(null).withSaleOnly(true),
+    ));
+    return _deduplicate(page.items.where((item) => item.hasSale).toList());
+  }
+
+  Future<void> showOffers() => _changeFilters(
+      state.filters.withCategory(null).withSaleOnly(true));
+
   Future<void> retryCategories() => _loadCategories();
   Future<void> refreshCategoriesSilently() => _loadCategories();
   Future<void> retryProducts() => _reloadProducts();

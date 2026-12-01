@@ -34,9 +34,11 @@ class MenuItemDetailsSheet extends StatefulWidget {
   const MenuItemDetailsSheet({
     required this.item,
     this.initialSelection,
+    this.onShare,
     super.key,
   });
   final MenuItem item;
+  final VoidCallback? onShare;
   final MenuItemSelection? initialSelection;
   @override
   State<MenuItemDetailsSheet> createState() => _MenuItemDetailsSheetState();
@@ -315,11 +317,20 @@ class _MenuItemDetailsSheetState extends State<MenuItemDetailsSheet> {
           PositionedDirectional(
             top: AppSpacing.sm,
             end: AppSpacing.md,
-            child: FavoriteToggleButton(
-              menuItemId: item.id,
-              backgroundColor: Colors.black.withValues(alpha: .45),
-              foregroundColor: Colors.white,
-            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (widget.onShare != null)
+                IconButton(
+                  tooltip: copy.share,
+                  style: IconButton.styleFrom(backgroundColor: Colors.black54),
+                  icon: const Icon(Icons.share_outlined, color: Colors.white),
+                  onPressed: widget.onShare,
+                ),
+              FavoriteToggleButton(
+                menuItemId: item.id,
+                backgroundColor: Colors.black.withValues(alpha: .45),
+                foregroundColor: Colors.white,
+              ),
+            ]),
           ),
           // Close button floats over the photo.
           PositionedDirectional(

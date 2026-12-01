@@ -18,6 +18,7 @@ class SharedProductCard extends StatelessWidget {
     required this.placeholder,
     required this.price,
     this.metadata,
+    this.compact = false,
     this.action,
     this.onTap,
     super.key,
@@ -30,6 +31,7 @@ class SharedProductCard extends StatelessWidget {
   final Widget placeholder;
   final Widget price;
   final Widget? metadata;
+  final bool compact;
   final Widget? action;
   final VoidCallback? onTap;
 
@@ -103,7 +105,7 @@ class SharedProductCard extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.sm),
           child: LayoutBuilder(builder: (context, constraints) {
-            if (constraints.maxWidth < AppSizes.compactWidth - AppSpacing.xl ||
+            if ((!compact && constraints.maxWidth < AppSizes.compactWidth - AppSpacing.xl) ||
                 MediaQuery.textScalerOf(context).scale(1) > 1.35) {
               return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -114,7 +116,7 @@ class SharedProductCard extends StatelessWidget {
                   ]);
             }
             return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox.square(dimension: 112, child: artwork),
+              SizedBox.square(dimension: compact ? 76 : 112, child: artwork),
               const SizedBox(width: AppSpacing.sm),
               Expanded(child: content),
             ]);
