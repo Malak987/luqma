@@ -13,6 +13,7 @@ import '../../domain/entities/menu_item.dart';
 import '../cubit/store_menu_cubit.dart';
 import '../cubit/store_menu_state.dart';
 import 'menu_item_card.dart';
+import '../utils/offer_category_label.dart';
 import 'pagination_footer.dart';
 
 class MenuItemResultsSliver extends StatefulWidget {
@@ -131,7 +132,8 @@ class _MenuItemResultsSliverState extends State<MenuItemResultsSliver> {
                 key: ValueKey('menu_item_$id'),
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (groupStart.contains(id))
+                  if (groupStart.contains(id) &&
+                      !isOfferCategoryLabel(item.menuCategoryNameAr, item.menuCategoryNameEn))
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
                       child: Text(

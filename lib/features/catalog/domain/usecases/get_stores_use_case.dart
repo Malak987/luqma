@@ -10,7 +10,8 @@ class GetStoresUseCase {
   final StoreDiscoveryRepository _repository;
 
   Future<CatalogPage<Store>> call(StoreQuery query) async {
-    if (!isCatalogId(query.mainCategoryId) ||
+    final origin = query.origin;
+    if ((origin != null && !isValidStoreOrigin(origin)) || !isCatalogId(query.mainCategoryId) ||
         (query.cuisineId != null && !isCatalogId(query.cuisineId!)) ||
         query.pageNumber < 0 ||
         query.pageSize <= 0) {
@@ -20,8 +21,7 @@ class GetStoresUseCase {
       ));
     }
     final page = await _repository.getStores(query);
-    // Never hide an invalid server page by locally filtering it and retaining
-    // now-incorrect pagination totals. Report the contract violation instead.
+    // Validate server scope first. Nearby filtering keeps server page cursors.
     if (page.pageNumber != query.pageNumber ||
         page.items.any((store) =>
         store.mainCategoryId.toLowerCase() !=
@@ -33,6 +33,17 @@ class GetStoresUseCase {
         debugMessage: 'Store page does not match the requested scope',
       ));
     }
-    return page;
+    if (origin == null) return page;
+    return CatalogPage(
+      items: page.items.where((store) {
+        final distance = store.distanceKm;
+        return distance != null && distance.isFinite && distance >= 0 && distance <= 5;
+      }).toList(growable: false),
+      pageNumber: page.pageNumber,
+      totalPages: page.totalPages,
+      totalCount: page.totalCount,
+      hasPreviousPage: page.hasPreviousPage,
+      hasNextPage: page.hasNextPage,
+    );
   }
 }

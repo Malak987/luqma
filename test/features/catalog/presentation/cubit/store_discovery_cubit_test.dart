@@ -39,6 +39,25 @@ void main() {
     await cubit.close();
   });
 
+  test('nearby listing skips an out-of-range page and includes exactly 5 km',
+      () async {
+    final near = store(id: otherStoreId, distanceKm: 5);
+    repository.onStores = (query) async => query.pageNumber == 1
+        ? storePage(items: [store(distanceKm: 5.01)], pages: 2, next: true)
+        : storePage(items: [near, store()], number: 2, pages: 2);
+    const origin = (latitude: 26.56, longitude: 31.69);
+    await cubit.setDeliveryOrigin(origin);
+    await cubit.load();
+
+    expect(repository.queries.map((query) => query.origin), [origin, origin]);
+    expect(cubit.state.stores.items, [near]);
+    expect(cubit.state.stores.hasNextPage, isFalse);
+
+    await cubit.setDeliveryOrigin(null);
+    expect(cubit.state.stores.items, isEmpty);
+    expect(repository.queries, hasLength(2));
+  });
+
   test('budget ceiling includes later pages and budgets filter the listing',
       () async {
     const lower = Store(id: storeId, mainCategoryId: categoryId,

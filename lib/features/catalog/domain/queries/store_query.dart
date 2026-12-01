@@ -1,16 +1,25 @@
 import 'package:equatable/equatable.dart';
 
+typedef StoreOrigin = ({double latitude, double longitude});
+
+bool isValidStoreOrigin(StoreOrigin origin) =>
+    origin.latitude.isFinite && origin.longitude.isFinite &&
+    origin.latitude.abs() <= 90 && origin.longitude.abs() <= 180 &&
+    (origin.latitude != 0 || origin.longitude != 0);
+
 class StoreQuery extends Equatable {
   const StoreQuery({
     required this.mainCategoryId,
     required this.pageNumber,
     required this.pageSize,
     this.cuisineId,
+    this.origin,
     this.openNowOnly = false,
   });
 
   final String mainCategoryId;
   final String? cuisineId;
+  final StoreOrigin? origin;
   final bool openNowOnly;
   final int pageNumber;
   final int pageSize;
@@ -19,6 +28,7 @@ class StoreQuery extends Equatable {
   List<Object?> get props => [
         mainCategoryId,
         cuisineId,
+        origin,
         openNowOnly,
         pageNumber,
         pageSize,

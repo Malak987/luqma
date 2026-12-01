@@ -36,6 +36,10 @@ class StoreDiscoveryRemoteDataSourceImpl
           'pageSize': query.pageSize,
           if (query.cuisineId != null) 'cuisineId': query.cuisineId!,
           if (query.openNowOnly) 'isOpenNow': true,
+          if (query.origin case final origin?) ...{
+            'latitude': origin.latitude,
+            'longitude': origin.longitude,
+          },
         },
         StorePageModel.fromJson,
       );

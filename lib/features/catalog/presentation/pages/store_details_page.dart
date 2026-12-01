@@ -300,13 +300,6 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
                       ),
                     ),
                   ),
-                  SliverToBoxAdapter(
-                    child: StoreOffers(onOpenItem: _openItem, onViewAll: () {
-                      final menu = context.read<StoreMenuCubit>();
-                      unawaited(menu.showOffers());
-                      _revealProducts();
-                    }),
-                  ),
                   // Marker just above the pinned chips, so revealing it puts the
                   // first product right under them.
                   SliverToBoxAdapter(child: SizedBox(key: _productsAnchor)),
@@ -318,6 +311,13 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
                   ),
                   const SliverToBoxAdapter(
                     child: SizedBox(height: AppSpacing.md),
+                  ),
+                  SliverToBoxAdapter(
+                    child: StoreOffers(onOpenItem: _openItem, onViewAll: () {
+                      final menu = context.read<StoreMenuCubit>();
+                      unawaited(menu.showOffers());
+                      _revealProducts();
+                    }),
                   ),
                   const SliverToBoxAdapter(child: _MenuCacheNotice()),
                   MenuItemResultsSliver(
