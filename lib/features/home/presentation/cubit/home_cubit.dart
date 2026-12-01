@@ -278,7 +278,7 @@ class HomeCubit extends Cubit<HomeState> {
     final nearby = <String, Store>{};
     try {
       while (true) {
-        final page = await _getStores(StoreQuery(
+        final page = await _getStoresUseCase(StoreQuery(
           mainCategoryId: mainCategoryId,
           origin: origin,
           pageNumber: number,

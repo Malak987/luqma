@@ -1,7 +1,9 @@
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/error/failures.dart';
 import '../../../../core/localization/app_localizations.dart';
+import '../../../catalog/domain/repositories/store_route_distance.dart';
 import '../../../../core/localization/translations/home_translations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radius.dart';
@@ -20,6 +22,7 @@ class HomeRestaurantsSection extends StatelessWidget {
     required this.restaurants,
     this.status = HomeRestaurantsStatus.success,
     this.onRetry,
+    this.failure,
     this.onStoreTap,
     this.onSeeAll,
     this.hasActiveOffers,
@@ -28,6 +31,7 @@ class HomeRestaurantsSection extends StatelessWidget {
 
   final List<Store> restaurants;
   final HomeRestaurantsStatus status;
+  final Failure? failure;
   final VoidCallback? onRetry;
   final ValueChanged<Store>? onStoreTap;
   final VoidCallback? onSeeAll;
@@ -89,7 +93,9 @@ class HomeRestaurantsSection extends StatelessWidget {
         return HomeSectionPlaceholder(
           key: const Key('home_restaurants_error'),
           icon: Icons.cloud_off_outlined,
-          message: copy.restaurantsLoadFailed,
+          message: failure is StoreRouteFailure
+              ? AppLocalizations.of(context).catalog.storeRoutesUnavailable
+              : copy.restaurantsLoadFailed,
           action: SizedBox(
             width: 220,
             child: AppButton(

@@ -6,6 +6,9 @@ import '../../../address/presentation/cubit/address_setup_cubit.dart';
 import '../../../address/presentation/cubit/address_setup_state.dart';
 import '../../../catalog/presentation/utils/delivery_store_origin.dart';
 
+import '../../../../core/error/failures.dart';
+import '../../../../core/widgets/app_section_feedback.dart';
+import '../../../catalog/domain/repositories/store_route_distance.dart';
 import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/routing/app_router.dart';
 import '../../../../core/routing/app_routes.dart';
@@ -110,9 +113,16 @@ class _HomeStoreSearchPageState extends State<HomeStoreSearchPage> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return Center(child: TextButton(
-              onPressed: () => setState(() => _search(_query)),
-              child: Text(copy.retry),
+            final error = snapshot.error;
+            return Center(child: AppSectionFeedback(
+              icon: Icons.cloud_off_outlined,
+              message: error is FailureException && error.failure is StoreRouteFailure
+                  ? copy.storeRoutesUnavailable
+                  : copy.storesFailed,
+              action: TextButton(
+                onPressed: () => setState(() => _search(_query)),
+                child: Text(copy.retry),
+              ),
             ));
           }
           final results = snapshot.data ?? const <Store>[];
