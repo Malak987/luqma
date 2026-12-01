@@ -29,6 +29,9 @@ class CatalogTranslations {
       ? 'لا توجد مطابخ متاحة حاليًا'
       : 'No cuisines are available right now';
   String get loadingStores => _ar ? 'جارٍ تحميل المتاجر' : 'Loading stores';
+  String get storeRoutesUnavailable => _ar
+      ? 'خدمة التحقق من مسافة التوصيل غير متاحة حاليًا.'
+      : 'Delivery distance verification is currently unavailable.';
   String get storesFailed =>
       _ar ? 'تعذر تحميل المتاجر' : 'We could not load the stores';
   String get storesEmpty =>

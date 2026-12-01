@@ -5,6 +5,7 @@ import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_section_feedback.dart';
+import '../../domain/repositories/store_route_distance.dart';
 import '../../domain/entities/store.dart';
 import '../cubit/store_discovery_cubit.dart';
 import '../cubit/store_discovery_state.dart';
@@ -52,7 +53,9 @@ class StoreResultsSliver extends StatelessWidget {
               message: loading
                   ? copy.loadingStores
                   : stores.status == CatalogStatus.failure
-                      ? copy.storesFailed
+                      ? stores.failure is StoreRouteFailure
+                          ? copy.storeRoutesUnavailable
+                          : copy.storesFailed
                       : copy.storesEmpty,
               action: stores.status == CatalogStatus.failure
                   ? TextButton(

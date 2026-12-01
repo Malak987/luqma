@@ -41,7 +41,7 @@ class GetStoresUseCase {
     if (origin == null) return page;
     final routes = _routeDistance;
     if (routes == null) {
-      throw const FailureException(Failure(FailureCode.network));
+      throw const FailureException(StoreRouteFailure());
     }
     final candidates = <Store, StoreOrigin>{
       for (final store in page.items)

@@ -23,8 +23,7 @@ class GoogleStoreRouteDistance implements StoreRouteDistance {
     final uri = Uri.tryParse(endpoint);
     if (uri == null || uri.scheme != 'https' || uri.host.isEmpty ||
         uri.userInfo.isNotEmpty || uri.hasFragment || uri.hasQuery) {
-      throw const FailureException(Failure(
-        FailureCode.network,
+      throw const FailureException(StoreRouteFailure(
         debugMessage: 'Delivery routes service is not configured',
       ));
     }
@@ -63,9 +62,9 @@ class GoogleStoreRouteDistance implements StoreRouteDistance {
         }
       }
     } on DioException {
-      throw const FailureException(Failure(FailureCode.network));
+      throw const FailureException(StoreRouteFailure());
     } on FormatException {
-      throw const FailureException(Failure(FailureCode.unknown));
+      throw const FailureException(StoreRouteFailure(debugMessage: 'Invalid delivery route response'));
     }
     return distances;
   }
