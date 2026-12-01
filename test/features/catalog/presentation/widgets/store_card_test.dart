@@ -81,6 +81,8 @@ void main() {
     expect(find.text('Egyptian • Grills'), findsNothing);
     expect(find.text('Open now'), findsNothing);
     expect(find.text('4.5'), findsOneWidget);
+    expect(find.byIcon(Icons.star_rounded), findsOneWidget);
+    expect(find.text('Not yet rated'), findsNothing);
     expect(find.text('(18 reviews)'), findsNothing);
     expect(find.text('2.5 km'), findsNothing);
     expect(find.text('35 min'), findsOneWidget);
@@ -136,7 +138,7 @@ void main() {
     expect(find.byType(ColorFiltered), findsOneWidget);
   });
 
-  testWidgets('omits absent, zero-review, invalid, and unavailable fields',
+  testWidgets('shows an unrated placeholder for zero reviews and omits invalid fields',
       (tester) async {
     const partialStore = Store(
       id: '00000000-0000-4000-8000-000000000012',
@@ -162,6 +164,8 @@ void main() {
     expect(find.text('Open now'), findsNothing);
     expect(find.text('Closed now'), findsNothing);
     expect(find.byIcon(Icons.star_rounded), findsNothing);
+    expect(find.byIcon(Icons.star_outline_rounded), findsOneWidget);
+    expect(find.text('Not yet rated'), findsOneWidget);
     expect(find.byIcon(Icons.near_me_outlined), findsNothing);
     expect(find.byIcon(Icons.timer_outlined), findsNothing);
     expect(find.byIcon(Icons.delivery_dining_outlined), findsNothing);

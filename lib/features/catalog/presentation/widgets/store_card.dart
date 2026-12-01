@@ -131,7 +131,7 @@ class StoreCard extends StatelessWidget {
                   ),
                   PositionedDirectional(
                     start: AppSpacing.md,
-                    top: 35,
+                    top: 40,
                     child: Container(
                       width: 72,
                       height: 72,
@@ -210,9 +210,16 @@ class StoreCard extends StatelessWidget {
         _StoreMetaItem(
           icon: Icons.star_rounded,
           iconColor: colors.accent,
-          text: copy.number(double.parse(rating!.toStringAsFixed(1))),
-          semanticsLabel: copy.ratingWithCount(rating!, ratingsCount!),
+          text: copy.number(double.parse(rating.toStringAsFixed(1))),
+          semanticsLabel: copy.ratingWithCount(rating, ratingsCount),
           strong: true,
+        )
+      else
+        _StoreMetaItem(
+          icon: Icons.star_outline_rounded,
+          iconColor: colors.mutedText,
+          text: copy.noRatingsYet,
+          semanticsLabel: copy.noRatingsYet,
         ),
     ];
   }

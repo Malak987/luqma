@@ -217,6 +217,8 @@ class CatalogTranslations {
       _ar ? '${number(value)} كم' : '${number(value)} km';
   String ratingCount(int count) =>
       _ar ? '(${number(count)} تقييم)' : '($count reviews)';
+  String get noRatingsYet => _ar ? 'بدون تقييم' : 'Not yet rated';
+
   String ratingWithCount(num rating, int count) => _ar
       ? 'التقييم ${number(rating)} من ٥، ${number(count)} تقييم'
       : 'Rated ${number(rating)} out of 5, $count reviews';
