@@ -16,11 +16,12 @@ class StoreOffers extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocSelector<StoreMenuCubit, StoreMenuState, (String, MenuItemFilters)>(
+    return BlocSelector<StoreMenuCubit, StoreMenuState, (String, MenuItemFilters, bool)>(
       selector: (state) => (
         state.storeId, state.filters.withCategory(null).withSaleOnly(false),
+        state.filters.saleOnly,
       ),
-      builder: (context, scope) => _OffersContent(
+      builder: (context, scope) => scope.$3 ? const SizedBox.shrink() : _OffersContent(
         key: ValueKey(scope),
         storeId: scope.$1,
         filters: scope.$2,
@@ -53,7 +54,7 @@ class _OffersContentState extends State<_OffersContent> {
   }
 
   void _load() {
-    _offers = context.read<StoreMenuCubit>().loadOffers(widget.storeId, widget.filters);
+    _offers = context.read<StoreMenuCubit>().loadOffers(widget.storeId, widget.filters, () => mounted);
   }
 
   @override
@@ -65,19 +66,14 @@ class _OffersContentState extends State<_OffersContent> {
         future: _offers,
         builder: (context, snapshot) {
           final items = snapshot.data;
+          if (items == null || items.isEmpty) {
+            return const SizedBox.shrink();
+          }
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               Expanded(child: Text(copy.offers, style: Theme.of(context).textTheme.titleLarge)),
-              if (items?.isNotEmpty == true)
-                TextButton(onPressed: widget.onViewAll, child: Text(copy.showAll)),
+              TextButton(onPressed: widget.onViewAll, child: Text(copy.showAll)),
             ]),
-            if (snapshot.connectionState != ConnectionState.done)
-              const LinearProgressIndicator()
-            else if (snapshot.hasError)
-              TextButton(onPressed: () => setState(_load), child: Text(copy.retry))
-            else if (items == null || items.isEmpty)
-              Text(copy.offersEmpty)
-            else
               for (final item in items.take(2))
                 Padding(
                   padding: const EdgeInsets.only(bottom: AppSpacing.xs),

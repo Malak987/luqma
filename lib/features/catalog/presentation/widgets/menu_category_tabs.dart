@@ -6,6 +6,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../cubit/store_menu_cubit.dart';
 import '../cubit/store_menu_state.dart';
+import '../utils/offer_category_label.dart';
 
 /// Pins the menu category chips under the status bar while the menu scrolls.
 ///
@@ -94,11 +95,12 @@ class MenuCategoryTabs extends StatelessWidget {
                             label: copy.allCategories,
                             selected: selectedId == null,
                             onTap: () {
-                              cubit.selectCategory(null);
+                              cubit.selectAllProducts();
                               cubit.refreshCategoriesSilently();
                             },
                           ),
-                          for (final category in categories.items) ...[
+                          for (final category in categories.items)
+                            if (!isOfferCategoryLabel(category.nameAr, category.nameEn)) ...[
                             const SizedBox(width: AppSpacing.xs),
                             _TabPill(
                               key: ValueKey('menu_category_${category.id}'),

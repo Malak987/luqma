@@ -103,7 +103,10 @@ class SharedProductCard extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.sm),
+          padding: compact
+              ? const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.xs,
+                  AppSpacing.sm, AppSpacing.xxs)
+              : const EdgeInsets.all(AppSpacing.sm),
           child: LayoutBuilder(builder: (context, constraints) {
             if ((!compact && constraints.maxWidth < AppSizes.compactWidth - AppSpacing.xl) ||
                 MediaQuery.textScalerOf(context).scale(1) > 1.35) {

@@ -47,12 +47,13 @@ void main() {
     harness.expectPublic();
   });
 
-  test('only selected actual cuisine and enabled Open Now are added', () async {
+  test('sends cuisine, availability and the selected delivery coordinates', () async {
     final harness =
         _Harness(body: storeResponseJson(number: 3, previous: true));
     await harness.source.getStores(const StoreQuery(
       mainCategoryId: categoryId,
       cuisineId: cuisineId,
+      origin: (latitude: 26.56, longitude: 31.69),
       openNowOnly: true,
       pageNumber: 3,
       pageSize: 10,
@@ -62,6 +63,8 @@ void main() {
       'cuisineId': cuisineId,
       'isActive': true,
       'isOpenNow': true,
+      'latitude': 26.56,
+      'longitude': 31.69,
       'pageNumber': 3,
       'pageSize': 10,
     });

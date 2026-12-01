@@ -45,7 +45,7 @@ class MenuItemDetailsSheet extends StatefulWidget {
 }
 
 class _MenuItemDetailsSheetState extends State<MenuItemDetailsSheet> {
-  static const double _heroHeight = 300;
+  static const double _heroHeight = 240;
   static const double _bodyOverlap = 28;
 
   String? _optionId;
@@ -145,48 +145,34 @@ class _MenuItemDetailsSheetState extends State<MenuItemDetailsSheet> {
                         AppSpacing.lg,
                       ),
                       children: [
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            name,
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              color: colors.headingText,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        if (altName.isNotEmpty &&
-                            altName.toLowerCase() != name.toLowerCase())
-                          Padding(
-                            padding: const EdgeInsets.only(top: AppSpacing.xxs),
-                            child: Text(
-                              altName,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: colors.mutedText,
-                              ),
-                            ),
-                          ),
-                        const SizedBox(height: AppSpacing.sm),
-                        Wrap(
-                          spacing: AppSpacing.sm,
-                          runSpacing: AppSpacing.xs,
-                          crossAxisAlignment: WrapCrossAlignment.center,
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            Expanded(child: Semantics(
+                              header: true,
+                              child: Text(name, style: theme.textTheme.headlineSmall?.copyWith(
+                                color: colors.headingText, fontWeight: FontWeight.w800,
+                              )),
+                            )),
+                            const SizedBox(width: AppSpacing.sm),
+                            Flexible(child: Text(
                               copy.money(item.price),
-                              semanticsLabel:
-                                  '${copy.price}: ${copy.money(item.price)}',
-                              style: theme.textTheme.headlineSmall?.copyWith(
-                                color: priceColor,
-                                fontWeight: FontWeight.w800,
+                              textAlign: TextAlign.end,
+                              semanticsLabel: '${copy.price}: ${copy.money(item.price)}',
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                color: priceColor, fontWeight: FontWeight.w800,
                               ),
-                            ),
+                            )),
                           ],
                         ),
                         if (description.isNotEmpty) ...[
                           const SizedBox(height: AppSpacing.sm),
                           _ExpandableText(text: description),
                         ],
+                        if (altName.isNotEmpty &&
+                            altName.toLowerCase() != name.toLowerCase())
+                          Text(altName, style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.mutedText)),
                         if (item.isSoldByWeight || item.weight != null) ...[
                           const SizedBox(height: AppSpacing.sm),
                           MenuItemWeight(item: item),
@@ -362,7 +348,7 @@ class _SectionDivider extends StatelessWidget {
         Theme.of(context).extension<AppSemanticColors>() ??
         AppSemanticColors.light;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       child: Divider(height: 1, color: colors.divider),
     );
   }
@@ -385,7 +371,7 @@ class _SectionHeader extends StatelessWidget {
     final colors =
         theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -548,7 +534,7 @@ class _ChoiceCard extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.md,
-                vertical: AppSpacing.sm,
+                vertical: AppSpacing.xs,
               ),
               child: Row(
                 children: [
