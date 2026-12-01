@@ -66,23 +66,34 @@ class _OffersContentState extends State<_OffersContent> {
         future: _offers,
         builder: (context, snapshot) {
           final items = snapshot.data;
-          if (items == null || items.isEmpty) {
+          if (snapshot.connectionState != ConnectionState.done ||
+              items == null || items.isEmpty) {
             return const SizedBox.shrink();
           }
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              Expanded(child: Text(copy.offers, style: Theme.of(context).textTheme.titleLarge)),
-              TextButton(onPressed: widget.onViewAll, child: Text(copy.showAll)),
-            ]),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(copy.offers, style: Theme.of(context).textTheme.titleMedium),
+                  ),
+                  TextButton(onPressed: widget.onViewAll, child: Text(copy.showAll)),
+                ],
+              ),
               for (final item in items.take(2))
                 Padding(
                   padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                  child: MenuItemCard(item: item,
+                  child: MenuItemCard(
+                    item: item,
                     onTap: () => widget.onOpenItem(item),
                     onAdd: () => widget.onOpenItem(item),
-                    onIncrement: null, onDecrement: null),
+                    onIncrement: null,
+                    onDecrement: null,
+                  ),
                 ),
-          ]);
+            ],
+          );
         },
       ),
     );

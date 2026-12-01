@@ -70,110 +70,159 @@ class StoreDetailsHeader extends StatelessWidget {
       ),
     ];
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: BrandHeaderSurface(
-          child: Stack(children: [
-            if (store.hasUploadedCover)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: ShaderMask(
-                    blendMode: BlendMode.dstIn,
-                    shaderCallback: (bounds) => const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0xA0FFFFFF), Color(0x20FFFFFF)],
-                    ).createShader(bounds),
-                    child: AppNetworkImage(
-                      url: store.coverImageUrl,
-                      placeholder: const SizedBox.shrink(),
-                    ),
-                  ),
-                ),
-              ),
-            SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+    final description = (arabic ? store.descriptionAr : store.descriptionEn)?.trim();
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        child: Stack(
+          children: [
+            PositionedDirectional(
+              start: 0,
+              end: 0,
+              top: 0,
+              height: 124,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(22),
+                child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    Row(children: [
-                      IconButton(
-                        key: const Key('store_back'),
-                        icon: const Icon(Icons.arrow_back_rounded),
-                        color: Colors.white,
-                        tooltip: l10n.common.back,
-                        onPressed: () => Navigator.of(context).maybePop(),
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        key: const Key('store_share'),
-                        icon: const Icon(Icons.share_outlined),
-                        color: Colors.white,
-                        tooltip: copy.share,
-                        onPressed: onShare,
-                      ),
-                    ]),
-                    Row(children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: SizedBox.square(
-                          dimension: 54,
-                          child: AppNetworkImage(
-                            url: store.iconUrl,
-                            placeholder: const StoreArtworkPlaceholder(),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: Text(arabic ? store.nameAr : store.nameEn,
-                              style: theme.textTheme.titleLarge?.copyWith(
-                                color: Colors.white, fontWeight: FontWeight.w800,
-                              )),
-                        ),
-                      ),
-                    ]),
-                    const SizedBox(height: AppSpacing.sm),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        for (final fact in facts) Expanded(child: fact),
-                      ],
+                    AppNetworkImage(
+                      url: store.coverImageUrl,
+                      placeholder: const StoreArtworkPlaceholder(),
                     ),
-                    if (phone?.isNotEmpty == true || location != null)
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        children: [
-                          if (phone?.isNotEmpty == true)
-                            TextButton.icon(
-                              style: TextButton.styleFrom(foregroundColor: Colors.white),
-                              onPressed: () => _open(
-                                context, Uri(scheme: 'tel', path: phone),
-                                copy.phoneOpenFailed,
-                              ),
-                              icon: const Icon(Icons.phone_outlined, size: 17),
-                              label: Text(phone!, textDirection: TextDirection.ltr),
-                            ),
-                          if (location != null)
-                            TextButton.icon(
-                              style: TextButton.styleFrom(foregroundColor: Colors.white),
-                              onPressed: () => _open(context, location, copy.locationOpenFailed),
-                              icon: const Icon(Icons.location_on_outlined, size: 17),
-                              label: Text(copy.openLocation),
-                            ),
-                        ],
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.center,
+                          colors: [Colors.black54, Colors.transparent],
+                        ),
                       ),
+                    ),
                   ],
                 ),
               ),
             ),
-          ]),
+            Padding(
+              padding: const EdgeInsets.only(top: 104),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: BrandHeaderSurface(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 3),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(11),
+                              child: SizedBox.square(
+                                dimension: 52,
+                                child: AppNetworkImage(
+                                  url: store.iconUrl,
+                                  placeholder: const StoreArtworkPlaceholder(),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Semantics(
+                                    header: true,
+                                    child: Text(
+                                      arabic ? store.nameAr : store.nameEn,
+                                      style: theme.textTheme.titleLarge?.copyWith(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                  if (description?.isNotEmpty == true)
+                                    Text(
+                                      description!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.bodySmall?.copyWith(
+                                        color: Colors.white.withValues(alpha: .85),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (final fact in facts) Expanded(child: fact),
+                          ],
+                        ),
+                        if (phone?.isNotEmpty == true || location != null) ...[
+                          const Divider(height: AppSpacing.sm, color: Colors.white24),
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            children: [
+                              if (phone?.isNotEmpty == true)
+                                TextButton.icon(
+                                  style: TextButton.styleFrom(foregroundColor: Colors.white),
+                                  onPressed: () => _open(
+                                    context,
+                                    Uri(scheme: 'tel', path: phone),
+                                    copy.phoneOpenFailed,
+                                  ),
+                                  icon: const Icon(Icons.phone_outlined, size: 17),
+                                  label: Text(phone!, textDirection: TextDirection.ltr),
+                                ),
+                              if (location != null)
+                                TextButton.icon(
+                                  style: TextButton.styleFrom(foregroundColor: Colors.white),
+                                  onPressed: () => _open(context, location, copy.locationOpenFailed),
+                                  icon: const Icon(Icons.location_on_outlined, size: 17),
+                                  label: Text(copy.openLocation),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            PositionedDirectional(
+              start: AppSpacing.xs,
+              end: AppSpacing.xs,
+              top: AppSpacing.xs,
+              child: Row(
+                children: [
+                  IconButton(
+                    key: const Key('store_back'),
+                    icon: const Icon(Icons.arrow_back_rounded),
+                    style: IconButton.styleFrom(
+                      foregroundColor: Colors.white, backgroundColor: Colors.black54,
+                    ),
+                    tooltip: l10n.common.back,
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    key: const Key('store_share'),
+                    icon: const Icon(Icons.share_outlined),
+                    style: IconButton.styleFrom(
+                      foregroundColor: Colors.white, backgroundColor: Colors.black54,
+                    ),
+                    tooltip: copy.share,
+                    onPressed: onShare,
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

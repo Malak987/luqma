@@ -40,6 +40,7 @@ class SharedProductCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colors =
         theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
+    final imageSize = compact ? 64.0 : 112.0;
     final artwork = ClipRRect(
       borderRadius: AppRadius.largeRadius,
       child: Stack(fit: StackFit.expand, children: [
@@ -49,7 +50,7 @@ class SharedProductCard extends StatelessWidget {
           end: AppSpacing.xs,
           child: FavoriteToggleButton(
             menuItemId: id,
-            size: 48,
+            size: compact ? 44 : 48,
             backgroundColor: colors.surface.withValues(alpha: .92),
           ),
         ),
@@ -74,10 +75,10 @@ class SharedProductCard extends StatelessWidget {
         const SizedBox(height: AppSpacing.xxs),
         metadata!
       ],
-      const SizedBox(height: AppSpacing.sm),
+      SizedBox(height: compact ? AppSpacing.xxs : AppSpacing.sm),
       LayoutBuilder(builder: (context, constraints) {
         if (action == null) return price;
-        if (constraints.maxWidth < 190 ||
+        if (constraints.maxWidth < (compact ? 175 : 190) ||
             MediaQuery.textScalerOf(context).scale(1) > 1.35) {
           return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -108,18 +109,18 @@ class SharedProductCard extends StatelessWidget {
                   AppSpacing.sm, AppSpacing.xxs)
               : const EdgeInsets.all(AppSpacing.sm),
           child: LayoutBuilder(builder: (context, constraints) {
-            if ((!compact && constraints.maxWidth < AppSizes.compactWidth - AppSpacing.xl) ||
+            if (constraints.maxWidth < (compact ? 240 : AppSizes.compactWidth - AppSpacing.xl) ||
                 MediaQuery.textScalerOf(context).scale(1) > 1.35) {
               return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    AspectRatio(aspectRatio: 2, child: artwork),
-                    const SizedBox(height: AppSpacing.sm),
+                    AspectRatio(aspectRatio: compact ? 2.6 : 2, child: artwork),
+                    SizedBox(height: compact ? AppSpacing.xs : AppSpacing.sm),
                     content,
                   ]);
             }
             return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox.square(dimension: compact ? 76 : 112, child: artwork),
+              SizedBox.square(dimension: imageSize, child: artwork),
               const SizedBox(width: AppSpacing.sm),
               Expanded(child: content),
             ]);
