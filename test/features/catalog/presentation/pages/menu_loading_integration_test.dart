@@ -95,7 +95,9 @@ void main() {
         expect(
             find.text(locale.languageCode == 'ar' ? 'طبق النيل' : 'Nile dish'),
             findsOneWidget);
-        expect(requests.length, 2);
+        expect(requests.length, 3);
+        expect(requests.where((r) => r.queryParameters['onSale'] == true),
+            hasLength(1));
         expect(requests.every((r) => r.queryParameters['storeId'] == storeId),
             isTrue);
         expect(

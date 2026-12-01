@@ -40,11 +40,12 @@ class MenuItemCard extends StatelessWidget {
     final arabic = AppLocalizations.of(context).locale.languageCode == 'ar';
     return SharedProductCard(
       id: item.id,
+      compact: true,
       name: arabic ? item.nameAr : item.nameEn,
       description: arabic ? item.descriptionAr : item.descriptionEn,
       imageUrl: item.imageUrl,
       placeholder: const MenuArtworkPlaceholder(),
-      price: MenuItemPrice(item: item, showSaleBadge: false),
+      price: MenuItemPrice(item: item, showSaleBadge: item.hasSale),
       metadata: item.isSoldByWeight || item.weight != null
           ? MenuItemWeight(item: item)
           : null,

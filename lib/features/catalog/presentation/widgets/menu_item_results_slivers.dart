@@ -47,7 +47,8 @@ class _MenuItemResultsSliverState extends State<MenuItemResultsSliver> {
     buildWhen: (before, after) =>
         before.products.status != after.products.status ||
         !identical(before.products.items, after.products.items) ||
-        before.products.failure != after.products.failure,
+        before.products.failure != after.products.failure ||
+        before.filters.menuCategoryId != after.filters.menuCategoryId,
     builder: (context, state) {
       final products = state.products;
       final copy = AppLocalizations.of(context).catalog;
@@ -93,20 +94,31 @@ class _MenuItemResultsSliverState extends State<MenuItemResultsSliver> {
           ),
         );
       }
+      final groups = <String, List<MenuItem>>{};
+      for (final item in products.items) {
+        groups.putIfAbsent(item.menuCategoryId.toLowerCase(), () => []).add(item);
+      }
+      final ordered = [
+        for (final group in groups.values) ...group,
+      ];
+      final groupStart = <String>{
+        if (state.filters.menuCategoryId == null)
+          for (final group in groups.values) group.first.id.toLowerCase(),
+      };
       final indices = <String, int>{
-        for (var i = 0; i < products.items.length; i++)
-          'menu_item_${products.items[i].id.toLowerCase()}': i,
+        for (var i = 0; i < ordered.length; i++)
+          'menu_item_${ordered[i].id.toLowerCase()}': i,
       };
       return SliverPadding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         sliver: SliverList(
           delegate: SliverChildBuilderDelegate(
             (context, index) {
-              final id = products.items[index].id.toLowerCase();
-              return _tiles.putIfAbsent(
+              final item = ordered[index];
+              final id = item.id.toLowerCase();
+              final tile = _tiles.putIfAbsent(
                 id,
                 () => Padding(
-                  key: ValueKey('menu_item_$id'),
                   padding: const EdgeInsets.only(bottom: AppSpacing.md),
                   child: _MenuItemTile(
                     itemId: id,
@@ -115,8 +127,24 @@ class _MenuItemResultsSliverState extends State<MenuItemResultsSliver> {
                   ),
                 ),
               );
+              return Column(
+                key: ValueKey('menu_item_$id'),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (groupStart.contains(id))
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                      child: Text(
+                        AppLocalizations.of(context).locale.languageCode == 'ar'
+                            ? item.menuCategoryNameAr : item.menuCategoryNameEn,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                  tile,
+                ],
+              );
             },
-            childCount: products.items.length,
+            childCount: ordered.length,
             findChildIndexCallback: (key) =>
                 key is ValueKey<String> ? indices[key.value] : null,
           ),

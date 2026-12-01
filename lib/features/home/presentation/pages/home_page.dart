@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'home_store_search_page.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -139,11 +141,14 @@ class _HomePageState extends State<HomePage> {
           () => _showMessage(
                 AppLocalizations.of(context).home.notificationsUnavailable,
               ),
-      // The search API does not exist yet, so submitting reports that honestly
-      // instead of navigating to an invented screen.
-      onSearchSubmitted: (_) => _showMessage(
-        AppLocalizations.of(context).home.searchUnavailable,
-      ),
+      onSearchSubmitted: (value) {
+        final query = value.trim();
+        if (query.isEmpty) return;
+        final home = context.read<HomeCubit>();
+        Navigator.of(context).push<void>(MaterialPageRoute(
+          builder: (_) => HomeStoreSearchPage(home: home, query: query),
+        ));
+      },
     );
   }
 

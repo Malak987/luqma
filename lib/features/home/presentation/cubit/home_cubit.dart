@@ -64,6 +64,32 @@ class HomeCubit extends Cubit<HomeState> {
     ]);
   }
 
+  /// Searches store names across the active category pages from Store/GetAll.
+  Future<List<Store>> searchStores(String text, bool Function() isCurrent) async {
+    final words = text.toLowerCase().trim().split(RegExp(r'\s+'));
+    final categories = state.categoriesStatus == HomeCategoriesStatus.success
+        ? state.categories
+        : await _getAllMainCategoriesUseCase();
+    final results = <String, Store>{};
+    for (final category in categories) {
+      var pageNumber = _catalogPaging.firstPage;
+      while (!isClosed && isCurrent()) {
+        final page = await _getStoresUseCase(StoreQuery(
+          mainCategoryId: category.id,
+          pageNumber: pageNumber,
+          pageSize: _catalogPaging.pageSize,
+        ));
+        for (final store in page.items) {
+          final names = '${store.nameAr} ${store.nameEn}'.toLowerCase();
+          if (words.every(names.contains)) results[store.id.toLowerCase()] = store;
+        }
+        if (!page.hasNextPage) break;
+        pageNumber++;
+      }
+    }
+    return results.values.toList(growable: false);
+  }
+
   Future<void> retryProfile() async {
     if (isClosed || state.status != HomeStatus.failure) return;
     emit(state.copyWith(status: HomeStatus.loading, clearFailure: true));
