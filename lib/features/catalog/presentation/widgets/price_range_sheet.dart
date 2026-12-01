@@ -10,15 +10,23 @@ import '../../domain/queries/store_filters.dart';
 /// The lower bound is the first stop; moving the thumb moves the upper bound.
 /// Returns the chosen [StorePriceRange] when applied, or null when dismissed.
 class PriceRangeSheet extends StatefulWidget {
-  const PriceRangeSheet({this.initial, super.key});
+  const PriceRangeSheet({required this.ceiling, this.initial, super.key});
 
   /// The stops the track snaps to.
-  static const List<int> stops = <int>[0, 99, 500, 1000, 2500, 5000, 10000];
+  static const int minimum = 50;
+  final num ceiling;
+
+  List<num> get stops => <num>{
+    minimum,
+    for (final value in [100, 250, 500, 1000]) if (value < ceiling) value,
+    ceiling,
+  }.toList();
 
   final StorePriceRange? initial;
 
   static Future<StorePriceRange?> show(
     BuildContext context, {
+    required num ceiling,
     StorePriceRange? initial,
   }) {
     return showModalBottomSheet<StorePriceRange>(
@@ -26,7 +34,7 @@ class PriceRangeSheet extends StatefulWidget {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => PriceRangeSheet(initial: initial),
+      builder: (_) => PriceRangeSheet(initial: initial, ceiling: ceiling),
     );
   }
 
@@ -35,14 +43,25 @@ class PriceRangeSheet extends StatefulWidget {
 }
 
 class _PriceRangeSheetState extends State<PriceRangeSheet> {
-  late RangeValues _range;
+  late int _index;
 
   @override
   void initState() {
     super.initState();
-    final initial = widget.initial;
-    _range = RangeValues(initial?.min.toDouble() ?? 0,
-        initial?.max.toDouble() ?? PriceRangeSheet.stops.last.toDouble());
+    final max = widget.initial?.max;
+    var index = widget.stops.length - 1;
+    if (max != null) {
+      // Snap a stored value to the nearest stop.
+      var best = 0;
+      for (var i = 0; i < widget.stops.length; i++) {
+        if ((widget.stops[i] - max).abs() <
+            (widget.stops[best] - max).abs()) {
+          best = i;
+        }
+      }
+      index = best;
+    }
+    _index = index;
   }
 
   @override
@@ -52,7 +71,7 @@ class _PriceRangeSheetState extends State<PriceRangeSheet> {
         theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
     final isDark = theme.brightness == Brightness.dark;
     final copy = AppLocalizations.of(context).catalog;
-    final ceiling = PriceRangeSheet.stops.last.toDouble();
+    final stops = widget.stops;
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -143,7 +162,7 @@ class _PriceRangeSheetState extends State<PriceRangeSheet> {
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
-                          copy.priceRangeText(_range.start.round(), _range.end.round()),
+                          copy.priceRangeText(stops.first, stops[_index]),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.labelLarge?.copyWith(
@@ -157,13 +176,13 @@ class _PriceRangeSheetState extends State<PriceRangeSheet> {
                 ),
               ),
               const SizedBox(height: AppSpacing.xl),
-              RangeSlider(
-                values: _range,
-                max: ceiling, divisions: ceiling.toInt(),
-                labels: RangeLabels(copy.grouped(_range.start.round()), copy.grouped(_range.end.round())),
-                onChanged: (values) => setState(() {
-                  _range = values;
-                }),
+              _SteppedTrack(
+                stops: stops,
+                index: _index,
+                colors: colors,
+                labelFor: copy.grouped,
+                currency: copy.currency,
+                onChanged: (value) => setState(() => _index = value),
               ),
               const SizedBox(height: AppSpacing.xl),
               FilledButton.icon(
@@ -176,7 +195,7 @@ class _PriceRangeSheetState extends State<PriceRangeSheet> {
                       borderRadius: BorderRadius.circular(18)),
                 ),
                 onPressed: () => Navigator.of(context).pop(
-                  StorePriceRange(min: _range.start.round(), max: _range.end.round()),
+                  StorePriceRange(min: stops.first, max: stops[_index]),
                 ),
                 icon: Icon(Icons.check_rounded, color: colors.accent),
                 label: Text(
@@ -227,4 +246,150 @@ class _RoundIconButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Dots joined by segments; everything up to the thumb is filled. Tapping or
+/// dragging anywhere on the track snaps to the nearest stop. Direction aware:
+/// the first stop sits at the reading start (right in Arabic).
+class _SteppedTrack extends StatelessWidget {
+  const _SteppedTrack({
+    required this.stops,
+    required this.index,
+    required this.colors,
+    required this.labelFor,
+    required this.currency,
+    required this.onChanged,
+  });
+
+  final List<num> stops;
+  final int index;
+  final AppSemanticColors colors;
+  final String Function(num) labelFor;
+  final String currency;
+  final ValueChanged<int> onChanged;
+
+  static const double _thumb = 26;
+  static const double _dot = 14;
+
+  /// Half the label box minus half a dot, so dots sit above their labels.
+  static const double _pad = 15;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final filled = colors.primary;
+    final idle = isDark ? colors.divider : colors.border;
+
+    return LayoutBuilder(builder: (context, constraints) {
+      final width = constraints.maxWidth;
+      void pick(double dx) {
+        final fraction = ((dx - _pad) / (width - _pad * 2)).clamp(0.0, 1.0);
+        final ordered = rtl ? 1 - fraction : fraction;
+        onChanged((ordered * (stops.length - 1)).round());
+      }
+
+      return Semantics(
+        slider: true,
+        onIncrease: index < stops.length - 1 ? () => onChanged(index + 1) : null,
+        onDecrease: index > 0 ? () => onChanged(index - 1) : null,
+        value: labelFor(stops[index]),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (details) => pick(details.localPosition.dx),
+          onHorizontalDragUpdate: (details) => pick(details.localPosition.dx),
+          child: Column(
+            children: [
+              SizedBox(
+                height: 44,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: _pad),
+                  child: Row(
+                  children: [
+                    for (var i = 0; i < stops.length; i++) ...[
+                      _Dot(
+                        size: i == index ? _thumb : _dot,
+                        color: i <= index ? filled : idle,
+                        ring: i == index ? colors.accent : null,
+                      ),
+                      if (i < stops.length - 1)
+                        Expanded(
+                          child: Container(
+                            height: 4,
+                            color: i < index ? filled : idle,
+                          ),
+                        ),
+                    ],
+                  ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  for (var i = 0; i < stops.length; i++)
+                    Flexible(
+                      child: Column(
+                        children: [
+                          Text(
+                            labelFor(stops[i]),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: i == index
+                                  ? (isDark ? colors.accent : colors.primary)
+                                  : colors.mutedText,
+                              fontWeight:
+                                  i == index ? FontWeight.w800 : FontWeight.w500,
+                            ),
+                          ),
+                          Text(
+                            currency,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colors.mutedText.withValues(alpha: .8),
+                              fontSize: 9,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    });
+  }
+}
+
+class _Dot extends StatelessWidget {
+  const _Dot({required this.size, required this.color, this.ring});
+
+  final double size;
+  final Color color;
+  final Color? ring;
+
+  @override
+  Widget build(BuildContext context) => AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: ring == null ? null : Border.all(color: ring!, width: 3),
+          boxShadow: ring == null
+              ? null
+              : [
+                  BoxShadow(
+                    color: color.withValues(alpha: .35),
+                    blurRadius: 10,
+                    spreadRadius: 2,
+                  ),
+                ],
+        ),
+      );
 }

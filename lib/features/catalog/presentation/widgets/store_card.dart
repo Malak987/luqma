@@ -95,88 +95,78 @@ class StoreCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              SizedBox(
-                height: 142,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: <Widget>[
-                    Positioned.fill(bottom: 42, child: artwork),
-                    const Positioned.fill(bottom: 42, child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.center,
-                          colors: <Color>[
-                            Color(0x66000000),
-                            Color(0x00000000),
-                          ],
-                        ),
-                      ),
-                    )),
-                    PositionedDirectional(
-                      start: AppSpacing.md,
-                      bottom: 0,
-                      child: Container(
-                        width: 64, height: 64,
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(shape: BoxShape.circle, color: colors.surface),
-                        child: ClipOval(child: AppNetworkImage(
-                          url: store.iconUrl,
-                          placeholder: const StoreArtworkPlaceholder(),
-                        )),
-                      ),
-                    ),
-                    PositionedDirectional(
-                      start: AppSpacing.md + 76, end: AppSpacing.md, bottom: 0,
-                      height: 42,
-                      child: Align(alignment: AlignmentDirectional.centerStart,
-                        child: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
-                    ),
-                    if (promotionBadge != null)
-                      PositionedDirectional(
-                        top: AppSpacing.sm,
-                        end: AppSpacing.sm,
-                        child: promotionBadge!,
-                      ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.xxs, AppSpacing.md, AppSpacing.sm),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    if (metadata.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: AppSpacing.sm),
-                      Wrap(
-                        spacing: AppSpacing.lg,
-                        runSpacing: AppSpacing.sm,
-                        children: metadata,
-                      ),
-                    ],
-                    if (locationUri != null) ...<Widget>[
-                      const SizedBox(height: AppSpacing.xs),
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: TextButton.icon(
-                          key: const Key('store_location_action'),
-                          onPressed: () => _openLocation(context, locationUri),
-                          icon: const Icon(Icons.location_on_outlined,
-                              size: AppSizes.iconSmall),
-                          label: Text(
-                            store.address?.trim().isNotEmpty == true
-                                ? '${copy.openLocation} · ${store.address!.trim()}'
-                                : copy.openLocation,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+              Stack(
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(height: 76, child: artwork),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 36),
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                              start: 96, end: AppSpacing.xs),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                                  child: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.titleMedium?.copyWith(
+                                          fontWeight: FontWeight.w800)),
+                                ),
+                              ),
+                              if (locationUri != null)
+                                IconButton(
+                                  key: const Key('store_location_action'),
+                                  tooltip: copy.openLocation,
+                                  onPressed: () => _openLocation(context, locationUri),
+                                  icon: const Icon(Icons.location_on_outlined, size: 20),
+                                ),
+                            ],
                           ),
                         ),
                       ),
                     ],
-                  ],
-                ),
+                  ),
+                  PositionedDirectional(
+                    start: AppSpacing.md,
+                    top: 35,
+                    child: Container(
+                      width: 72,
+                      height: 72,
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                          shape: BoxShape.circle, color: colors.surface),
+                      child: ClipOval(
+                        child: AppNetworkImage(
+                          url: store.iconUrl,
+                          placeholder: const StoreArtworkPlaceholder(),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (promotionBadge != null)
+                    PositionedDirectional(
+                      top: AppSpacing.sm,
+                      end: AppSpacing.sm,
+                      child: promotionBadge!,
+                    ),
+                ],
               ),
+              if (metadata.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      spacing: AppSpacing.md,
+                      runSpacing: AppSpacing.xs,
+                      children: metadata,
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
@@ -196,31 +186,12 @@ class StoreCard extends StatelessWidget {
         rating <= 5 &&
         ratingsCount != null &&
         ratingsCount > 0;
-    final distance = store.distanceKm;
-    final hasDistance = distance != null && distance >= 0;
     final deliveryTime = store.deliveryTimeMinutes;
     final hasDeliveryTime = deliveryTime != null && deliveryTime > 0;
     final deliveryFee = store.deliveryFee;
     final hasDeliveryFee = deliveryFee != null && deliveryFee >= 0;
-    final priceLevel = store.priceLevel?.trim();
 
     return <Widget>[
-      if (hasRating)
-        _StoreMetaItem(
-          icon: Icons.star_rounded,
-          iconColor: colors.accent,
-          text: copy.number(double.parse(rating!.toStringAsFixed(1))),
-          semanticsLabel: copy.ratingWithCount(rating!, ratingsCount!),
-          trailing: copy.ratingCount(ratingsCount!),
-          strong: true,
-        ),
-      if (hasDistance)
-        _StoreMetaItem(
-          icon: Icons.near_me_outlined,
-          iconColor: colors.primary,
-          text: copy.distanceKm(distance!),
-          semanticsLabel: copy.distanceKm(distance!),
-        ),
       if (hasDeliveryTime)
         _StoreMetaItem(
           icon: Icons.timer_outlined,
@@ -235,16 +206,13 @@ class StoreCard extends StatelessWidget {
           text: copy.deliveryFee(deliveryFee!),
           semanticsLabel: copy.deliveryFee(deliveryFee!),
         ),
-      if (store.priceFrom != null || store.priceTo != null)
-        _StoreMetaItem(icon: Icons.payments_outlined, iconColor: colors.primary,
-            text: copy.priceBand(store.priceFrom ?? store.priceTo!, store.priceTo ?? store.priceFrom!),
-            semanticsLabel: copy.priceRange),
-      if (store.priceFrom == null && store.priceTo == null && priceLevel != null && priceLevel.isNotEmpty)
+      if (hasRating)
         _StoreMetaItem(
-          icon: Icons.payments_outlined,
-          iconColor: colors.primary,
-          text: priceLevel,
-          semanticsLabel: copy.priceLevelValue(priceLevel),
+          icon: Icons.star_rounded,
+          iconColor: colors.accent,
+          text: copy.number(double.parse(rating!.toStringAsFixed(1))),
+          semanticsLabel: copy.ratingWithCount(rating!, ratingsCount!),
+          strong: true,
         ),
     ];
   }
@@ -280,7 +248,6 @@ class _StoreMetaItem extends StatelessWidget {
     required this.iconColor,
     required this.text,
     required this.semanticsLabel,
-    this.trailing,
     this.strong = false,
   });
 
@@ -288,7 +255,6 @@ class _StoreMetaItem extends StatelessWidget {
   final Color iconColor;
   final String text;
   final String semanticsLabel;
-  final String? trailing;
   final bool strong;
 
   @override
@@ -311,14 +277,6 @@ class _StoreMetaItem extends StatelessWidget {
                 fontWeight: strong ? FontWeight.w800 : FontWeight.w600,
               ),
             ),
-            if (trailing != null) ...<Widget>[
-              const SizedBox(width: AppSpacing.xxs),
-              Text(
-                trailing!,
-                style: theme.textTheme.labelSmall
-                    ?.copyWith(color: colors.mutedText),
-              ),
-            ],
           ],
         ),
       ),

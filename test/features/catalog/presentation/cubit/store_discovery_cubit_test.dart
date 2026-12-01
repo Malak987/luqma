@@ -6,6 +6,7 @@ import 'package:luqma_app/features/catalog/domain/entities/catalog_page.dart';
 import 'package:luqma_app/features/catalog/domain/entities/cuisine.dart';
 import 'package:luqma_app/features/catalog/domain/entities/store.dart';
 import 'package:luqma_app/features/catalog/domain/queries/catalog_paging.dart';
+import 'package:luqma_app/features/catalog/domain/queries/store_filters.dart';
 import 'package:luqma_app/features/catalog/domain/usecases/get_active_cuisines_use_case.dart';
 import 'package:luqma_app/features/catalog/domain/usecases/get_stores_use_case.dart';
 import 'package:luqma_app/features/catalog/presentation/cubit/store_discovery_cubit.dart';
@@ -36,6 +37,30 @@ void main() {
   });
   tearDown(() async {
     await cubit.close();
+  });
+
+  test('budget ceiling includes later pages and budgets filter the listing',
+      () async {
+    const lower = Store(id: storeId, mainCategoryId: categoryId,
+        nameAr: 'مطعم', nameEn: 'Restaurant', isActive: true,
+        priceFrom: 50, priceTo: 150);
+    const higher = Store(id: otherStoreId, mainCategoryId: categoryId,
+        nameAr: 'مطعم آخر', nameEn: 'Another restaurant', isActive: true,
+        priceFrom: 200, priceTo: 675);
+    repository.onStores = (query) async => query.pageNumber == 1
+        ? storePage(items: [lower], pages: 2, next: true)
+        : storePage(items: [higher], number: 2, pages: 2);
+
+    await cubit.load();
+    expect(await cubit.loadPriceCeiling(), 675);
+    await cubit.applyFilters(
+      cuisineId: null,
+      openNowOnly: false,
+      priceRange: const StorePriceRange(min: 50, max: 150),
+      sort: StoreSort.recommended,
+      orderMode: StoreOrderMode.delivery,
+    );
+    expect(cubit.state.visibleStores, [lower]);
   });
 
   test('initial states have All selected and Open Now OFF', () {
