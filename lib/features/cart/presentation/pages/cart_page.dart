@@ -1,4 +1,6 @@
 import 'checkout_review_page.dart';
+import '../../../../core/di/service_locator.dart';
+import '../../../orders/presentation/order_cubits.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -219,7 +221,10 @@ class CartPageContent extends StatelessWidget {
                       child: CartCheckoutPanel(
                         subTotal: cart.subTotal, pricesAreStale: state.pricesAreStale,
                         onCheckout: () => Navigator.of(context).push<void>(
-                          MaterialPageRoute(builder: (_) => const CheckoutReviewPage()),
+                          MaterialPageRoute(builder: (_) => BlocProvider(
+                            create: (_) => sl<CheckoutCubit>(),
+                            child: const CheckoutReviewPage(),
+                          )),
                         ),
                       ),
                     ),

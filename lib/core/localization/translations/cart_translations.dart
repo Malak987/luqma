@@ -106,8 +106,8 @@ class CartTranslations {
   String get promoCode => _ar ? 'كود الخصم' : 'Promo code';
   String get apply => _ar ? 'تطبيق' : 'Apply';
   String get promoUnavailable => _ar
-      ? 'أكواد الخصم ستتوفر قريبًا.'
-      : 'Promo codes will be available soon.';
+      ? 'أكواد الخصم غير متاحة لهذا الطلب.'
+      : 'Promo codes are unavailable for this order.';
   String get deliveryShipping => _ar ? 'رسوم التوصيل' : 'Delivery shipping';
   String get deliveryAtCheckout =>
       _ar ? 'تُحسب عند إتمام الطلب' : 'Calculated at checkout';

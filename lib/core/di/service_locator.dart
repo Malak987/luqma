@@ -3,6 +3,11 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../features/orders/data/order_repository_impl.dart';
+import '../../features/orders/data/order_remote_data_source.dart';
+import '../../features/orders/domain/order_repository.dart';
+import '../../features/orders/presentation/order_cubits.dart';
+
 import '../../features/address/data/datasources/address_remote_data_source.dart';
 import '../../features/address/data/repositories/address_repository_impl.dart';
 import '../../features/address/data/repositories/address_snapshot_cache_impl.dart';
@@ -457,6 +462,32 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
     sl.registerLazySingleton<ClearCartUseCase>(
       () => ClearCartUseCase(sl<CartRepository>()),
     );
+  }
+
+  if (!sl.isRegistered<OrderRemoteDataSource>()) {
+    sl.registerLazySingleton(() => OrderRemoteDataSource(sl<DioClient>()));
+  }
+  if (!sl.isRegistered<OrderRepository>()) {
+    sl.registerLazySingleton<OrderRepository>(() => OrderRepositoryImpl(
+      sl<OrderRemoteDataSource>(), sl<SecureStorageService>(),
+    ));
+  }
+  if (!sl.isRegistered<PlaceOrderUseCase>()) {
+    sl.registerLazySingleton(() => PlaceOrderUseCase(sl<OrderRepository>()));
+  }
+  if (!sl.isRegistered<GetMyOrdersUseCase>()) {
+    sl.registerLazySingleton(() => GetMyOrdersUseCase(sl<OrderRepository>()));
+  }
+  if (!sl.isRegistered<GetStoreTablesUseCase>()) {
+    sl.registerLazySingleton(() => GetStoreTablesUseCase(
+      sl<OrderRepository>(), sl<GetMenuItemsUseCase>(), sl<CatalogPaging>(),
+    ));
+  }
+  if (!sl.isRegistered<CheckoutCubit>()) {
+    sl.registerFactory(() => CheckoutCubit(sl<PlaceOrderUseCase>(), sl<GetStoreTablesUseCase>()));
+  }
+  if (!sl.isRegistered<MyOrdersCubit>()) {
+    sl.registerFactory(() => MyOrdersCubit(sl<GetMyOrdersUseCase>()));
   }
 
   if (!sl.isRegistered<GetMyCartUseCase>()) {

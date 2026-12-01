@@ -55,6 +55,12 @@ class CartCubit extends Cubit<CartState> {
   Cart? _base;
   final Map<String, _LineJob> _jobs = <String, _LineJob>{};
   bool _isClearing = false;
+  bool _placingOrder = false;
+  // A navigation hint only. Checkout verifies every cart item against this menu
+  // before listing tables, including carts restored from a different session.
+  String? _storeHint;
+  String? get storeHint => _storeHint;
+  void rememberStore(String storeId) => _storeHint = storeId;
   bool _isSynchronizing = false;
   bool _pricesNeedRefresh = false;
   int _version = 0;
@@ -73,12 +79,41 @@ class CartCubit extends Cubit<CartState> {
 
   Future<void> load() => refresh();
 
+  /// Freeze local mutations while validating exactly what the customer saw.
+  /// Checkout consumes the authenticated server cart, never a client item list.
+  Future<T> submitReviewedCart<T>(Cart reviewed, Future<T> Function() submit) async {
+    const changed = FailureException(Failure(FailureCode.validation,
+        backendCode: 'review_cart'));
+    if (isClosed || _placingOrder || state.isMutating || state.isSynchronizing ||
+        reviewed.isEmpty || state.pricesAreStale) throw changed;
+    _placingOrder = true;
+    _reconcileTimer?.cancel();
+    try {
+      await _fetchAuthoritative();
+      if (isClosed) throw changed;
+      if (state.isSynchronizationFailure || state.hasError) {
+        throw FailureException(state.failure ?? const Failure(FailureCode.network));
+      }
+      if (_base != reviewed || reviewed.items.any((line) =>
+          line.isRemoved || !line.isAvailable || line.quantity < 1)) throw changed;
+      final receipt = await submit();
+      // Never clear the server cart: it may already contain newer items.
+      if (!isClosed) {
+        _lastSyncedAt = null;
+        unawaited(_fetchAuthoritative());
+      }
+      return receipt;
+    } finally {
+      _placingOrder = false;
+    }
+  }
+
   /// Loads the cart. While changes are pending it does nothing: those changes
   /// schedule their own reconcile when they settle. A cart that was confirmed
   /// a moment ago is reused (no request, no spinner) unless [force] is set,
   /// which pull-to-refresh and retry use.
   Future<void> refresh({bool force = false}) async {
-    if (isClosed || _isClearing || _jobs.isNotEmpty) return;
+    if (isClosed || _placingOrder || _isClearing || _jobs.isNotEmpty) return;
     if (!force && _isFresh) return;
     await _fetchAuthoritative();
   }
@@ -97,16 +132,18 @@ class CartCubit extends Cubit<CartState> {
   Future<CartMutationResult> add({
     required String menuItemId,
     required int quantity,
+    String? storeId,
     String? menuItemOptionId,
     List<String> addonIds = const <String>[],
   }) {
-    if (isClosed || _isClearing) return _result(CartMutationResult.busy);
+    if (isClosed || _placingOrder || _isClearing) return _result(CartMutationResult.busy);
     if (menuItemId.trim().isEmpty ||
         quantity < 1 ||
         quantity > kMaxCartLineQuantity ||
         addonIds.any((id) => id.trim().isEmpty)) {
       return _result(CartMutationResult.failed);
     }
+    if (storeId != null) rememberStore(storeId);
     final key = cartMutationKey(menuItemId, menuItemOptionId, addonIds);
     final current = _jobs[key]?.target ?? _confirmedQuantity(key);
     if (current >= kMaxCartLineQuantity) {
@@ -135,7 +172,7 @@ class CartCubit extends Cubit<CartState> {
         (!line.isAvailable && quantity >= line.quantity)) {
       return _result(CartMutationResult.failed);
     }
-    if (isClosed || _isClearing) return _result(CartMutationResult.busy);
+    if (isClosed || _placingOrder || _isClearing) return _result(CartMutationResult.busy);
     return _setTarget(
       cartLineMutationKey(line),
       quantity,
@@ -169,7 +206,7 @@ class CartCubit extends Cubit<CartState> {
   }
 
   Future<CartMutationResult> clearCart() async {
-    if (isClosed || _isClearing || _jobs.isNotEmpty) {
+    if (isClosed || _placingOrder || _isClearing || _jobs.isNotEmpty) {
       return CartMutationResult.busy;
     }
     _isClearing = true;

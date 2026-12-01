@@ -1,0 +1,66 @@
+import 'package:flutter/widgets.dart';
+
+import '../../../features/orders/domain/order_repository.dart';
+import '../../error/failures.dart';
+import 'catalog_translations.dart';
+
+class OrderTranslations {
+  const OrderTranslations(this.locale);
+  final Locale locale;
+  bool get ar => locale.languageCode == 'ar';
+  String get myOrders => ar ? 'طلباتي' : 'My orders';
+  String get receipt => ar ? 'تفاصيل الطلب' : 'Order details';
+  String get success => ar ? 'تم تأكيد طلبك' : 'Order confirmed';
+  String get submit => ar ? 'تأكيد وإرسال الطلب' : 'Place order';
+  String get method => ar ? 'طريقة استلام الطلب' : 'Order method';
+  String get newOrder => ar ? 'طلب جديد' : 'New order';
+  String get all => ar ? 'كل الحالات' : 'All statuses';
+  String get empty => ar ? 'لا توجد طلبات بهذه الحالة' : 'No orders match this view';
+  String get more => ar ? 'عرض المزيد' : 'Load more';
+  String get pendingMethods => ar ? 'طريقة الطلب دي غير متاحة حاليًا' : 'This order method is currently unavailable';
+  String get verifyHistory => ar ? 'تعذّر تأكيد نتيجة الإرسال. راجع طلباتك قبل إرسال طلب آخر.' : 'We could not confirm submission. Check your orders before placing another order.';
+  String get reviewCart => ar ? 'راجع الأصناف والكميات والأسعار الحالية في السلة.' : 'Review the current items, quantities and prices in your cart.';
+  String get noTables => ar ? 'لا توجد طاولات منشورة لهذا المطعم.' : 'This restaurant has no listed tables.';
+  String get unknownStore => ar
+      ? 'افتح السلة من قائمة المطعم الذي طلبت منه لعرض طاولاته. يجب أن تنتمي كل الأصناف لنفس المطعم.'
+      : 'Open the cart from the restaurant menu to see its tables. All cart items must belong to that restaurant.';
+  String seats(int capacity) => ar ? '${count(capacity)} مقاعد' : '${count(capacity)} seats';
+  String get requestedAddress => ar ? 'عنوان التوصيل الذي اخترته' : 'Requested delivery address';
+  String get unconfirmedAddress => ar ? 'لم يؤكد الخادم عنوان التوصيل في الإيصال.' : 'The server did not confirm this delivery address on the receipt.';
+  String get table => ar ? 'الطاولة' : 'Table';
+  String get address => ar ? 'عنوان التوصيل' : 'Delivery address';
+  String get unknown => ar ? 'غير محدد' : 'Not provided';
+  String id(String id) => ar ? 'رقم الطلب $id' : 'Order $id';
+  String count(int? n) => n == null ? unknown : CatalogTranslations(locale).number(n);
+  String statusLabel(int? status) => switch (status) {
+    0 => newOrder,
+    6 => ar ? 'ملغي' : 'Cancelled',
+    null => unknown,
+    _ => ar ? 'الحالة ${count(status)}' : 'Status ${count(status)}',
+  };
+  String methodName(CheckoutMethod method) => switch (method) {
+    CheckoutMethod.delivery => ar ? 'توصيل' : 'Delivery',
+    CheckoutMethod.pickup => ar ? 'استلام من المطعم' : 'Pickup',
+    CheckoutMethod.dineIn => ar ? 'تناول في المطعم' : 'Dine-in',
+  };
+  String methodCode(int? code) {
+    for (final method in CheckoutMethod.values) {
+      if (method.isConfirmed && method.code == code) return methodName(method);
+    }
+    return code == null ? unknown : (ar ? 'نوع الطلب ${count(code)}' : 'Order type ${count(code)}');
+  }
+  String failure(Failure failure) {
+    if (failure.backendCode == 'review_cart') return reviewCart;
+    if (failure.backendCode == 'unknown_store') return unknownStore;
+    if (failure.backendCode == 'invalid_table') {
+      return ar ? 'الطاولة لم تعد متاحة لهذا المطعم. حدّث قائمة الطاولات.' : 'This table is no longer listed for this restaurant. Refresh the tables.';
+    }
+    if (failure.code == FailureCode.invalidCredentials) {
+      return ar ? 'انتهت الجلسة أو لا تملك صلاحية الوصول. سجّل الدخول مجددًا.' : 'Access denied. Sign in again.';
+    }
+    if (failure.code == FailureCode.validation) {
+      return failure.debugMessage ?? (ar ? 'رفض الخادم الطلب. راجع تفاصيله.' : 'Order rejected. Review its details.');
+    }
+    return ar ? 'تعذّر تحميل البيانات. حاول مرة أخرى.' : 'Could not load the data. Try again.';
+  }
+}

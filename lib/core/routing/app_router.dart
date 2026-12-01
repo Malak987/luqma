@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../di/service_locator.dart';
 import '../storage/preferences_storage_service.dart';
 import 'app_routes.dart';
+import '../../features/orders/presentation/order_cubits.dart';
+import '../../features/orders/presentation/my_orders_page.dart';
 import 'catalog_route_arguments.dart';
 import '../../features/shell/presentation/cubit/main_shell_cubit.dart';
 import '../../features/shell/presentation/cubit/main_shell_state.dart';
@@ -111,6 +113,14 @@ abstract final class AppRouter {
               child: EmailVerificationPage(email: email),
             );
           },
+        );
+      case AppRoutes.myOrders:
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => BlocProvider(
+            create: (_) => sl<MyOrdersCubit>()..loadNext(),
+            child: const MyOrdersPage(),
+          ),
         );
       case AppRoutes.home:
         // Post-login route now also gates on address existence, mirroring the

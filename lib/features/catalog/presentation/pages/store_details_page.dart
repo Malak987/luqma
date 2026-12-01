@@ -206,6 +206,7 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
     final cart = context.read<CartCubit>();
     final result = await cart.add(
       menuItemId: item.id,
+      storeId: widget.store.id,
       menuItemOptionId: optionId,
       addonIds: addonIds.toList(growable: false),
       quantity: quantity,
@@ -339,7 +340,10 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
             alignment: Alignment.bottomCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 760),
-              child: CartBar(onTap: widget.onOpenCart),
+              child: CartBar(onTap: widget.onOpenCart == null ? null : () {
+                context.read<CartCubit>().rememberStore(widget.store.id);
+                widget.onOpenCart!();
+              }),
             ),
           ),
         ),

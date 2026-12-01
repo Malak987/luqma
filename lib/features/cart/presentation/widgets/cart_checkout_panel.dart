@@ -59,7 +59,7 @@ class _PromoTicket extends StatelessWidget {
         Expanded(child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(copy.promoQuestion, style: Theme.of(context).textTheme.titleSmall),
+            Text(copy.promoUnavailable, style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: 8),
             Row(children: [
               Expanded(child: TextField(enabled: false, decoration: InputDecoration(
@@ -103,7 +103,9 @@ class _TicketPainter extends CustomPainter {
 }
 
 class CartPriceBreakdown extends StatelessWidget {
-  const CartPriceBreakdown({required this.subTotal, required this.stale, super.key});
+  const CartPriceBreakdown({required this.subTotal, required this.stale,
+      this.deliveryRequested = true, super.key});
+  final bool deliveryRequested;
   final num subTotal;
   final bool stale;
 
@@ -113,9 +115,10 @@ class CartPriceBreakdown extends StatelessWidget {
     return Column(children: [
       _SummaryRow(label: copy.subTotal, value: stale ? copy.pricesPending : copy.amount(subTotal),
           valueKey: const Key('cart_subtotal')),
-      _SummaryRow(label: copy.shippingAndTax, value: copy.unavailable, muted: true),
+      if (deliveryRequested)
+        _SummaryRow(label: copy.deliveryShipping, value: copy.deliveryAtCheckout, muted: true),
       const Divider(),
-      _SummaryRow(label: copy.total, value: copy.pricesPending, strong: true),
+      _SummaryRow(label: copy.total, value: copy.deliveryAtCheckout, strong: true),
     ]);
   }
 }
