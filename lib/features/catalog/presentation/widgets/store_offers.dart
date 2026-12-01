@@ -82,7 +82,7 @@ class _OffersContentState extends State<_OffersContent> {
                     onAdd: () => widget.onOpenItem(item),
                     onIncrement: null, onDecrement: null),
                 ),
-          ]),
+          ]);
         },
       ),
     );
