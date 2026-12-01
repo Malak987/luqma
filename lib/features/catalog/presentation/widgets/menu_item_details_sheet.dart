@@ -45,7 +45,7 @@ class MenuItemDetailsSheet extends StatefulWidget {
 }
 
 class _MenuItemDetailsSheetState extends State<MenuItemDetailsSheet> {
-  static const double _heroHeight = 240;
+  static const double _heroHeight = 216;
   static const double _bodyOverlap = 28;
 
   String? _optionId;
@@ -139,10 +139,10 @@ class _MenuItemDetailsSheetState extends State<MenuItemDetailsSheet> {
                     child: ListView(
                       key: const PageStorageKey('menu_details_scroll'),
                       padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.lg,
                         AppSpacing.md,
-                        AppSpacing.lg,
-                        AppSpacing.lg,
+                        AppSpacing.sm,
+                        AppSpacing.md,
+                        AppSpacing.sm,
                       ),
                       children: [
                         Row(
@@ -166,7 +166,7 @@ class _MenuItemDetailsSheetState extends State<MenuItemDetailsSheet> {
                           ],
                         ),
                         if (description.isNotEmpty) ...[
-                          const SizedBox(height: AppSpacing.sm),
+                          const SizedBox(height: AppSpacing.xs),
                           _ExpandableText(text: description),
                         ],
                         if (altName.isNotEmpty &&
@@ -223,7 +223,7 @@ class _MenuItemDetailsSheetState extends State<MenuItemDetailsSheet> {
                             ),
                         ],
                         if (item.options.isEmpty && item.addons.isEmpty) ...[
-                          const SizedBox(height: AppSpacing.lg),
+                          const SizedBox(height: AppSpacing.sm),
                           Text(
                             copy.noCustomizations,
                             style: theme.textTheme.bodySmall?.copyWith(
@@ -542,7 +542,7 @@ class _ChoiceCard extends StatelessWidget {
                     ClipRRect(
                       borderRadius: BorderRadius.circular(10),
                       child: SizedBox.square(
-                        dimension: 44,
+                        dimension: 32,
                         child: AppNetworkImage(
                           url: imageUrl,
                           placeholder: const MenuArtworkPlaceholder(),
