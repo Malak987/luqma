@@ -6,6 +6,8 @@ import 'package:luqma_app/features/catalog/domain/entities/catalog_page.dart';
 import 'package:luqma_app/features/catalog/domain/entities/cuisine.dart';
 import 'package:luqma_app/features/catalog/domain/entities/store.dart';
 import 'package:luqma_app/features/catalog/domain/queries/catalog_paging.dart';
+import 'package:luqma_app/features/catalog/domain/queries/store_query.dart';
+import 'package:luqma_app/features/catalog/domain/repositories/store_route_distance.dart';
 import 'package:luqma_app/features/catalog/domain/queries/store_filters.dart';
 import 'package:luqma_app/features/catalog/domain/usecases/get_active_cuisines_use_case.dart';
 import 'package:luqma_app/features/catalog/domain/usecases/get_stores_use_case.dart';
@@ -19,6 +21,7 @@ const _network = FailureException(Failure(FailureCode.network));
 void main() {
   late FakeDiscoveryRepository repository;
   late StoreDiscoveryCubit cubit;
+  late _FakeRouteDistance routes;
 
   StoreDiscoveryCubit makeCubit(
           {String category = categoryId,
@@ -26,31 +29,43 @@ void main() {
       StoreDiscoveryCubit(
         mainCategoryId: category,
         getActiveCuisines: GetActiveCuisinesUseCase(repository),
-        getStores: GetStoresUseCase(repository),
+        getStores: GetStoresUseCase(repository, routeDistance: routes),
         paging: paging,
       );
 
   setUp(() {
     repository = FakeDiscoveryRepository()
       ..cuisines = [cuisine(), cuisine(id: otherCuisineId)];
+    routes = _FakeRouteDistance();
     cubit = makeCubit();
   });
   tearDown(() async {
     await cubit.close();
   });
 
-  test('nearby listing skips an out-of-range page and includes exactly 5 km',
+  test('only verified routes within 5 km qualify, including exactly 5000 m',
       () async {
-    final near = store(id: otherStoreId, distanceKm: 5);
-    repository.onStores = (query) async => query.pageNumber == 1
-        ? storePage(items: [store(distanceKm: 5.01)], pages: 2, next: true)
-        : storePage(items: [near, store()], number: 2, pages: 2);
     const origin = (latitude: 26.56, longitude: 31.69);
+    const farStore = (latitude: 26.57, longitude: 31.70);
+    const nearStore = (latitude: 26.58, longitude: 31.70);
+    const unknownStore = (latitude: 26.59, longitude: 31.70);
+    final near = store(id: otherStoreId, latitude: nearStore.latitude,
+        longitude: nearStore.longitude, distanceKm: 9);
+    routes.meters.addAll({farStore: 5001, nearStore: 5000});
+    repository.onStores = (query) async => query.pageNumber == 1
+        ? storePage(items: [
+            store(latitude: farStore.latitude, longitude: farStore.longitude, distanceKm: 1),
+          ], pages: 2, next: true)
+        : storePage(items: [
+            near,
+            store(latitude: unknownStore.latitude, longitude: unknownStore.longitude, distanceKm: 1),
+          ], number: 2, pages: 2);
     await cubit.setDeliveryOrigin(origin);
     await cubit.load();
 
     expect(repository.queries.map((query) => query.origin), [origin, origin]);
-    expect(cubit.state.stores.items, [near]);
+    expect(routes.deliveryAddresses, [origin, origin]);
+    expect(cubit.state.stores.items, [near.withDistanceKm(5)]);
     expect(cubit.state.stores.hasNextPage, isFalse);
 
     await cubit.setDeliveryOrigin(null);
@@ -472,4 +487,22 @@ void main() {
     expect(() => cubit.state.cuisines.items.clear(), throwsUnsupportedError);
     expect(() => cubit.state.stores.items.clear(), throwsUnsupportedError);
   });
+}
+
+
+class _FakeRouteDistance implements StoreRouteDistance {
+  final meters = <StoreOrigin, int>{};
+  final deliveryAddresses = <StoreOrigin>[];
+
+  @override
+  Future<Map<StoreOrigin, int>> measure(
+    List<StoreOrigin> stores,
+    StoreOrigin deliveryAddress,
+  ) async {
+    deliveryAddresses.add(deliveryAddress);
+    return {
+      for (final store in stores)
+        if (meters[store] case final distance?) store: distance,
+    };
+  }
 }

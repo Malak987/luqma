@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -84,6 +85,7 @@ import '../../features/favorites/domain/usecases/remove_from_favorites_use_case.
 import '../../features/favorites/presentation/cubit/favorites_cubit.dart';
 import '../../features/shell/presentation/cubit/main_shell_cubit.dart';
 import '../../features/catalog/data/datasources/store_discovery_remote_data_source.dart';
+import '../../features/catalog/data/datasources/google_store_route_distance.dart';
 import '../../features/catalog/data/repositories/store_discovery_repository_impl.dart';
 import '../../features/catalog/domain/queries/catalog_paging.dart';
 import '../../features/catalog/domain/repositories/category_snapshot_cache.dart';
@@ -601,7 +603,18 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
 
   if (!sl.isRegistered<GetStoresUseCase>()) {
     sl.registerLazySingleton<GetStoresUseCase>(
-      () => GetStoresUseCase(sl<StoreDiscoveryRepository>()),
+      () => GetStoresUseCase(
+        sl<StoreDiscoveryRepository>(),
+        routeDistance: GoogleStoreRouteDistance(
+          Dio(BaseOptions(
+            connectTimeout: const Duration(seconds: 8),
+            receiveTimeout: const Duration(seconds: 20),
+            sendTimeout: const Duration(seconds: 8),
+          )),
+          endpoint: const String.fromEnvironment('LUQMA_ROUTES_URL'),
+          getToken: sl<SecureStorageService>().getToken,
+        ),
+      ),
     );
   }
 

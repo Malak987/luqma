@@ -4,10 +4,15 @@ import '../entities/store.dart';
 import '../queries/catalog_identifiers.dart';
 import '../queries/store_query.dart';
 import '../repositories/store_discovery_repository.dart';
+import '../repositories/store_route_distance.dart';
 
 class GetStoresUseCase {
-  const GetStoresUseCase(this._repository);
+  const GetStoresUseCase(this._repository, {StoreRouteDistance? routeDistance})
+      : _routeDistance = routeDistance;
   final StoreDiscoveryRepository _repository;
+  final StoreRouteDistance? _routeDistance;
+
+  static const int maximumDeliveryMeters = 5000;
 
   Future<CatalogPage<Store>> call(StoreQuery query) async {
     final origin = query.origin;
@@ -34,11 +39,27 @@ class GetStoresUseCase {
       ));
     }
     if (origin == null) return page;
+    final routes = _routeDistance;
+    if (routes == null) {
+      throw const FailureException(Failure(FailureCode.network));
+    }
+    final candidates = <Store, StoreOrigin>{
+      for (final store in page.items)
+        if (store.hasUsableCoordinates)
+          store: (latitude: store.latitude!, longitude: store.longitude!),
+    };
+    final distances = await routes.measure(
+      candidates.values.toSet().toList(growable: false), origin,
+    );
+    final qualified = <Store>[];
+    for (final entry in candidates.entries) {
+      final meters = distances[entry.value];
+      if (meters != null && meters >= 0 && meters <= maximumDeliveryMeters) {
+        qualified.add(entry.key.withDistanceKm(meters / 1000));
+      }
+    }
     return CatalogPage(
-      items: page.items.where((store) {
-        final distance = store.distanceKm;
-        return distance != null && distance.isFinite && distance >= 0 && distance <= 5;
-      }).toList(growable: false),
+      items: qualified,
       pageNumber: page.pageNumber,
       totalPages: page.totalPages,
       totalCount: page.totalCount,

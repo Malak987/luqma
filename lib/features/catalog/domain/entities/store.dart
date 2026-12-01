@@ -122,6 +122,37 @@ class Store extends Equatable {
     return low <= max && high >= min;
   }
 
+  Store withDistanceKm(num kilometers) => Store(
+        id: id,
+        nameAr: nameAr,
+        nameEn: nameEn,
+        mainCategoryId: mainCategoryId,
+        isActive: isActive,
+        isOpenNow: isOpenNow,
+        iconUrl: iconUrl,
+        address: address,
+        phoneNumber: phoneNumber,
+        mainCategoryNameAr: mainCategoryNameAr,
+        mainCategoryNameEn: mainCategoryNameEn,
+        descriptionAr: descriptionAr,
+        descriptionEn: descriptionEn,
+        cuisines: cuisines,
+        averageRating: averageRating,
+        ratingsCount: ratingsCount,
+        distanceKm: kilometers,
+        deliveryTimeMinutes: deliveryTimeMinutes,
+        deliveryFee: deliveryFee,
+        priceLevel: priceLevel,
+        latitude: latitude,
+        longitude: longitude,
+        priceFrom: priceFrom,
+        priceTo: priceTo,
+        openingHours: openingHours,
+        images: images,
+        openTime: openTime,
+        closeTime: closeTime,
+      );
+
   @override
   List<Object?> get props => <Object?>[
         id,
