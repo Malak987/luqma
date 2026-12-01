@@ -43,6 +43,46 @@ void main() {
     await cubit.close();
   });
 
+  test('default radius walks past a distant page and uses unrounded coordinates',
+      () async {
+    final localCubit = StoreDiscoveryCubit(
+      mainCategoryId: categoryId,
+      getActiveCuisines: GetActiveCuisinesUseCase(repository),
+      getStores: GetStoresUseCase(repository),
+      paging: const CatalogPaging(),
+    );
+    addTearDown(localCubit.close);
+    const address = (latitude: 26.56, longitude: 31.69);
+    repository.onStores = (query) async => query.pageNumber == 1
+        ? storePage(items: [
+            store(latitude: 26.604968, longitude: 31.69, distanceKm: 1),
+            store(id: otherStoreId, distanceKm: 0),
+          ], pages: 2, next: true)
+        : storePage(items: [
+            store(id: otherStoreId, latitude: 26.604965, longitude: 31.69),
+          ], number: 2, pages: 2);
+
+    await localCubit.setDeliveryOrigin(address);
+    await localCubit.load();
+    expect(repository.queries.map((query) => query.pageNumber), [1, 2]);
+    final nearby = localCubit.state.stores.items.single;
+    expect(nearby.id, otherStoreId);
+    expect(nearby.distanceKm, closeTo(4.999887, 0.000001));
+  });
+
+  test('routing outage still lists nearby stores from their coordinates',
+      () async {
+    routes.unavailable = true;
+    repository.onStores = (_) async => storePage(items: [
+      store(latitude: 26.557, longitude: 31.6935),
+      store(id: otherStoreId, latitude: 26.5306, longitude: 31.5006),
+    ]);
+    await cubit.setDeliveryOrigin((latitude: 26.56, longitude: 31.69));
+    await cubit.load();
+    expect(cubit.state.stores.status, CatalogStatus.success);
+    expect(cubit.state.stores.items.single.distanceKm, closeTo(0.482, 0.001));
+  });
+
   test('only verified routes within 5 km qualify, including exactly 5000 m',
       () async {
     const origin = (latitude: 26.56, longitude: 31.69);
@@ -491,6 +531,7 @@ void main() {
 
 
 class _FakeRouteDistance implements StoreRouteDistance {
+  bool unavailable = false;
   final meters = <StoreOrigin, int>{};
   final deliveryAddresses = <StoreOrigin>[];
 
@@ -500,6 +541,7 @@ class _FakeRouteDistance implements StoreRouteDistance {
     StoreOrigin deliveryAddress,
   ) async {
     deliveryAddresses.add(deliveryAddress);
+    if (unavailable) throw const FailureException(StoreRouteFailure());
     return {
       for (final store in stores)
         if (meters[store] case final distance?) store: distance,

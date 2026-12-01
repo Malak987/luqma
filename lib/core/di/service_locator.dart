@@ -602,18 +602,21 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
   }
 
   if (!sl.isRegistered<GetStoresUseCase>()) {
+    const routesUrl = String.fromEnvironment('LUQMA_ROUTES_URL');
     sl.registerLazySingleton<GetStoresUseCase>(
       () => GetStoresUseCase(
         sl<StoreDiscoveryRepository>(),
-        routeDistance: GoogleStoreRouteDistance(
-          Dio(BaseOptions(
-            connectTimeout: const Duration(seconds: 8),
-            receiveTimeout: const Duration(seconds: 20),
-            sendTimeout: const Duration(seconds: 8),
-          )),
-          endpoint: const String.fromEnvironment('LUQMA_ROUTES_URL'),
-          getToken: sl<SecureStorageService>().getToken,
-        ),
+        routeDistance: routesUrl.isEmpty
+            ? null
+            : GoogleStoreRouteDistance(
+                Dio(BaseOptions(
+                  connectTimeout: const Duration(seconds: 8),
+                  receiveTimeout: const Duration(seconds: 20),
+                  sendTimeout: const Duration(seconds: 8),
+                )),
+                endpoint: routesUrl,
+                getToken: sl<SecureStorageService>().getToken,
+              ),
       ),
     );
   }

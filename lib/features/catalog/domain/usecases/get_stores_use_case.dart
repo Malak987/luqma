@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../../../core/error/failures.dart';
 import '../entities/catalog_page.dart';
 import '../entities/store.dart';
@@ -39,21 +41,30 @@ class GetStoresUseCase {
       ));
     }
     if (origin == null) return page;
-    final routes = _routeDistance;
-    if (routes == null) {
-      throw const FailureException(StoreRouteFailure());
-    }
     final candidates = <Store, StoreOrigin>{
       for (final store in page.items)
         if (store.hasUsableCoordinates)
           store: (latitude: store.latitude!, longitude: store.longitude!),
     };
-    final distances = await routes.measure(
-      candidates.values.toSet().toList(growable: false), origin,
-    );
+    final routes = _routeDistance;
+    Map<StoreOrigin, int>? roadMeters;
+    if (routes != null && candidates.isNotEmpty) {
+      try {
+        roadMeters = await routes.measure(
+          candidates.values.toSet().toList(growable: false), origin,
+        );
+      } on FailureException catch (error) {
+        // Catalog failures propagate above. An unavailable routing adapter
+        // can fall back to the same radius used by the default build.
+        if (error.failure is! StoreRouteFailure &&
+            error.failure.code != FailureCode.invalidCredentials) rethrow;
+      }
+    }
     final qualified = <Store>[];
     for (final entry in candidates.entries) {
-      final meters = distances[entry.value];
+      final meters = roadMeters == null
+          ? _radiusMeters(origin, entry.value)
+          : roadMeters[entry.value];
       if (meters != null && meters >= 0 && meters <= maximumDeliveryMeters) {
         qualified.add(entry.key.withDistanceKm(meters / 1000));
       }
@@ -66,5 +77,17 @@ class GetStoresUseCase {
       hasPreviousPage: page.hasPreviousPage,
       hasNextPage: page.hasNextPage,
     );
+  }
+
+  // Haversine great-circle distance. Compare before rounding for display.
+  static double _radiusMeters(StoreOrigin a, StoreOrigin b) {
+    const radians = math.pi / 180;
+    const earthRadiusMeters = 6371008.8;
+    final lat = math.sin((b.latitude - a.latitude) * radians / 2);
+    final lon = math.sin((b.longitude - a.longitude) * radians / 2);
+    final h = lat * lat +
+        math.cos(a.latitude * radians) * math.cos(b.latitude * radians) *
+            lon * lon;
+    return 2 * earthRadiusMeters * math.asin(math.sqrt(h.clamp(0.0, 1.0)));
   }
 }
