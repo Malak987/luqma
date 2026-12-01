@@ -36,18 +36,18 @@ class OrderRemoteDataSource {
             if (status != null) 'status': status,
           },
           options: Options(extra: {DioClient.requiresAuthenticationExtraKey: true}),
-        ), (data) => readOrdersPage(data, pageNumber),
+        ), (data) => readOrdersPage(data, pageNumber), checkSessionOn401: true,
       );
 
   Future<List<RestaurantTable>> tables(String storeId) => _request(
     () => client.dio.get<Object?>(ApiConstants.storeTables,
       queryParameters: {'storeId': storeId, 'isActive': true},
       options: Options(extra: {DioClient.requiresAuthenticationExtraKey: true}),
-    ), (data) => readTables(data, storeId),
+    ), (data) => readTables(data, storeId), checkSessionOn401: true,
   );
 
   Future<T> _request<T>(Future<Response<Object?>> Function() send,
-      T Function(Object?) parse) async {
+      T Function(Object?) parse, {bool checkSessionOn401 = false}) async {
     try {
       final response = await send();
       final envelope = orderObject(response.data);
@@ -58,6 +58,9 @@ class OrderRemoteDataSource {
       return parse(envelope['data']);
     } on DioException catch (error) {
       final status = error.response?.statusCode;
+      if (status == 401 && checkSessionOn401 && await _cartSessionIsValid()) {
+        throw const FailureException(Failure(FailureCode.network));
+      }
       if (status == 401 || status == 403) {
         throw const FailureException(Failure(FailureCode.invalidCredentials));
       }
@@ -69,6 +72,22 @@ class OrderRemoteDataSource {
       throw const FailureException(Failure(FailureCode.unknown));
     } on TypeError {
       throw const FailureException(Failure(FailureCode.unknown));
+    }
+  }
+
+  Future<bool> _cartSessionIsValid() async {
+    try {
+      final response = await client.dio.get<Object?>(ApiConstants.getMyCart,
+        options: Options(extra: {
+          DioClient.requiresAuthenticationExtraKey: true,
+          RetryInterceptor.disableKey: true,
+        }),
+      );
+      final envelope = response.data;
+      return response.statusCode == 200 && envelope is Map &&
+          envelope['isSucceeded'] == true && envelope['data'] is Map;
+    } on DioException {
+      return false;
     }
   }
 
