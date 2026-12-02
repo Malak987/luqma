@@ -8,6 +8,7 @@ import '../../domain/queries/menu_item_filters.dart';
 import '../cubit/store_menu_cubit.dart';
 import '../cubit/store_menu_state.dart';
 import 'menu_item_card.dart';
+import '../../../../core/widgets/app_network_image.dart';
 
 class StoreOffers extends StatelessWidget {
   const StoreOffers({required this.onOpenItem, required this.onViewAll, super.key});
@@ -81,21 +82,47 @@ class _OffersContentState extends State<_OffersContent> {
                   TextButton(onPressed: widget.onViewAll, child: Text(copy.showAll)),
                 ],
               ),
-              for (final item in items.take(2))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                  child: MenuItemCard(
-                    item: item,
-                    onTap: () => widget.onOpenItem(item),
-                    onAdd: () => widget.onOpenItem(item),
-                    onIncrement: null,
-                    onDecrement: null,
-                  ),
-                ),
+              SingleChildScrollView(scrollDirection: Axis.horizontal,
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  for (final item in items)
+                    Padding(padding: const EdgeInsetsDirectional.only(end: 12),
+                      child: _OfferTile(item: item, onTap: () => widget.onOpenItem(item))),
+                ]),
+              ),
             ],
           );
         },
       ),
     );
+  }
+}
+
+class _OfferTile extends StatelessWidget {
+  const _OfferTile({required this.item, required this.onTap});
+  final MenuItem item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return SizedBox(width: 140, child: InkWell(
+      borderRadius: BorderRadius.circular(14), onTap: onTap,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        ClipRRect(borderRadius: BorderRadius.circular(14), child: Stack(children: [
+          AspectRatio(aspectRatio: 1.3, child: AppNetworkImage(url: item.imageUrl,
+              placeholder: const MenuArtworkPlaceholder())),
+          PositionedDirectional(top: 6, start: 6, child: DecoratedBox(
+            decoration: BoxDecoration(color: const Color(0xFF7B1E28), borderRadius: BorderRadius.circular(8)),
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              child: Text(l.catalog.discountPercent(item.discountPercent),
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Colors.white))),
+          )),
+        ])),
+        const SizedBox(height: 6),
+        Text(l.locale.languageCode == 'ar' ? item.nameAr : item.nameEn,
+            maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleSmall),
+        MenuItemPrice(item: item),
+      ]),
+    ));
   }
 }

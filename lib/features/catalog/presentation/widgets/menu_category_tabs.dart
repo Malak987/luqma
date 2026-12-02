@@ -163,19 +163,16 @@ class _TabPill extends StatelessWidget {
     final theme = Theme.of(context);
     final colors =
         theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
-    final foreground = selected ? colors.onPrimary : colors.bodyText;
+    final foreground = selected ? colors.link : colors.mutedText;
     return Semantics(
       button: true,
       selected: selected,
       label: label,
       excludeSemantics: true,
       child: Material(
-        color: selected ? colors.primary : colors.background,
-        shape: StadiumBorder(
-          side: BorderSide(color: selected ? colors.primary : colors.border),
-        ),
+        color: colors.surface,
+        shape: Border(bottom: BorderSide(width: 2, color: selected ? colors.primary : Colors.transparent)),
         child: InkWell(
-          customBorder: const StadiumBorder(),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(

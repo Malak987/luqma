@@ -216,6 +216,11 @@ class MenuItemPrice extends StatelessWidget {
             fontWeight: FontWeight.w800,
           ),
         ),
+        if (showSaleBadge && item.hasSale)
+          Text(copy.money(item.compareAtPrice!), style: theme.textTheme.bodySmall?.copyWith(
+            color: colors.mutedText, decoration: TextDecoration.lineThrough,
+            decorationColor: const Color(0xFF7B1E28), decorationThickness: 2,
+          )),
       ],
     );
   }
