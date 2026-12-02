@@ -1,4 +1,6 @@
 import 'checkout_review_page.dart';
+import '../../../../core/di/service_locator.dart';
+import '../../../orders/presentation/order_cubits.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -9,6 +11,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/brand_header_surface.dart';
 import '../../domain/entities/cart_line.dart';
 import '../../domain/entities/cart_mutation.dart';
 import '../cubit/cart_cubit.dart';
@@ -36,17 +39,22 @@ class CartPage extends StatelessWidget {
     return Scaffold(
       key: const Key('cart_page'),
       backgroundColor: colors.background,
-      body: SafeArea(
-        bottom: false,
-        child: BlocBuilder<CartCubit, CartState>(
-          buildWhen: _affectsVisibleUi,
-          builder: (context, state) => CartPageContent(
-            state: state,
-            onRetry: () => context.read<CartCubit>().refresh(force: true),
-            onClearCart: context.read<CartCubit>().clearCart,
-            onBrowseRestaurants: onBrowseRestaurants,
+      body: Stack(
+        children: [
+          const _CartGlow(),
+          SafeArea(
+            bottom: false,
+            child: BlocBuilder<CartCubit, CartState>(
+              buildWhen: _affectsVisibleUi,
+              builder: (context, state) => CartPageContent(
+                state: state,
+                onRetry: () => context.read<CartCubit>().refresh(force: true),
+                onClearCart: context.read<CartCubit>().clearCart,
+                onBrowseRestaurants: onBrowseRestaurants,
+              ),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -60,6 +68,40 @@ class CartPage extends StatelessWidget {
       previous.isClearing != current.isClearing ||
       previous.failure != current.failure ||
       previous.isSynchronizationFailure != current.isSynchronizationFailure;
+}
+
+/// Soft burgundy light falling from the top edge, behind the header. Static
+/// and ignores touches, so it costs nothing while the list scrolls.
+class _CartGlow extends StatelessWidget {
+  const _CartGlow();
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final glow = homeHeaderGradient(Theme.of(context).brightness).first;
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      height: 300,
+      child: IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: const Alignment(0, -1.1),
+              radius: 1.0,
+              colors: <Color>[
+                glow.withValues(alpha: dark ? .55 : .34),
+                glow.withValues(alpha: dark ? .18 : .10),
+                glow.withValues(alpha: 0),
+              ],
+              stops: const <double>[0, .5, 1],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Separating state rendering keeps loading/error/empty/populated UI testable
@@ -209,24 +251,24 @@ class CartPageContent extends StatelessWidget {
                     },
                   )),
                 ),
-                SliverLayoutBuilder(builder: (context, constraints) {
-                  final remaining = constraints.viewportMainAxisExtent - constraints.precedingScrollExtent;
-                  return SliverToBoxAdapter(child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: remaining > 0 ? remaining : 0),
-                    child: Align(alignment: Alignment.bottomCenter,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 32, 16, 16),
-                      child: CartCheckoutPanel(
-                        subTotal: cart.subTotal, pricesAreStale: state.pricesAreStale,
-                        onCheckout: () => Navigator.of(context).push<void>(
-                          MaterialPageRoute(builder: (_) => const CheckoutReviewPage()),
-                        ),
-                      ),
-                    ),
-                  ),
-                  ));
-                }),
+                // Room so the last row is never hidden behind the button.
+                const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),
               ],
+            ),
+          ),
+        ),
+        // Only the checkout button, pinned at the bottom.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md, AppSpacing.xs, AppSpacing.md, AppSpacing.md),
+          child: CartCheckoutPanel(
+            onCheckout: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => BlocProvider(
+                  create: (_) => sl<CheckoutCubit>(),
+                  child: const CheckoutReviewPage(),
+                ),
+              ),
             ),
           ),
         ),

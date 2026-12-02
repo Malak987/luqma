@@ -96,15 +96,50 @@ class StoreMenuCubit extends Cubit<StoreMenuState> {
       _changeFilters(state.filters.withPriceRange(minimum, maximum));
   Future<void> setSaleOnly(bool value) =>
       _changeFilters(state.filters.withSaleOnly(value));
-  Future<List<MenuItem>> loadOffers(String storeId, MenuItemFilters filters) async {
-    final page = await _getItems(MenuItemQuery(
-      storeId: storeId,
-      pageNumber: _paging.firstPage,
-      pageSize: _paging.pageSize,
-      filters: filters.withCategory(null).withSaleOnly(true),
-    ));
-    return _deduplicate(page.items.where((item) => item.hasSale).toList());
+  Future<num?> loadMenuPriceCeiling(bool Function() isCurrent) async {
+    final storeId = state.storeId;
+    var pageNumber = _paging.firstPage;
+    num? maximum;
+    while (!isClosed && state.storeId == storeId && isCurrent()) {
+      final page = await _getItems(MenuItemQuery(
+        storeId: storeId,
+        pageNumber: pageNumber,
+        pageSize: _paging.pageSize,
+      ));
+      for (final item in page.items) {
+        final price = item.price;
+        if (price.isFinite && price >= 0 && (maximum == null || price > maximum)) {
+          maximum = price;
+        }
+      }
+      if (!page.hasNextPage) return maximum;
+      pageNumber++;
+    }
+    return null;
   }
+
+  Future<List<MenuItem>> loadOffers(
+    String storeId,
+    MenuItemFilters filters,
+    bool Function() isCurrent,
+  ) async {
+    var pageNumber = _paging.firstPage;
+    while (!isClosed && state.storeId == storeId && isCurrent()) {
+      final page = await _getItems(MenuItemQuery(
+        storeId: storeId,
+        pageNumber: pageNumber,
+        pageSize: _paging.pageSize,
+        filters: filters.withCategory(null).withSaleOnly(true),
+      ));
+      final offers = _deduplicate(page.items.where((item) => item.hasSale).toList());
+      if (offers.isNotEmpty || !page.hasNextPage) return offers;
+      pageNumber++;
+    }
+    return const [];
+  }
+
+  Future<void> selectAllProducts() =>
+      _changeFilters(state.filters.withCategory(null).withSaleOnly(false));
 
   Future<void> showOffers() => _changeFilters(
       state.filters.withCategory(null).withSaleOnly(true));

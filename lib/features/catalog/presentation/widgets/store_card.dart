@@ -207,12 +207,11 @@ class StoreCard extends StatelessWidget {
           semanticsLabel: copy.deliveryFee(deliveryFee!),
         ),
       if (hasRating)
-        _StoreMetaItem(
-          icon: Icons.star_rounded,
-          iconColor: colors.accent,
-          text: copy.number(double.parse(rating!.toStringAsFixed(1))),
-          semanticsLabel: copy.ratingWithCount(rating!, ratingsCount!),
-          strong: true,
+        _StarRating(
+          rating: rating!,
+          color: colors.accent,
+          semanticsLabel: copy.ratingWithCount(rating, ratingsCount!),
+          label: copy.number(double.parse(rating.toStringAsFixed(1))),
         ),
     ];
   }
@@ -240,6 +239,49 @@ class StoreCard extends StatelessWidget {
   }
 
 
+}
+
+/// Five stars (full, half or empty) followed by the numeric rating.
+class _StarRating extends StatelessWidget {
+  const _StarRating({
+    required this.rating,
+    required this.color,
+    required this.semanticsLabel,
+    required this.label,
+  });
+
+  final double rating;
+  final Color color;
+  final String semanticsLabel;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors =
+        theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
+    return Semantics(
+      label: semanticsLabel,
+      child: ExcludeSemantics(
+        child: Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
+          for (var i = 0; i < 5; i++)
+            Icon(
+              rating >= i + 1
+                  ? Icons.star_rounded
+                  : rating >= i + .5
+                      ? Icons.star_half_rounded
+                      : Icons.star_outline_rounded,
+              size: 16,
+              color: color,
+            ),
+          const SizedBox(width: AppSpacing.xxs),
+          Text(label,
+              style: theme.textTheme.labelMedium?.copyWith(
+                  color: colors.bodyText, fontWeight: FontWeight.w800)),
+        ]),
+      ),
+    );
+  }
 }
 
 class _StoreMetaItem extends StatelessWidget {

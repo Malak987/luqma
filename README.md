@@ -2,6 +2,8 @@
 
 A new Flutter project.
 
+[تشغيل واختبار طلبات العملاء على بيانات سوهاج](docs/CUSTOMER_ORDER_TESTING_AR.md)
+
 ## Getting Started
 
 This project is a starting point for a Flutter application.

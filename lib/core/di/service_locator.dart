@@ -1,6 +1,12 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../features/orders/data/order_repository_impl.dart';
+import '../../features/orders/data/order_remote_data_source.dart';
+import '../../features/orders/domain/order_repository.dart';
+import '../../features/orders/presentation/order_cubits.dart';
 
 import '../../features/address/data/datasources/address_remote_data_source.dart';
 import '../../features/address/data/repositories/address_repository_impl.dart';
@@ -84,6 +90,7 @@ import '../../features/favorites/domain/usecases/remove_from_favorites_use_case.
 import '../../features/favorites/presentation/cubit/favorites_cubit.dart';
 import '../../features/shell/presentation/cubit/main_shell_cubit.dart';
 import '../../features/catalog/data/datasources/store_discovery_remote_data_source.dart';
+import '../../features/catalog/data/datasources/google_store_route_distance.dart';
 import '../../features/catalog/data/repositories/store_discovery_repository_impl.dart';
 import '../../features/catalog/domain/queries/catalog_paging.dart';
 import '../../features/catalog/domain/repositories/category_snapshot_cache.dart';
@@ -97,6 +104,8 @@ import '../../features/catalog/data/repositories/store_menu_repository_impl.dart
 import '../../features/catalog/domain/repositories/store_menu_repository.dart';
 import '../../features/catalog/domain/usecases/get_active_menu_categories_use_case.dart';
 import '../../features/catalog/domain/usecases/get_menu_items_use_case.dart';
+import '../../features/catalog/domain/usecases/has_store_offers_use_case.dart';
+import '../../features/catalog/presentation/cubit/store_offers_cubit.dart';
 import '../../features/catalog/domain/usecases/find_menu_item_use_case.dart';
 import '../../features/catalog/domain/repositories/store_details_repository.dart';
 import '../../features/catalog/data/repositories/cached_store_menu_repository.dart';
@@ -457,6 +466,32 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
     );
   }
 
+  if (!sl.isRegistered<OrderRemoteDataSource>()) {
+    sl.registerLazySingleton(() => OrderRemoteDataSource(sl<DioClient>()));
+  }
+  if (!sl.isRegistered<OrderRepository>()) {
+    sl.registerLazySingleton<OrderRepository>(() => OrderRepositoryImpl(
+      sl<OrderRemoteDataSource>(), sl<SecureStorageService>(),
+    ));
+  }
+  if (!sl.isRegistered<PlaceOrderUseCase>()) {
+    sl.registerLazySingleton(() => PlaceOrderUseCase(sl<OrderRepository>()));
+  }
+  if (!sl.isRegistered<GetMyOrdersUseCase>()) {
+    sl.registerLazySingleton(() => GetMyOrdersUseCase(sl<OrderRepository>()));
+  }
+  if (!sl.isRegistered<GetStoreTablesUseCase>()) {
+    sl.registerLazySingleton(() => GetStoreTablesUseCase(
+      sl<OrderRepository>(), sl<GetMenuItemsUseCase>(), sl<CatalogPaging>(),
+    ));
+  }
+  if (!sl.isRegistered<CheckoutCubit>()) {
+    sl.registerFactory(() => CheckoutCubit(sl<PlaceOrderUseCase>(), sl<GetStoreTablesUseCase>()));
+  }
+  if (!sl.isRegistered<MyOrdersCubit>()) {
+    sl.registerFactory(() => MyOrdersCubit(sl<GetMyOrdersUseCase>()));
+  }
+
   if (!sl.isRegistered<GetMyCartUseCase>()) {
     sl.registerLazySingleton<GetMyCartUseCase>(
       () => GetMyCartUseCase(sl<CartRepository>()),
@@ -600,8 +635,22 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
   }
 
   if (!sl.isRegistered<GetStoresUseCase>()) {
+    const routesUrl = String.fromEnvironment('LUQMA_ROUTES_URL');
     sl.registerLazySingleton<GetStoresUseCase>(
-      () => GetStoresUseCase(sl<StoreDiscoveryRepository>()),
+      () => GetStoresUseCase(
+        sl<StoreDiscoveryRepository>(),
+        routeDistance: routesUrl.isEmpty
+            ? null
+            : GoogleStoreRouteDistance(
+                Dio(BaseOptions(
+                  connectTimeout: const Duration(seconds: 8),
+                  receiveTimeout: const Duration(seconds: 20),
+                  sendTimeout: const Duration(seconds: 8),
+                )),
+                endpoint: routesUrl,
+                getToken: sl<SecureStorageService>().getToken,
+              ),
+      ),
     );
   }
 
@@ -638,6 +687,20 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
   if (!sl.isRegistered<GetMenuItemsUseCase>()) {
     sl.registerLazySingleton<GetMenuItemsUseCase>(
       () => GetMenuItemsUseCase(sl<StoreMenuRepository>()),
+    );
+  }
+
+  if (!sl.isRegistered<HasStoreOffersUseCase>()) {
+    sl.registerLazySingleton<HasStoreOffersUseCase>(
+      () => HasStoreOffersUseCase(sl<GetMenuItemsUseCase>()),
+    );
+  }
+  if (!sl.isRegistered<StoreOffersCubit>()) {
+    sl.registerFactory<StoreOffersCubit>(
+      () => StoreOffersCubit(
+        hasOffers: sl<HasStoreOffersUseCase>(),
+        paging: sl<CatalogPaging>(),
+      ),
     );
   }
 

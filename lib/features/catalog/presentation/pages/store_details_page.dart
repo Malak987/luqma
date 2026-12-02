@@ -1,16 +1,14 @@
 import 'dart:async';
 
 import '../../../../core/widgets/share_text.dart';
-import '../utils/store_location.dart';
 import '../widgets/store_offers.dart';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_spacing.dart';
 import '../../../cart/presentation/cubit/cart_cubit.dart';
 import '../../../address/presentation/cubit/address_setup_cubit.dart';
 import '../../../address/presentation/cubit/address_setup_state.dart';
@@ -21,6 +19,7 @@ import '../../domain/entities/store.dart';
 import '../cubit/store_menu_cubit.dart';
 import '../cubit/store_details_cubit.dart';
 import '../cubit/store_menu_state.dart';
+import '../utils/menu_sections_controller.dart';
 import '../widgets/menu_category_tabs.dart';
 import '../widgets/menu_filters.dart';
 import '../widgets/menu_item_details_sheet.dart';
@@ -43,6 +42,8 @@ class StoreDetailsPage extends StatefulWidget {
 
 class _StoreDetailsPageState extends State<StoreDetailsPage> {
   final ScrollController _scrollController = ScrollController();
+  final MenuSectionsController _sections = MenuSectionsController();
+  bool _suppressReveal = false;
   final GlobalKey _productsAnchor = GlobalKey(
     debugLabel: 'store_products_anchor',
   );
@@ -56,7 +57,7 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
   @override
   void initState() {
     super.initState();
-    _scrollController.addListener(_maybeLoadNextPage);
+    _scrollController.addListener(_onScroll);
     final addressCubit = context.read<AddressSetupCubit?>();
     final details = context.read<StoreDetailsCubit?>();
     if (addressCubit != null && details != null) {
@@ -104,12 +105,56 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
     }
   }
 
+  double get _pinnedBottom =>
+      MenuCategoryTabsDelegate.barHeight + MediaQuery.paddingOf(context).top;
+
+  bool get _reduceMotion {
+    final media = MediaQuery.of(context);
+    return media.disableAnimations || media.accessibleNavigation;
+  }
+
+  /// One scroll listener: it only does cheap work. The tabs and the status bar
+  /// rebuild through their own notifiers, never the whole page.
+  void _onScroll() {
+    _maybeLoadNextPage();
+    _sections.update(_scrollController, pinnedBottom: _pinnedBottom);
+  }
+
+  /// Tab tap: scroll to that section when it is already on the page, else ask
+  /// the menu for that category alone (the section may not be loaded yet).
+  Future<void> _selectCategory(String id) async {
+    final menu = context.read<StoreMenuCubit>();
+    if (menu.state.filters.menuCategoryId == null) {
+      final scrolled = await _sections.scrollTo(id, _scrollController,
+          pinnedBottom: _pinnedBottom, animate: !_reduceMotion);
+      if (scrolled) {
+        unawaited(menu.refreshCategoriesSilently());
+        return;
+      }
+    }
+    if (!mounted) return;
+    unawaited(menu.selectCategory(id));
+    unawaited(menu.refreshCategoriesSilently());
+  }
+
+  Future<void> _selectAll() async {
+    final menu = context.read<StoreMenuCubit>();
+    final filters = menu.state.filters;
+    if (filters.menuCategoryId != null) _suppressReveal = true;
+    if (filters.menuCategoryId != null || filters.saleOnly) {
+      unawaited(menu.selectAllProducts());
+    }
+    unawaited(menu.refreshCategoriesSilently());
+    await _sections.scrollToTop(_scrollController, animate: !_reduceMotion);
+  }
+
   void _maybeLoadNextPage() {
+    // No scroll-direction check: a fling that ends exactly at the threshold
+    // reports "idle" and used to be missed, which left the list stuck. The
+    // cubit ignores a request while one is loading, so repeats are harmless.
     if (_revealingProducts ||
         !_scrollController.hasClients ||
         !_scrollController.position.hasContentDimensions ||
-        _scrollController.position.userScrollDirection !=
-            ScrollDirection.reverse ||
         _scrollController.position.extentAfter > _nextPageThreshold) return;
     unawaited(context.read<StoreMenuCubit>().loadNextPage());
   }
@@ -206,16 +251,18 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
     final cart = context.read<CartCubit>();
     final result = await cart.add(
       menuItemId: item.id,
+      storeId: widget.store.id,
       menuItemOptionId: optionId,
       addonIds: addonIds.toList(growable: false),
       quantity: quantity,
     );
     // `busy` = this tap was merged into an add already on its way.
     if (!mounted || result == CartMutationResult.busy) return;
+    // Success is silent: the stepper on the row and the cart bar already show
+    // it. Only a problem gets a message.
+    if (result == CartMutationResult.success) return;
     final copy = AppLocalizations.of(context).cart;
-    final message = result == CartMutationResult.success
-        ? copy.added
-        : result == CartMutationResult.storeConflict
+    final message = result == CartMutationResult.storeConflict
             ? copy.storeConflict
             : cart.state.items.isNotEmpty
                 ? copy.addFailedWithCart
@@ -248,8 +295,9 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
     _revealGeneration++;
     _categoryRefreshTimer?.cancel();
     _addressSubscription?.cancel();
-    _scrollController.removeListener(_maybeLoadNextPage);
+    _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
+    _sections.dispose();
     super.dispose();
   }
 
@@ -261,43 +309,72 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
       backgroundColor: colors.background,
       // Overlay the summary instead of resizing the menu viewport when the
       // first item is added. A trailing sliver keeps the last row reachable.
-      body: Stack(children: [
+      body: ValueListenableBuilder<bool>(
+        valueListenable: _sections.barPinned,
+        // The page is the child: only the status bar style rebuilds.
+        child: _buildBody(),
+        builder: (context, pinned, child) {
+          // Light icons over the cover; dark icons once the light bar is
+          // pinned under the status bar (dark theme keeps light icons).
+          final darkTheme = Theme.of(context).brightness == Brightness.dark;
+          final style = (pinned && !darkTheme)
+              ? SystemUiOverlayStyle.dark
+              : SystemUiOverlayStyle.light;
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: style.copyWith(statusBarColor: Colors.transparent),
+            child: child!,
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildBody() {
+    return Builder(builder: (context) {
+      return Stack(children: [
         Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: BlocListener<StoreMenuCubit, StoreMenuState>(
+              // A page that does not fill the screen would never scroll, so
+              // after every new page check again whether more is needed.
+              listenWhen: (before, after) =>
+                  !identical(before.products.items, after.products.items) ||
+                  before.products.nextPageFailure != after.products.nextPageFailure,
+              listener: (_, __) =>
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) _maybeLoadNextPage();
+              }),
+              child: BlocListener<StoreMenuCubit, StoreMenuState>(
               listenWhen: (before, after) =>
                   before.filters.menuCategoryId != after.filters.menuCategoryId,
-              listener: (_, __) => _revealProducts(),
+              listener: (_, __) {
+                if (_suppressReveal) {
+                  _suppressReveal = false;
+                  return;
+                }
+                _revealProducts();
+              },
               child: CustomScrollView(
                 key: const PageStorageKey('store_details_scroll'),
                 controller: _scrollController,
+                cacheExtent: 1200,
                 slivers: [
                   SliverToBoxAdapter(
-                    child: _DetailsHeader(
-                      fallback: widget.store,
-                      onShare: () {
-                        final store = context.read<StoreDetailsCubit?>()?.state.store ?? widget.store;
-                        final arabic = AppLocalizations.of(context).locale.languageCode == 'ar';
-                        final map = StoreLocation.googleMapsUri(latitude: store.latitude,
-                            longitude: store.longitude, address: store.address);
-                        unawaited(shareText(context, [
-                          arabic ? store.nameAr : store.nameEn,
-                          if (map != null) map.toString(),
-                        ].join('\n')));
-                      },
-                    ),
+                    child: _DetailsHeader(fallback: widget.store),
                   ),
-                  SliverToBoxAdapter(
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: IconButton(
-                        key: const Key('menu_filters_button'),
-                        tooltip: AppLocalizations.of(context).catalog.productFilters,
-                        icon: const Icon(Icons.tune_rounded),
-                        onPressed: _openFilters,
-                      ),
+                  // Marker just above the pinned chips, so revealing it puts the
+                  // first product right under them.
+                  SliverToBoxAdapter(child: SizedBox(key: _productsAnchor)),
+                  SliverPersistentHeader(
+                    pinned: true,
+                    delegate: MenuCategoryTabsDelegate(
+                      topInset: MediaQuery.paddingOf(context).top,
+                      sections: _sections,
+                      onOpenFilters: _openFilters,
+                      onSelectCategory: _selectCategory,
+                      onSelectAll: _selectAll,
                     ),
                   ),
                   SliverToBoxAdapter(
@@ -307,20 +384,9 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
                       _revealProducts();
                     }),
                   ),
-                  // Marker just above the pinned chips, so revealing it puts the
-                  // first product right under them.
-                  SliverToBoxAdapter(child: SizedBox(key: _productsAnchor)),
-                  SliverPersistentHeader(
-                    pinned: true,
-                    delegate: MenuCategoryTabsDelegate(
-                      topInset: MediaQuery.paddingOf(context).top,
-                    ),
-                  ),
-                  const SliverToBoxAdapter(
-                    child: SizedBox(height: AppSpacing.md),
-                  ),
                   const SliverToBoxAdapter(child: _MenuCacheNotice()),
                   MenuItemResultsSliver(
+                    sections: _sections,
                     onItemTap: _openItem,
                     onAddTap: _quickAdd,
                   ),
@@ -328,7 +394,7 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
                   const SliverToBoxAdapter(child: SizedBox(height: 104)),
                 ],
               ),
-            ),
+            )),
           ),
         ),
         PositionedDirectional(
@@ -339,27 +405,26 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
             alignment: Alignment.bottomCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 760),
-              child: CartBar(onTap: widget.onOpenCart),
+              child: CartBar(onTap: widget.onOpenCart == null ? null : () {
+                context.read<CartCubit>().rememberStore(widget.store.id);
+                widget.onOpenCart!();
+              }),
             ),
           ),
         ),
-      ]),
-    );
+      ]);
+    });
   }
 }
 
 class _DetailsHeader extends StatelessWidget {
-  const _DetailsHeader(
-      {required this.fallback,
-      required this.onShare});
+  const _DetailsHeader({required this.fallback});
   final Store fallback;
-  final VoidCallback onShare;
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<StoreDetailsCubit?>();
     if (cubit == null)
-      return StoreDetailsHeader(
-          store: fallback, onShare: onShare);
+      return StoreDetailsHeader(store: fallback);
     return BlocBuilder<StoreDetailsCubit, StoreDetailsState>(
       bloc: cubit,
       builder: (context, state) {
@@ -367,8 +432,7 @@ class _DetailsHeader extends StatelessWidget {
         final colors = Theme.of(context).extension<AppSemanticColors>() ??
             AppSemanticColors.light;
         return Column(children: [
-          StoreDetailsHeader(
-              store: state.store, onShare: onShare),
+          StoreDetailsHeader(store: state.store),
           if (state.stale)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),

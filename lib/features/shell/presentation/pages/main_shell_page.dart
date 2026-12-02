@@ -18,6 +18,7 @@ import '../../../address/presentation/widgets/address_manager_sheet.dart';
 import '../../../cart/presentation/cubit/cart_cubit.dart';
 import '../../../cart/presentation/cubit/cart_state.dart';
 import '../../../cart/presentation/pages/cart_page.dart';
+import '../../../catalog/presentation/utils/delivery_store_origin.dart';
 import '../../../favorites/presentation/cubit/favorites_cubit.dart';
 import '../../../favorites/presentation/cubit/favorites_state.dart';
 import '../../../favorites/presentation/pages/favorites_page.dart';
@@ -47,7 +48,14 @@ class MainShellPage extends StatelessWidget {
     return MultiBlocProvider(
       providers: <BlocProvider<dynamic>>[
         BlocProvider<MainShellCubit>(create: (_) => sl<MainShellCubit>()),
-        BlocProvider<HomeCubit>(create: (_) => sl<HomeCubit>()),
+        BlocProvider<HomeCubit>(create: (context) {
+          final home = sl<HomeCubit>();
+          final addresses = context.read<AddressSetupCubit?>();
+          if (addresses != null) {
+            home.setDeliveryOrigin(addresses.state.selectedAddress.storeOrigin);
+          }
+          return home;
+        }),
         BlocProvider<HomeAdsCubit>(create: (_) => sl<HomeAdsCubit>()..load()),
         BlocProvider<CartBookmarksCubit>(create: (_) => CartBookmarksCubit(
             sl<SharedPreferences>(), sl<SecureStorageService>().getUserId)..load()),
@@ -56,7 +64,15 @@ class MainShellPage extends StatelessWidget {
           create: (_) => sl<FavoritesCubit>()..load(),
         ),
       ],
-      child: const _MainShellView(),
+      child: context.read<AddressSetupCubit?>() == null
+          ? const _MainShellView()
+          : BlocListener<AddressSetupCubit, AddressSetupState>(
+              listenWhen: (before, after) =>
+                  before.selectedAddress.storeOrigin != after.selectedAddress.storeOrigin,
+              listener: (context, state) => context.read<HomeCubit>()
+                  .setDeliveryOrigin(state.selectedAddress.storeOrigin),
+              child: const _MainShellView(),
+            ),
     );
   }
 }

@@ -271,8 +271,7 @@ class _SteppedTrack extends StatelessWidget {
   static const double _thumb = 26;
   static const double _dot = 14;
 
-  /// Half the label box minus half a dot, so dots sit above their labels.
-  static const double _pad = 15;
+  static const double _pad = 16;
 
   @override
   Widget build(BuildContext context) {
@@ -285,9 +284,16 @@ class _SteppedTrack extends StatelessWidget {
     return LayoutBuilder(builder: (context, constraints) {
       final width = constraints.maxWidth;
       void pick(double dx) {
+        if (stops.length < 2 || width <= _pad * 2) return;
         final fraction = ((dx - _pad) / (width - _pad * 2)).clamp(0.0, 1.0);
         final ordered = rtl ? 1 - fraction : fraction;
         onChanged((ordered * (stops.length - 1)).round());
+      }
+
+      double position(int stop) {
+        if (stops.length == 1) return width / 2;
+        final fraction = stop / (stops.length - 1);
+        return _pad + (width - 2 * _pad) * (rtl ? 1 - fraction : fraction);
       }
 
       return Semantics(
@@ -303,26 +309,35 @@ class _SteppedTrack extends StatelessWidget {
             children: [
               SizedBox(
                 height: 44,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: _pad),
-                  child: Row(
+                width: width,
+                child: Stack(
+                  alignment: Alignment.center,
                   children: [
-                    for (var i = 0; i < stops.length; i++) ...[
-                      _Dot(
-                        size: i == index ? _thumb : _dot,
-                        color: i <= index ? filled : idle,
-                        ring: i == index ? colors.accent : null,
+                    if (stops.length > 1) ...[
+                      Positioned(
+                        left: _pad,
+                        right: _pad,
+                        child: SizedBox(height: 4, child: ColoredBox(color: idle)),
                       ),
-                      if (i < stops.length - 1)
-                        Expanded(
-                          child: Container(
-                            height: 4,
-                            color: i < index ? filled : idle,
+                      Positioned(
+                        left: rtl ? position(index) : _pad,
+                        right: rtl ? _pad : width - position(index),
+                        child: SizedBox(height: 4, child: ColoredBox(color: filled)),
+                      ),
+                    ],
+                    for (var i = 0; i < stops.length; i++)
+                      Positioned(
+                        left: position(i) - _thumb / 2,
+                        width: _thumb,
+                        child: Center(
+                          child: _Dot(
+                            size: i == index ? _thumb : _dot,
+                            color: i <= index ? filled : idle,
+                            ring: i == index ? colors.accent : null,
                           ),
                         ),
-                    ],
+                      ),
                   ],
-                  ),
                 ),
               ),
               const SizedBox(height: AppSpacing.xs),

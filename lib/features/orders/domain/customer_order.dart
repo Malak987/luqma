@@ -1,0 +1,51 @@
+class CustomerOrder {
+  const CustomerOrder({
+    required this.id, this.userId, this.storeId, this.storeNameAr,
+    this.storeNameEn, this.orderType, this.status, this.addressId,
+    this.tableId, this.tableName, this.subTotal, this.deliveryFee,
+    this.totalAmount, this.commissionRate, this.commissionAmount,
+    this.isCommissionCollected, this.notes, this.createdDateTime,
+    required this.items,
+  });
+  final String id;
+  final String? userId, storeId, storeNameAr, storeNameEn, addressId, tableId,
+      tableName, notes;
+  final int? orderType, status;
+  final num? subTotal, deliveryFee, totalAmount, commissionRate, commissionAmount;
+  final bool? isCommissionCollected;
+  final DateTime? createdDateTime;
+  final List<OrderLine> items;
+}
+
+class OrderLine {
+  const OrderLine({
+    this.id, this.menuItemId, this.nameAr, this.nameEn, this.menuItemOptionId,
+    this.optionNameAr, this.optionNameEn, this.optionPrice, this.unitPrice,
+    this.quantity, this.lineTotal, required this.addons,
+  });
+  final String? id, menuItemId, nameAr, nameEn, menuItemOptionId,
+      optionNameAr, optionNameEn;
+  final num? optionPrice, unitPrice, lineTotal;
+  final int? quantity;
+  final List<OrderAddon> addons;
+}
+
+class OrderAddon {
+  const OrderAddon({this.id, this.nameAr, this.nameEn, this.price});
+  final String? id, nameAr, nameEn;
+  final num? price;
+}
+
+class RestaurantTable {
+  const RestaurantTable({required this.id, required this.storeId, this.name, this.capacity});
+  final String id, storeId;
+  final String? name;
+  final int? capacity;
+}
+
+class OrdersPage {
+  const OrdersPage(this.items, this.pageNumber, this.hasNextPage);
+  final List<CustomerOrder> items;
+  final int pageNumber;
+  final bool hasNextPage;
+}

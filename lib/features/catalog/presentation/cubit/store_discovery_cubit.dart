@@ -28,6 +28,16 @@ class StoreDiscoveryCubit extends Cubit<StoreDiscoveryState> {
   bool _started = false;
   bool _refreshing = false;
   int _generation = 0;
+  StoreOrigin? _origin;
+  bool _requireOrigin = false;
+
+  Future<void> setDeliveryOrigin(StoreOrigin? origin) async {
+    final valid = origin != null && isValidStoreOrigin(origin) ? origin : null;
+    if (isClosed || (_requireOrigin && valid == _origin)) return;
+    _requireOrigin = true;
+    _origin = valid;
+    if (_started) await _reloadStores();
+  }
   StoreQuery? _firstPageRequest;
   Future<void>? _cuisineRequest;
 
@@ -238,6 +248,7 @@ class StoreDiscoveryCubit extends Cubit<StoreDiscoveryState> {
     final filters = fromState ?? state;
     return StoreQuery(
       mainCategoryId: mainCategoryId,
+      origin: _origin,
       cuisineId: filters.selectedCuisineId,
       openNowOnly: filters.openNowOnly,
       pageNumber: page,
@@ -248,6 +259,12 @@ class StoreDiscoveryCubit extends Cubit<StoreDiscoveryState> {
   Future<void> _reloadStores({StoreDiscoveryState? stateOverride}) async {
     if (isClosed) return;
     final startingState = stateOverride ?? state;
+    if (_requireOrigin && _origin == null) {
+      _generation++;
+      _firstPageRequest = null;
+      emit(startingState.copyWith(stores: StoreListingState(status: CatalogStatus.empty)));
+      return;
+    }
     final query = _query(_paging.firstPage, fromState: startingState);
     if (_firstPageRequest == query &&
         state.stores.status == CatalogStatus.loading) return;
@@ -256,7 +273,11 @@ class StoreDiscoveryCubit extends Cubit<StoreDiscoveryState> {
     emit(startingState.copyWith(
         stores: StoreListingState(status: CatalogStatus.loading)));
     try {
-      final page = await _getStores(query);
+      var page = await _getStores(query);
+      while (_origin != null && page.items.isEmpty && page.hasNextPage &&
+          !isClosed && generation == _generation) {
+        page = await _getStores(_query(page.pageNumber + 1));
+      }
       if (isClosed || generation != _generation) return;
       emit(state.copyWith(
           stores: StoreListingState(

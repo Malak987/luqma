@@ -12,15 +12,22 @@ import '../../../cart/presentation/cubit/cart_state.dart';
 import '../../domain/entities/menu_item.dart';
 import '../cubit/store_menu_cubit.dart';
 import '../cubit/store_menu_state.dart';
+import '../utils/menu_sections_controller.dart';
 import 'menu_item_card.dart';
+import '../utils/offer_category_label.dart';
 import 'pagination_footer.dart';
 
 class MenuItemResultsSliver extends StatefulWidget {
   const MenuItemResultsSliver({
     required this.onItemTap,
     required this.onAddTap,
+    required this.sections,
     super.key,
   });
+
+  /// Gives every category section a key, so the pinned bar can follow the
+  /// scroll and jump to a section.
+  final MenuSectionsController sections;
 
   /// Opens the product sheet.
   final ValueChanged<MenuItem> onItemTap;
@@ -98,53 +105,61 @@ class _MenuItemResultsSliverState extends State<MenuItemResultsSliver> {
       for (final item in products.items) {
         groups.putIfAbsent(item.menuCategoryId.toLowerCase(), () => []).add(item);
       }
-      final ordered = [
-        for (final group in groups.values) ...group,
-      ];
-      final groupStart = <String>{
-        if (state.filters.menuCategoryId == null)
-          for (final group in groups.values) group.first.id.toLowerCase(),
-      };
+      // One child per category section (header + its rows). Inside a section
+      // each row still listens only to its own item, so nothing else rebuilds.
+      final sectionIds = groups.keys.toList(growable: false);
+      final showHeaders = state.filters.menuCategoryId == null;
       final indices = <String, int>{
-        for (var i = 0; i < ordered.length; i++)
-          'menu_item_${ordered[i].id.toLowerCase()}': i,
+        for (var i = 0; i < sectionIds.length; i++)
+          'menu_section_${sectionIds[i]}': i,
       };
       return SliverPadding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         sliver: SliverList(
           delegate: SliverChildBuilderDelegate(
             (context, index) {
-              final item = ordered[index];
-              final id = item.id.toLowerCase();
-              final tile = _tiles.putIfAbsent(
-                id,
-                () => Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                  child: _MenuItemTile(
-                    itemId: id,
-                    onTap: _openItem,
-                    onAdd: _addItem,
-                  ),
-                ),
-              );
+              final sectionId = sectionIds[index];
+              final items = groups[sectionId]!;
+              final first = items.first;
+              final isOffers = isOfferCategoryLabel(
+                  first.menuCategoryNameAr, first.menuCategoryNameEn);
+              final theme = Theme.of(context);
+              final arabic =
+                  AppLocalizations.of(context).locale.languageCode == 'ar';
               return Column(
-                key: ValueKey('menu_item_$id'),
+                key: ValueKey('menu_section_$sectionId'),
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (groupStart.contains(id))
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                      child: Text(
-                        AppLocalizations.of(context).locale.languageCode == 'ar'
-                            ? item.menuCategoryNameAr : item.menuCategoryNameEn,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ),
-                  tile,
+                  // The GlobalKey sits on a tiny header box: its position is
+                  // where the section starts.
+                  KeyedSubtree(
+                    key: widget.sections.sectionKey(sectionId),
+                    child: showHeaders && !isOffers
+                        ? Padding(
+                            padding: const EdgeInsets.only(
+                                top: AppSpacing.lg, bottom: AppSpacing.xs),
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                arabic
+                                    ? first.menuCategoryNameAr
+                                    : first.menuCategoryNameEn,
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                    color: colors.bodyText,
+                                    fontWeight: FontWeight.w800),
+                              ),
+                            ),
+                          )
+                        : const SizedBox(height: AppSpacing.xs),
+                  ),
+                  for (var i = 0; i < items.length; i++) ...[
+                    if (i > 0) Divider(height: 1, color: colors.divider),
+                    _tileFor(items[i].id.toLowerCase()),
+                  ],
                 ],
               );
             },
-            childCount: ordered.length,
+            childCount: sectionIds.length,
             findChildIndexCallback: (key) =>
                 key is ValueKey<String> ? indices[key.value] : null,
           ),
@@ -152,6 +167,18 @@ class _MenuItemResultsSliverState extends State<MenuItemResultsSliver> {
       );
     },
   );
+
+  Widget _tileFor(String id) => _tiles.putIfAbsent(
+        id,
+        () => KeyedSubtree(
+          key: ValueKey('menu_item_$id'),
+          child: _MenuItemTile(
+            itemId: id,
+            onTap: _openItem,
+            onAdd: _addItem,
+          ),
+        ),
+      );
 }
 
 class _MenuItemTile extends StatelessWidget {

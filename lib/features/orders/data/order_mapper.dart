@@ -1,0 +1,72 @@
+import '../domain/customer_order.dart';
+
+typedef JsonObject = Map<String, dynamic>;
+
+JsonObject orderObject(Object? value) {
+  if (value is! JsonObject) throw const FormatException('Invalid order object');
+  return value;
+}
+
+List<T> _list<T>(Object? value, T Function(JsonObject) map) {
+  if (value == null) return List<T>.empty();
+  if (value is! List) throw const FormatException('Invalid order lines');
+  return List.unmodifiable(value.map((v) => map(orderObject(v))));
+}
+
+CustomerOrder readOrder(Object? value) {
+  final j = orderObject(value);
+  final id = j['id'];
+  if (id is! String || id.trim().isEmpty) {
+    throw const FormatException('Missing order ID');
+  }
+  return CustomerOrder(
+    id: id, userId: j['userId'] as String?, storeId: j['storeId'] as String?,
+    storeNameAr: j['storeNameAr'] as String?, storeNameEn: j['storeNameEn'] as String?,
+    orderType: j['orderType'] as int?, status: j['status'] as int?,
+    addressId: j['addressId'] as String?, tableId: j['tableId'] as String?,
+    tableName: j['tableName'] as String?, notes: j['notes'] as String?,
+    subTotal: j['subTotal'] as num?, deliveryFee: j['deliveryFee'] as num?,
+    totalAmount: j['totalAmount'] as num?, commissionRate: j['commissionRate'] as num?,
+    commissionAmount: j['commissionAmount'] as num?,
+    isCommissionCollected: j['isCommissionCollected'] as bool?,
+    createdDateTime: DateTime.tryParse(j['createdDateTime'] as String? ?? ''),
+    items: _list(j['items'], (line) => OrderLine(
+      id: line['id'] as String?, menuItemId: line['menuItemId'] as String?,
+      nameAr: line['nameAr'] as String?, nameEn: line['nameEn'] as String?,
+      menuItemOptionId: line['menuItemOptionId'] as String?,
+      optionNameAr: line['optionNameAr'] as String?, optionNameEn: line['optionNameEn'] as String?,
+      optionPrice: line['optionPrice'] as num?, unitPrice: line['unitPrice'] as num?,
+      quantity: line['quantity'] as int?, lineTotal: line['lineTotal'] as num?,
+      addons: _list(line['addons'], (addon) => OrderAddon(
+        id: addon['id'] as String?, nameAr: addon['nameAr'] as String?,
+        nameEn: addon['nameEn'] as String?, price: addon['price'] as num?,
+      )),
+    )),
+  );
+}
+
+List<RestaurantTable> readTables(Object? value, String storeId) {
+  if (value is! List) throw const FormatException('Expected table list');
+  final tables = <String, RestaurantTable>{};
+  for (final row in value) {
+    final j = orderObject(row);
+    final id = j['id'];
+    final owner = j['storeId'];
+    if (id is! String || id.trim().isEmpty || owner is! String) {
+      throw const FormatException('Table identity unavailable');
+    }
+    if (owner.toLowerCase() != storeId.toLowerCase() || j['isActive'] == false) continue;
+    tables[id] = RestaurantTable(id: id, storeId: storeId,
+        name: j['name'] as String?, capacity: j['capacity'] as int?);
+  }
+  return List.unmodifiable(tables.values);
+}
+
+OrdersPage readOrdersPage(Object? value, int expectedPage) {
+  final j = orderObject(value);
+  if (j['items'] is! List || j['pageNumber'] != expectedPage ||
+      j['hasNextPage'] is! bool) {
+    throw const FormatException('Invalid order page');
+  }
+  return OrdersPage(_list(j['items'], readOrder), expectedPage, j['hasNextPage'] as bool);
+}

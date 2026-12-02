@@ -41,6 +41,21 @@ class HomeCubit extends Cubit<HomeState> {
   Future<void>? _categoriesRequest;
   Future<void>? _restaurantsRequest;
   int _restaurantGeneration = 0;
+  bool _requireOrigin = false;
+  StoreOrigin? _origin;
+
+  void setDeliveryOrigin(StoreOrigin? origin) {
+    final valid = origin != null && isValidStoreOrigin(origin) ? origin : null;
+    if (isClosed || (_requireOrigin && valid == _origin)) return;
+    _requireOrigin = true;
+    _origin = valid;
+    _restaurantGeneration++;
+    _restaurantsRequest = null;
+    emit(state.copyWith(restaurants: const <Store>[]));
+    if (state.categoriesStatus != HomeCategoriesStatus.initial) {
+      unawaited(loadRestaurants(forceRefresh: true));
+    }
+  }
 
   Future<void> load() async {
     if (isClosed || state.isLoading || state.status == HomeStatus.loaded) {
@@ -66,6 +81,8 @@ class HomeCubit extends Cubit<HomeState> {
 
   /// Searches store names across the active category pages from Store/GetAll.
   Future<List<Store>> searchStores(String text, bool Function() isCurrent) async {
+    final origin = _origin;
+    if (_requireOrigin && origin == null) return const [];
     final words = text.toLowerCase().trim().split(RegExp(r'\s+'));
     final categories = state.categoriesStatus == HomeCategoriesStatus.success
         ? state.categories
@@ -73,9 +90,10 @@ class HomeCubit extends Cubit<HomeState> {
     final results = <String, Store>{};
     for (final category in categories) {
       var pageNumber = _catalogPaging.firstPage;
-      while (!isClosed && isCurrent()) {
+      while (!isClosed && isCurrent() && origin == _origin) {
         final page = await _getStoresUseCase(StoreQuery(
           mainCategoryId: category.id,
+          origin: origin,
           pageNumber: pageNumber,
           pageSize: _catalogPaging.pageSize,
         ));
@@ -87,7 +105,7 @@ class HomeCubit extends Cubit<HomeState> {
         pageNumber++;
       }
     }
-    return results.values.toList(growable: false);
+    return origin == _origin ? results.values.toList(growable: false) : const [];
   }
 
   Future<void> retryProfile() async {
@@ -231,7 +249,7 @@ class HomeCubit extends Cubit<HomeState> {
     }
     final category = RestaurantCategoryResolver.resolve(state.categories);
     if (state.categoriesStatus != HomeCategoriesStatus.success ||
-        category == null) {
+        category == null || (_requireOrigin && _origin == null)) {
       emit(state.copyWith(
         restaurants: const <Store>[],
         restaurantsStatus: HomeRestaurantsStatus.unavailable,
@@ -253,19 +271,27 @@ class HomeCubit extends Cubit<HomeState> {
       restaurantsStatus: HomeRestaurantsStatus.loading,
       clearRestaurantsFailure: true,
     ));
-    final pageSize = _catalogPaging.pageSize < _restaurantPreviewLimit
-        ? _catalogPaging.pageSize
-        : _restaurantPreviewLimit;
+    final origin = _origin;
+    final pageSize = origin == null && _catalogPaging.pageSize > _restaurantPreviewLimit
+        ? _restaurantPreviewLimit : _catalogPaging.pageSize;
+    var number = _catalogPaging.firstPage;
+    final nearby = <String, Store>{};
     try {
-      final page = await _getStoresUseCase(
-        StoreQuery(
+      while (true) {
+        final page = await _getStoresUseCase(StoreQuery(
           mainCategoryId: mainCategoryId,
-          pageNumber: _catalogPaging.firstPage,
+          origin: origin,
+          pageNumber: number,
           pageSize: pageSize,
-        ),
-      );
-      if (isClosed || generation != _restaurantGeneration) return;
-      final stores = List<Store>.unmodifiable(page.items);
+        ));
+        if (isClosed || generation != _restaurantGeneration) return;
+        for (final store in page.items) {
+          nearby[store.id.toLowerCase()] = store;
+        }
+        if (origin == null || !page.hasNextPage || nearby.length >= _restaurantPreviewLimit) break;
+        number++;
+      }
+      final stores = List<Store>.unmodifiable(nearby.values.take(_restaurantPreviewLimit));
       emit(state.copyWith(
         restaurants: stores,
         restaurantsStatus: stores.isEmpty

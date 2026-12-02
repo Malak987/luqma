@@ -26,13 +26,17 @@ class CatalogChoiceSelector extends StatelessWidget {
   final String? selectedId;
   final ValueChanged<String?> onSelected;
 
+  static const double _circle = 88;
+  static const double _itemWidth = 96;
+  static const double _itemHeight = 138;
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).extension<AppSemanticColors>() ??
         AppSemanticColors.light;
     final scale = MediaQuery.textScalerOf(context).scale(1);
     return SizedBox(
-      height: math.max(98.0, 66 + 36 * scale),
+      height: math.max(_itemHeight, _circle + 24 + 22 * scale),
       child: ListView.separated(
         key: const PageStorageKey('catalog_choices'),
         scrollDirection: Axis.horizontal,
@@ -45,7 +49,7 @@ class CatalogChoiceSelector extends StatelessWidget {
               ? selectedId == null
               : choice.id.toLowerCase() == selectedId?.toLowerCase();
           final label = choice?.label ?? allLabel;
-          final ring = selected ? colors.link : colors.border;
+          final ring = selected ? colors.primary : colors.border;
           return Semantics(
             key: ValueKey(choice == null ? 'catalog_choice_all' : 'catalog_choice_${choice.id}'),
             button: true, selected: selected, label: label,
@@ -53,24 +57,33 @@ class CatalogChoiceSelector extends StatelessWidget {
             child: InkWell(
               borderRadius: BorderRadius.circular(16),
               onTap: () => onSelected(choice?.id),
-              child: SizedBox(width: 80, child: Column(
+              child: SizedBox(width: _itemWidth, child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Container(
-                    width: 52, height: 52, padding: const EdgeInsets.all(3),
+                    width: _circle, height: _circle,
+                    padding: EdgeInsets.all(selected ? 3 : 0),
                     decoration: BoxDecoration(shape: BoxShape.circle,
-                        color: colors.surface, border: Border.all(color: ring, width: selected ? 2 : 1)),
+                        color: colors.surface,
+                        border: Border.all(color: ring, width: selected ? 2.5 : 1),
+                        boxShadow: <BoxShadow>[
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: .08),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ]),
                     child: ClipOval(child: ColoredBox(color: colors.iconSurface,
                       child: choice == null
-                          ? Icon(Icons.grid_view_rounded, color: colors.link)
-                          : AppNetworkImage(url: choice.imageUrl, fit: BoxFit.contain,
-                              placeholder: Icon(Icons.restaurant_menu_rounded, color: colors.link)))),
+                          ? Icon(Icons.grid_view_rounded, size: 32, color: colors.link)
+                          : AppNetworkImage(url: choice.imageUrl, fit: BoxFit.cover,
+                              placeholder: Icon(Icons.restaurant_menu_rounded, size: 32, color: colors.link)))),
                   ),
-                  const SizedBox(height: 4),
-                  Text(label, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(label, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: selected ? colors.link : colors.bodyText,
-                          fontWeight: selected ? FontWeight.w700 : FontWeight.w500)),
+                          fontWeight: selected ? FontWeight.w800 : FontWeight.w500)),
                 ],
               )),
             ),

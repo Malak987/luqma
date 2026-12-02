@@ -1,5 +1,14 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../address/presentation/cubit/address_setup_cubit.dart';
+import '../../../address/presentation/cubit/address_setup_state.dart';
+import '../../../catalog/presentation/utils/delivery_store_origin.dart';
+
+import '../../../../core/error/failures.dart';
+import '../../../../core/widgets/app_section_feedback.dart';
+import '../../../catalog/domain/repositories/store_route_distance.dart';
 import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/routing/app_router.dart';
 import '../../../../core/routing/app_routes.dart';
@@ -24,15 +33,32 @@ class _HomeStoreSearchPageState extends State<HomeStoreSearchPage> {
   late Future<List<Store>> _results;
   StorePriceRange? _price;
   int _generation = 0;
+  late String _query;
+  StreamSubscription<AddressSetupState>? _addressSubscription;
 
   @override
   void initState() {
     super.initState();
     _controller = TextEditingController(text: widget.query);
     _search(widget.query);
+    final addresses = context.read<AddressSetupCubit?>();
+    if (addresses != null) {
+      var origin = addresses.state.selectedAddress.storeOrigin;
+      _addressSubscription = addresses.stream.listen((state) {
+        final updated = state.selectedAddress.storeOrigin;
+        if (updated == origin || !mounted) return;
+        origin = updated;
+        widget.home.setDeliveryOrigin(origin);
+        setState(() {
+          _price = null;
+          _search(_query);
+        });
+      });
+    }
   }
 
   void _search(String text) {
+    _query = text;
     final generation = ++_generation;
     _results = widget.home.searchStores(text, () => mounted && generation == _generation);
   }
@@ -59,6 +85,7 @@ class _HomeStoreSearchPageState extends State<HomeStoreSearchPage> {
   @override
   void dispose() {
     _generation++;
+    _addressSubscription?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -86,9 +113,16 @@ class _HomeStoreSearchPageState extends State<HomeStoreSearchPage> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return Center(child: TextButton(
-              onPressed: () => setState(() => _search(_controller.text.trim())),
-              child: Text(copy.retry),
+            final error = snapshot.error;
+            return Center(child: AppSectionFeedback(
+              icon: Icons.cloud_off_outlined,
+              message: error is FailureException && error.failure is StoreRouteFailure
+                  ? copy.storeRoutesUnavailable
+                  : copy.storesFailed,
+              action: TextButton(
+                onPressed: () => setState(() => _search(_query)),
+                child: Text(copy.retry),
+              ),
             ));
           }
           final results = snapshot.data ?? const <Store>[];

@@ -208,6 +208,7 @@ class _HomePageState extends State<HomePage> {
                     HomeRestaurantsSection(
                       restaurants: state.restaurants,
                       status: state.restaurantsStatus,
+                      failure: state.restaurantsFailure,
                       onRetry: context.read<HomeCubit>().retryRestaurants,
                       onStoreTap: (store) {
                         AppRouter.pushNamed<void>(

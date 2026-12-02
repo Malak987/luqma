@@ -297,45 +297,38 @@ void main() {
   });
 
   testWidgets(
-      'debounced search and validated Arabic price/sale filters use documented values only',
+      'debounces search and applies a budget from 50 up to the highest menu price',
       (tester) async {
     final repository = readyRepository();
+    repository.onItems = (query) async => menuPage(
+      number: query.pageNumber,
+      items: query.filters.saleOnly
+          ? []
+          : [menuItem(price: 175, compare: 175)],
+    );
     final (cubit, _) = await pumpMenu(tester, repository);
-    await tester.ensureVisible(field('menu_search'));
-    await tester.enterText(field('menu_search'), 'rice');
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(repository.queries.length, 1);
+    final filter = find.byKey(const Key('menu_filters_button'));
+    await tester.ensureVisible(filter);
+    await tester.tap(filter);
+    await tester.pumpAndSettle();
+
     await tester.enterText(field('menu_search'), '  rice bowl  ');
     await tester.pump(const Duration(milliseconds: 349));
-    expect(repository.queries.length, 1);
+    expect(cubit.state.filters.search, isNull);
     await tester.pump(const Duration(milliseconds: 1));
     await tester.pumpAndSettle();
     expect(cubit.state.filters.search, 'rice bowl');
-    final expand = find.byKey(const PageStorageKey('menu_product_filters'));
-    await tester.ensureVisible(expand);
-    await tester.tap(find.text('Filter products'));
+
+    await tester.tap(find.byKey(const Key('menu_price_range')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(field('menu_min_price'));
-    await tester.enterText(field('menu_min_price'), '٢٠٫٥');
-    await tester.enterText(field('menu_max_price'), '١٠');
-    await tester.ensureVisible(find.byKey(const Key('menu_apply_prices')));
-    await tester.tap(find.byKey(const Key('menu_apply_prices')));
+    await tester.tap(find.byKey(const Key('price_range_apply')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('menu_price_error')), findsOneWidget);
-    expect(repository.queries.length, 2);
-    await tester.ensureVisible(field('menu_max_price'));
-    await tester.enterText(field('menu_max_price'), '٥٠');
-    await tester.ensureVisible(find.byKey(const Key('menu_apply_prices')));
-    await tester.tap(find.byKey(const Key('menu_apply_prices')));
-    await tester.pumpAndSettle();
-    expect(cubit.state.filters.minPrice, 20.5);
-    expect(cubit.state.filters.maxPrice, 50);
-    await tester.ensureVisible(find.byKey(const Key('menu_sale_only')));
-    await tester.tap(find.byKey(const Key('menu_sale_only')));
-    await tester.pumpAndSettle();
-    expect(repository.queries.last.filters.saleOnly, isTrue);
-    expect(repository.queries.last.filters.search, 'rice bowl');
-    expect(repository.categoryStores.length, 1);
+    expect(cubit.state.filters.minPrice, 50);
+    expect(cubit.state.filters.maxPrice, 175);
+    expect(repository.queries.any((query) =>
+        query.filters.search == 'rice bowl' &&
+        query.filters.minPrice == 50 &&
+        query.filters.maxPrice == 175), isTrue);
     expect(tester.takeException(), isNull);
   });
 

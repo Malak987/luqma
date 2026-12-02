@@ -29,6 +29,9 @@ class CatalogTranslations {
       ? 'لا توجد مطابخ متاحة حاليًا'
       : 'No cuisines are available right now';
   String get loadingStores => _ar ? 'جارٍ تحميل المتاجر' : 'Loading stores';
+  String get storeRoutesUnavailable => _ar
+      ? 'خدمة التحقق من مسافة التوصيل غير متاحة حاليًا.'
+      : 'Delivery distance verification is currently unavailable.';
   String get storesFailed =>
       _ar ? 'تعذر تحميل المتاجر' : 'We could not load the stores';
   String get storesEmpty =>
@@ -150,6 +153,8 @@ class CatalogTranslations {
 
   /// `number` + currency, e.g. "٢٥ ج.م" / "25 EGP".
   String money(num value) => '${number(value)} $currency';
+  String save(num value) =>
+      _ar ? 'وفّر ${money(value)}' : 'Save ${money(value)}';
 
   /// Whole number with a thousands separator, e.g. "٢٬٥٠٠" / "2,500".
   String grouped(num value) {
