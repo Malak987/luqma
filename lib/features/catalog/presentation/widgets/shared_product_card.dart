@@ -40,7 +40,7 @@ class SharedProductCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colors =
         theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
-    final imageSize = compact ? 64.0 : 112.0;
+    final imageSize = compact ? 82.0 : 112.0;
     final artwork = ClipRRect(
       borderRadius: AppRadius.largeRadius,
       child: Stack(fit: StackFit.expand, children: [
@@ -120,9 +120,9 @@ class SharedProductCard extends StatelessWidget {
                   ]);
             }
             return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox.square(dimension: imageSize, child: artwork),
+              if (compact) Expanded(child: content) else SizedBox.square(dimension: imageSize, child: artwork),
               const SizedBox(width: AppSpacing.sm),
-              Expanded(child: content),
+              if (compact) SizedBox.square(dimension: imageSize, child: artwork) else Expanded(child: content),
             ]);
           }),
         ),
