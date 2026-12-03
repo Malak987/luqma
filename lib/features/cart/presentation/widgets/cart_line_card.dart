@@ -1,5 +1,3 @@
-import '../cubit/cart_state.dart' show cartLineMutationKey;
-import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../favorites/presentation/widgets/favorite_toggle_button.dart';
 import 'package:flutter/material.dart';
 
@@ -35,7 +33,7 @@ class CartLineCard extends StatelessWidget {
   final ValueChanged<int> onQuantityChanged;
   final ValueChanged<CartLineMenuAction> onMenuAction;
 
-  static const double _imageSize = 88;
+  static const double _imageSize = 64;
 
   @override
   Widget build(BuildContext context) {
@@ -77,110 +75,43 @@ class CartLineCard extends StatelessWidget {
         ),
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.sm),
-          child: Column(children: [
-            Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              ClipRRect(
-                borderRadius: AppRadius.largeRadius,
-                child: SizedBox.square(
-                  dimension: _imageSize,
-                  child: AppNetworkImage(
+          child: LayoutBuilder(builder: (context, constraints) {
+            final stacked = constraints.maxWidth < 370 ||
+                MediaQuery.textScalerOf(context).scale(1) > 1.3;
+            final stepper = CartQuantityStepper(
+              outlinedGroup: true,
+              quantity: line.quantity,
+              canDecrease: canDecrease,
+              canIncrease: canIncrease,
+              onDecrease: () => onQuantityChanged(-1),
+              onIncrease: () => onQuantityChanged(1),
+            );
+            return Column(children: [
+              Row(children: [
+                ClipRRect(borderRadius: AppRadius.mediumRadius,
+                  child: SizedBox.square(dimension: _imageSize, child: AppNetworkImage(
                     url: line.imageUrl,
-                    placeholder: ColoredBox(
-                      color: colors.iconSurface,
-                      child: Icon(
-                        Icons.restaurant_rounded,
-                        color: colors.mutedText,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsetsDirectional.only(
-                              top: AppSpacing.xxs,
-                            ),
-                            child: Text(
-                              name,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                color: colors.headingText,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        ),
-                        _MoreMenu(
-                          line: line,
-                          canEdit: canDecrease,
-                          onSelected: onMenuAction,
-                        ),
-                      ],
-                    ),
-                    if (details.isNotEmpty)
-                      Text(
-                        details,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall
-                            ?.copyWith(color: colors.mutedText),
-                      ),
-                    if (statusText != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: AppSpacing.xxs),
-                        child: Text(
-                          statusText,
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: theme.colorScheme.error,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          copy.amount(line.lineTotal),
-                          key: Key('cart_line_total_${line.id}'),
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: colors.headingText,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-
-                  ],
-                ),
-              ),
-            ]),
-            const SizedBox(height: AppSpacing.xs),
-            Wrap(alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Row(mainAxisSize: MainAxisSize.min, children: [
-                  FavoriteToggleButton(menuItemId: line.menuItemId, backgroundColor: Colors.transparent),
-                ]),
-                DecoratedBox(decoration: BoxDecoration(
-                  border: Border.all(color: colors.border),
-                  borderRadius: BorderRadius.circular(12),
-                ), child: CartQuantityStepper(
-                          outlinedGroup: true,
-                          quantity: line.quantity,
-                          canDecrease: canDecrease,
-                          canIncrease: canIncrease,
-                          onDecrease: () => onQuantityChanged(-1),
-                          onIncrease: () => onQuantityChanged(1),
-                        )),
+                    placeholder: Icon(Icons.restaurant_rounded, color: colors.mutedText),
+                  ))),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(name, style: theme.textTheme.titleMedium),
+                  if (details.isNotEmpty) Text(details, style: theme.textTheme.bodySmall),
+                  if (statusText != null)
+                    Text(statusText, style: TextStyle(color: theme.colorScheme.error)),
+                  Text(copy.amount(line.lineTotal), key: Key('cart_line_total_${line.id}'),
+                      style: theme.textTheme.titleMedium?.copyWith(color: colors.link)),
+                ])),
+                if (!stacked) stepper,
               ]),
-          ], crossAxisAlignment: CrossAxisAlignment.stretch),
+              Row(children: [
+                FavoriteToggleButton(menuItemId: line.menuItemId, backgroundColor: Colors.transparent),
+                _MoreMenu(line: line, canEdit: canDecrease, onSelected: onMenuAction),
+                const Spacer(),
+                if (stacked) Flexible(flex: 8, child: FittedBox(fit: BoxFit.scaleDown, child: stepper)),
+              ]),
+            ]);
+          }),
         ),
       ),
     );

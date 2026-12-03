@@ -21,6 +21,12 @@ class OrderRepositoryImpl implements OrderRepository {
   }
 
   @override
+  Future<void> rateStore(String storeId, int rating, String comment) async {
+    await _signedInUser();
+    await _remote.rateStore(storeId, rating, comment);
+  }
+
+  @override
   Future<OrdersPage> myOrders({required int pageNumber, int? status}) async {
     final user = await _signedInUser();
     final page = await _remote.myOrders(pageNumber: pageNumber, status: status);

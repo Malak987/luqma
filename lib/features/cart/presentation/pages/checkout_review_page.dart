@@ -64,7 +64,20 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
         )),
       ),
       child: PopScope(canPop: !checkout.busy, child: Scaffold(
-        appBar: AppBar(title: Text(l.cart.checkout)),
+        appBar: AppBar(centerTitle: true, title: Text(l.cart.checkout)),
+        bottomNavigationBar: cart == null || cart.isEmpty || checkout.checkHistory ? null :
+          SafeArea(top: false, child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: FilledButton.icon(
+              icon: const Icon(Icons.check_circle_outline),
+              label: Text(l.orders.submit),
+              onPressed: !ready || checkout.busy ? null : () {
+                _submittedAddress = address;
+                cubit.submit(cartCubit, cart, _method, addressId: address?.id,
+                    table: dineIn ? _table : null, notes: _notes.text);
+              },
+            ),
+          )),
         body: SafeArea(child: ListView(padding: const EdgeInsets.all(AppSpacing.md), children: [
           if (checkout.busy) const LinearProgressIndicator(),
           if (checkout.checkHistory) ...[
@@ -75,15 +88,22 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
             Text(l.cart.emptyTitle)
           else ...[
             Text(l.orders.method, style: Theme.of(context).textTheme.titleLarge),
-            Wrap(spacing: 8, children: [
+            Wrap(spacing: 8, runSpacing: 6, children: [
               for (final method in CheckoutMethod.values)
-                ChoiceChip(label: Text(l.orders.methodName(method)), selected: _method == method,
+                ChoiceChip(avatar: Icon(switch (method) {
+                      CheckoutMethod.delivery => Icons.delivery_dining,
+                      CheckoutMethod.pickup => Icons.shopping_bag_outlined,
+                      CheckoutMethod.dineIn => Icons.table_restaurant_outlined,
+                    }, size: 18), label: Text(l.orders.methodName(method)), selected: _method == method,
                     onSelected: checkout.busy ? null : (_) => setState(() {
                       _method = method;
                       _table = null;
                     })),
             ]),
             if (!_method.isConfirmed) Text(l.orders.pendingMethods),
+            const SizedBox(height: AppSpacing.md),
+            if (dineIn) Padding(padding: const EdgeInsets.only(bottom: 8),
+              child: Text(l.orders.chooseTable, style: Theme.of(context).textTheme.titleMedium)),
             if (dineIn && storeId == null) Text(l.orders.unknownStore),
             if (dineIn && storeId != null) IgnorePointer(ignoring: checkout.busy,
               child: TablePicker(key: ValueKey((storeId, cart)), storeId: storeId, cart: cart,
@@ -95,7 +115,12 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
             ),
             if (delivery) IgnorePointer(ignoring: checkout.busy, child: const _CartAddressSection()),
             const SizedBox(height: AppSpacing.md),
-            Text(l.cart.orderSummary, style: Theme.of(context).textTheme.titleLarge),
+            Card(child: ExpansionTile(
+              leading: const Icon(Icons.shopping_bag_outlined),
+              title: Text(l.cart.orderSummary),
+              subtitle: Text(l.cart.itemsInCart(cart.totalQuantity)),
+              childrenPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              children: [
             for (final line in cart.items) ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(line.nameFor(l.orders.ar)),
@@ -107,20 +132,32 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
                 if (line.isRemoved || !line.isAvailable) l.cart.unavailable,
               ].join(' · ')),
             ),
+            ])),
+            const SizedBox(height: AppSpacing.sm),
             TextField(controller: _notes, enabled: !checkout.busy, maxLines: 2,
                 decoration: InputDecoration(labelText: l.cart.additionalDetails,
                     border: const OutlineInputBorder())),
             const SizedBox(height: AppSpacing.md),
-            CartPriceBreakdown(subTotal: cart.subTotal, stale: state.pricesAreStale,
-                deliveryRequested: delivery),
+            Card(child: ListTile(
+              leading: const Icon(Icons.payments_outlined),
+              title: Text(l.cart.payment),
+              subtitle: Text(l.orders.cash),
+              trailing: const Icon(Icons.check_circle_outline),
+            )),
+            ListTile(
+              leading: const Icon(Icons.confirmation_number_outlined),
+              title: Text(l.cart.promoCode),
+              subtitle: Text(l.cart.promoUnavailable),
+              enabled: false,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Card(child: Padding(padding: const EdgeInsets.all(AppSpacing.md),
+              child: CartPriceBreakdown(subTotal: cart.subTotal, stale: state.pricesAreStale,
+                deliveryRequested: delivery))),
+
             if (checkout.failure case final failure?) Text(l.orders.failure(failure)),
             if (state.isSynchronizationFailure || state.hasError)
               TextButton(onPressed: () => cartCubit.refresh(force: true), child: Text(l.cart.retry)),
-            FilledButton(onPressed: !ready || checkout.busy ? null : () {
-              _submittedAddress = address;
-              cubit.submit(cartCubit, cart, _method, addressId: address?.id,
-                  table: dineIn ? _table : null, notes: _notes.text);
-            }, child: Text(l.orders.submit)),
           ],
         ])),
       )),

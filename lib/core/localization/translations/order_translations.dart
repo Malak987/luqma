@@ -12,6 +12,8 @@ class OrderTranslations {
   String get receipt => ar ? 'تفاصيل الطلب' : 'Order details';
   String get success => ar ? 'تم تأكيد طلبك' : 'Order confirmed';
   String get submit => ar ? 'تأكيد وإرسال الطلب' : 'Place order';
+  String get cash => ar ? 'الدفع نقدًا' : 'Pay in cash';
+  String get chooseTable => ar ? 'اختار طاولتك' : 'Choose your table';
   String get method => ar ? 'طريقة استلام الطلب' : 'Order method';
   String get newOrder => ar ? 'طلب جديد' : 'New order';
   String get all => ar ? 'كل الحالات' : 'All statuses';
@@ -34,6 +36,11 @@ class OrderTranslations {
   String count(int? n) => n == null ? unknown : CatalogTranslations(locale).number(n);
   String statusLabel(int? status) => switch (status) {
     0 => newOrder,
+    1 => ar ? 'تم التأكيد' : 'Confirmed',
+    2 => ar ? 'جارٍ التحضير' : 'Preparing',
+    3 => ar ? 'جاهز' : 'Ready',
+    4 => ar ? 'في الطريق' : 'On the way',
+    5 => ar ? 'تم التسليم' : 'Delivered',
     6 => ar ? 'ملغي' : 'Cancelled',
     null => unknown,
     _ => ar ? 'الحالة ${count(status)}' : 'Status ${count(status)}',
@@ -44,9 +51,9 @@ class OrderTranslations {
     CheckoutMethod.dineIn => ar ? 'تناول في المطعم' : 'Dine-in',
   };
   String methodCode(int? code) {
-    for (final method in CheckoutMethod.values) {
-      if (method.isConfirmed && method.code == code) return methodName(method);
-    }
+    if (code == 0) return methodName(CheckoutMethod.pickup);
+    if (code == 1) return methodName(CheckoutMethod.dineIn);
+    if (code == 2) return methodName(CheckoutMethod.delivery);
     return code == null ? unknown : (ar ? 'نوع الطلب ${count(code)}' : 'Order type ${count(code)}');
   }
   String failure(Failure failure) {

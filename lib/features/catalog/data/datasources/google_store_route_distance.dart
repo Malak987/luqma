@@ -20,34 +20,11 @@ class GoogleStoreRouteDistance implements StoreRouteDistance {
     StoreOrigin deliveryAddress,
   ) async {
     if (stores.isEmpty) return const {};
-    final uri = Uri.tryParse(endpoint);
-    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty ||
-        uri.userInfo.isNotEmpty || uri.hasFragment || uri.hasQuery) {
-      throw const FailureException(StoreRouteFailure(
-        debugMessage: 'Delivery routes service is not configured',
-      ));
-    }
-    final token = await getToken();
-    if (token == null || token.isEmpty) {
-      throw const FailureException(Failure(FailureCode.invalidCredentials));
-    }
-
     final distances = <StoreOrigin, int>{};
     try {
       for (var offset = 0; offset < stores.length; offset += _batchSize) {
         final batch = stores.skip(offset).take(_batchSize).toList(growable: false);
-        final response = await _dio.postUri<Object?>(
-          uri,
-          data: {
-            'deliveryAddress': _coordinates(deliveryAddress),
-            'stores': batch.map(_coordinates).toList(growable: false),
-          },
-          options: Options(
-            followRedirects: false,
-            headers: {'Authorization': 'Bearer $token'},
-          ),
-        );
-        final data = response.data;
+        final data = await _routes(batch, deliveryAddress);
         final meters = data is Map ? data['distanceMeters'] : null;
         if (meters is! List || meters.length != batch.length) {
           throw const FormatException('Invalid delivery route response');
@@ -67,6 +44,41 @@ class GoogleStoreRouteDistance implements StoreRouteDistance {
       throw const FailureException(StoreRouteFailure(debugMessage: 'Invalid delivery route response'));
     }
     return distances;
+  }
+
+  Future<Duration?> travelTime(StoreOrigin store, StoreOrigin address) async {
+    final data = await _routes([store], address);
+    final seconds = data is Map ? data['durationSeconds'] : null;
+    if (seconds is! List || seconds.length != 1) return null;
+    final value = seconds.single;
+    return value is int && value >= 0 ? Duration(seconds: value) : null;
+  }
+
+  Future<Object?> _routes(List<StoreOrigin> batch, StoreOrigin deliveryAddress) async {
+    final uri = Uri.tryParse(endpoint);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty || uri.hasFragment || uri.hasQuery) {
+      throw const FailureException(StoreRouteFailure(
+        debugMessage: 'Delivery routes service is not configured',
+      ));
+    }
+    final token = await getToken();
+    if (token == null || token.isEmpty) {
+      throw const FailureException(Failure(FailureCode.invalidCredentials));
+    }
+
+    final response = await _dio.postUri<Object?>(
+      uri,
+      data: {
+        'deliveryAddress': _coordinates(deliveryAddress),
+        'stores': batch.map(_coordinates).toList(growable: false),
+      },
+      options: Options(
+        followRedirects: false,
+        headers: {'Authorization': 'Bearer $token'},
+      ),
+    );
+    return response.data;
   }
 
   Map<String, double> _coordinates(StoreOrigin origin) => {

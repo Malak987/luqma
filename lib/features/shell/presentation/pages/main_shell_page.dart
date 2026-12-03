@@ -85,6 +85,7 @@ class _MainShellView extends StatefulWidget {
 }
 
 class _MainShellViewState extends State<_MainShellView> {
+  bool _accountVisited = false;
   bool _restaurantsVisited = false;
 
   final Map<MainShellTab, GlobalKey<NavigatorState>> _navigatorKeys =
@@ -138,6 +139,7 @@ class _MainShellViewState extends State<_MainShellView> {
 
     return BlocBuilder<MainShellCubit, MainShellState>(
       builder: (context, state) {
+        if (state.tab == MainShellTab.account) _accountVisited = true;
         if (state.tab == MainShellTab.restaurants) _restaurantsVisited = true;
         return PopScope(
           canPop: false,
@@ -179,10 +181,10 @@ class _MainShellViewState extends State<_MainShellView> {
                         _onTabSelected(MainShellTab.restaurants, state),
                   ),
                 ),
-                _TabNavigator(
+                if (_accountVisited) _TabNavigator(
                   navigatorKey: _navigatorKeys[MainShellTab.account]!,
-                  root: const AccountPage(),
-                ),
+                  root: AccountPage(onFavorites: () => _onTabSelected(MainShellTab.favorites, state)),
+                ) else const SizedBox.shrink(),
               ],
             ),
             bottomNavigationBar: BlocSelector<CartCubit, CartState, int>(

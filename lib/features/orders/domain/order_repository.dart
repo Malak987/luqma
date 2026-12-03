@@ -26,6 +26,7 @@ abstract interface class OrderRepository {
     String? tableId,
     String? notes,
   });
+  Future<void> rateStore(String storeId, int rating, String comment);
   Future<OrdersPage> myOrders({required int pageNumber, int? status});
   Future<List<RestaurantTable>> tables(String storeId);
 }
@@ -55,6 +56,11 @@ class GetStoreTablesUseCase {
   final CatalogPaging _paging;
 
   Future<List<RestaurantTable>> call(String storeId, Cart cart) async {
+    await verifyCartStore(storeId, cart);
+    return _orders.tables(storeId);
+  }
+
+  Future<void> verifyCartStore(String storeId, Cart cart) async {
     const mismatch = FailureException(Failure(FailureCode.validation,
         backendCode: 'unknown_store'));
     final remaining = cart.items.map((line) => line.menuItemId.toLowerCase()).toSet();
@@ -67,7 +73,6 @@ class GetStoreTablesUseCase {
       if (remaining.isNotEmpty && !page.hasNextPage) throw mismatch;
       number++;
     }
-    return _orders.tables(storeId);
   }
 }
 

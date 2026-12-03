@@ -17,6 +17,7 @@ import '../../domain/entities/cart_mutation.dart';
 import '../cubit/cart_cubit.dart';
 import '../cubit/cart_state.dart';
 import '../widgets/cart_checkout_panel.dart';
+import '../widgets/cart_store_banner.dart';
 import '../widgets/cart_line_card.dart';
 import '../widgets/cart_quantity_stepper.dart';
 import '../widgets/cart_swipe_reveal.dart';
@@ -48,6 +49,7 @@ class CartPage extends StatelessWidget {
               buildWhen: _affectsVisibleUi,
               builder: (context, state) => CartPageContent(
                 state: state,
+                storeId: context.read<CartCubit>().storeHint,
                 onRetry: () => context.read<CartCubit>().refresh(force: true),
                 onClearCart: context.read<CartCubit>().clearCart,
                 onBrowseRestaurants: onBrowseRestaurants,
@@ -110,12 +112,14 @@ class CartPageContent extends StatelessWidget {
   const CartPageContent({
     required this.state,
     required this.onRetry,
+    this.storeId,
     this.onClearCart,
     this.onBrowseRestaurants,
     super.key,
   });
 
   final CartState state;
+  final String? storeId;
   final Future<void> Function() onRetry;
   final Future<CartMutationResult> Function()? onClearCart;
   final VoidCallback? onBrowseRestaurants;
@@ -210,6 +214,17 @@ class CartPageContent extends StatelessWidget {
             child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                  sliver: SliverToBoxAdapter(child: CartStoreBanner(
+                    storeId: storeId, cart: cart,
+                  )),
+                ),
+                SliverToBoxAdapter(child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                  child: Text(AppLocalizations.of(context).orders.receipt,
+                      style: Theme.of(context).textTheme.titleMedium),
+                )),
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
                   sliver: SliverList(delegate: SliverChildBuilderDelegate(

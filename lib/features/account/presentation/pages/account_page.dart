@@ -1,3 +1,4 @@
+import '../widgets/dining_activity.dart';
 import '../../../../core/widgets/brand_header_surface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -30,7 +31,8 @@ import '../../../authentication/presentation/cubit/auth_session_cubit.dart';
 /// "currently unavailable" placeholders, exactly as it did before the profile
 /// feature existed.
 class AccountPage extends StatefulWidget {
-  const AccountPage({super.key});
+  const AccountPage({this.onFavorites, super.key});
+  final VoidCallback? onFavorites;
 
   @override
   State<AccountPage> createState() => _AccountPageState();
@@ -141,17 +143,9 @@ class _AccountPageState extends State<AccountPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _SectionTitle(l10n.account.overview),
-              const SizedBox(height: AppSpacing.sm),
-              if (cubit == null || state == null)
-                _OverviewFallback(l10n: l10n)
-              else
-                _OverviewSection(
-                  state: state,
-                  l10n: l10n,
-                  onRetry: cubit.load,
-                ),
-              const SizedBox(height: AppSpacing.lg),
+              if (state?.profile case final profile?)
+                DiningActivity(key: ValueKey(profile.id), owner: profile.id),
+              const SizedBox(height: AppSpacing.md),
               _SectionTitle(l10n.account.accountSection),
               const SizedBox(height: AppSpacing.sm),
               _ProfileDetailsGroup(children: [
@@ -160,6 +154,8 @@ class _AccountPageState extends State<AccountPage> {
                   title: l10n.orders.myOrders,
                   onTap: () => AppRouter.pushNamed<void>(context, AppRoutes.myOrders),
                 ),
+                if (widget.onFavorites != null)
+                  _AccountTile(icon: Icons.favorite_border, title: l10n.favorites.title, onTap: widget.onFavorites!),
                 _AccountTile(
                   key: const Key('account_edit_profile_tile'),
                   icon: Icons.person_outline,
@@ -173,6 +169,19 @@ class _AccountPageState extends State<AccountPage> {
                   title: l10n.account.changePassword,
                   subtitle: l10n.account.changePasswordSubtitle,
                   onTap: _openChangePassword,
+                ),
+              ]),
+              const SizedBox(height: AppSpacing.lg),
+              _ProfileDetailsGroup(children: [
+                ExpansionTile(
+                  leading: const Icon(Icons.person_outline),
+                  title: Text(l10n.account.overview),
+                  children: [
+                    if (cubit == null || state == null)
+                      _OverviewFallback(l10n: l10n)
+                    else
+                      _OverviewSection(state: state, l10n: l10n, onRetry: cubit.load),
+                  ],
                 ),
               ]),
               const SizedBox(height: AppSpacing.lg),
