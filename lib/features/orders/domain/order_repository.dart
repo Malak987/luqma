@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
+
 import '../../../core/error/failures.dart';
 import '../../cart/domain/entities/cart.dart';
 import '../../catalog/domain/queries/catalog_identifiers.dart';
@@ -6,11 +8,11 @@ import '../../catalog/domain/queries/menu_item_query.dart';
 import '../../catalog/domain/usecases/get_menu_items_use_case.dart';
 import 'customer_order.dart';
 
-/// Supply only codes confirmed by the deployed backend. No ordinal defaults.
+/// Debug runs use the verified test mapping. Release builds require explicit codes.
 enum CheckoutMethod {
-  delivery(int.fromEnvironment('LUQMA_ORDER_TYPE_DELIVERY', defaultValue: -1)),
-  pickup(int.fromEnvironment('LUQMA_ORDER_TYPE_PICKUP', defaultValue: -1)),
-  dineIn(int.fromEnvironment('LUQMA_ORDER_TYPE_DINE_IN', defaultValue: -1));
+  delivery(int.fromEnvironment('LUQMA_ORDER_TYPE_DELIVERY', defaultValue: kDebugMode ? 2 : -1)),
+  pickup(int.fromEnvironment('LUQMA_ORDER_TYPE_PICKUP', defaultValue: kDebugMode ? 0 : -1)),
+  dineIn(int.fromEnvironment('LUQMA_ORDER_TYPE_DINE_IN', defaultValue: kDebugMode ? 1 : -1));
 
   const CheckoutMethod(this.code);
   final int code;
