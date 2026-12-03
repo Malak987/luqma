@@ -11,6 +11,7 @@ import '../cubit/store_discovery_cubit.dart';
 import '../cubit/store_discovery_state.dart';
 import 'pagination_footer.dart';
 import 'store_card.dart';
+import 'store_offer_badge.dart';
 
 /// A lazy vertical sliver. Footer-only changes retain the same immutable items
 /// reference and do not rebuild this subtree (or the independent selectors).
@@ -95,6 +96,7 @@ class StoreResultsSliver extends StatelessWidget {
                 child: StoreCard(
                   store: store,
                   onTap: () => onStoreTap(store),
+                  promotionBadge: StoreOfferBadge(storeId: store.id),
                 ),
               );
             },

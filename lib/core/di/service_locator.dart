@@ -104,6 +104,8 @@ import '../../features/catalog/data/repositories/store_menu_repository_impl.dart
 import '../../features/catalog/domain/repositories/store_menu_repository.dart';
 import '../../features/catalog/domain/usecases/get_active_menu_categories_use_case.dart';
 import '../../features/catalog/domain/usecases/get_menu_items_use_case.dart';
+import '../../features/catalog/domain/usecases/has_store_offers_use_case.dart';
+import '../../features/catalog/presentation/cubit/store_offers_cubit.dart';
 import '../../features/catalog/domain/usecases/find_menu_item_use_case.dart';
 import '../../features/catalog/domain/repositories/store_details_repository.dart';
 import '../../features/catalog/data/repositories/cached_store_menu_repository.dart';
@@ -685,6 +687,20 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
   if (!sl.isRegistered<GetMenuItemsUseCase>()) {
     sl.registerLazySingleton<GetMenuItemsUseCase>(
       () => GetMenuItemsUseCase(sl<StoreMenuRepository>()),
+    );
+  }
+
+  if (!sl.isRegistered<HasStoreOffersUseCase>()) {
+    sl.registerLazySingleton<HasStoreOffersUseCase>(
+      () => HasStoreOffersUseCase(sl<GetMenuItemsUseCase>()),
+    );
+  }
+  if (!sl.isRegistered<StoreOffersCubit>()) {
+    sl.registerFactory<StoreOffersCubit>(
+      () => StoreOffersCubit(
+        hasOffers: sl<HasStoreOffersUseCase>(),
+        paging: sl<CatalogPaging>(),
+      ),
     );
   }
 

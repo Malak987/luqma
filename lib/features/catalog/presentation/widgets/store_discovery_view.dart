@@ -6,6 +6,7 @@ import '../../../../core/widgets/brand_header_surface.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/di/service_locator.dart';
 import '../../../../core/routing/app_router.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/routing/catalog_route_arguments.dart';
@@ -17,6 +18,7 @@ import '../../domain/entities/store.dart';
 import '../utils/delivery_store_origin.dart';
 import '../cubit/store_discovery_cubit.dart';
 import '../cubit/store_discovery_state.dart';
+import '../cubit/store_offers_cubit.dart';
 import 'discovery_filters.dart';
 import 'discovery_header.dart';
 import 'discovery_search_bar.dart';
@@ -102,7 +104,9 @@ class _StoreDiscoveryViewState extends State<StoreDiscoveryView> {
         AppSemanticColors.light;
     final canGoBack = ModalRoute.of(context)?.canPop ?? false;
 
-    return Scaffold(
+    return BlocProvider<StoreOffersCubit>(
+      create: (_) => sl<StoreOffersCubit>(),
+      child: Scaffold(
       backgroundColor: colors.background,
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent),
@@ -159,6 +163,6 @@ class _StoreDiscoveryViewState extends State<StoreDiscoveryView> {
           ),
         ),
       ),
-    );
+    ));
   }
 }

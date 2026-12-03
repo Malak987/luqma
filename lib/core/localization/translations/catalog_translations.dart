@@ -153,6 +153,8 @@ class CatalogTranslations {
 
   /// `number` + currency, e.g. "٢٥ ج.م" / "25 EGP".
   String money(num value) => '${number(value)} $currency';
+  String save(num value) =>
+      _ar ? 'وفّر ${money(value)}' : 'Save ${money(value)}';
 
   /// Whole number with a thousands separator, e.g. "٢٬٥٠٠" / "2,500".
   String grouped(num value) {

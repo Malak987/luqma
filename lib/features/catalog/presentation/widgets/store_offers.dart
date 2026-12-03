@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/localization/app_localizations.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../domain/entities/menu_item.dart';
 import '../../domain/queries/menu_item_filters.dart';
@@ -61,68 +63,148 @@ class _OffersContentState extends State<_OffersContent> {
   @override
   Widget build(BuildContext context) {
     final copy = AppLocalizations.of(context).catalog;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-      child: FutureBuilder<List<MenuItem>>(
-        future: _offers,
-        builder: (context, snapshot) {
-          final items = snapshot.data;
-          if (snapshot.connectionState != ConnectionState.done ||
-              items == null || items.isEmpty) {
-            return const SizedBox.shrink();
-          }
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(copy.offers, style: Theme.of(context).textTheme.titleMedium),
+    final theme = Theme.of(context);
+    final colors =
+        theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
+    return FutureBuilder<List<MenuItem>>(
+      future: _offers,
+      builder: (context, snapshot) {
+        final items = snapshot.data;
+        if (snapshot.connectionState != ConnectionState.done ||
+            items == null || items.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        // A tinted band, like the "Offers" strip of a delivery app menu.
+        return ColoredBox(
+          color: colors.iconSurface.withValues(alpha: .6),
+          child: Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.sm, bottom: AppSpacing.sm),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          child: Text('🔥 ${copy.offers}',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                  color: colors.bodyText,
+                                  fontWeight: FontWeight.w800)),
+                        ),
+                      ),
+                      TextButton(
+                          style: TextButton.styleFrom(foregroundColor: colors.link),
+                          onPressed: widget.onViewAll,
+                          child: Text(copy.showAll)),
+                    ],
                   ),
-                  TextButton(onPressed: widget.onViewAll, child: Text(copy.showAll)),
-                ],
-              ),
-              SingleChildScrollView(scrollDirection: Axis.horizontal,
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  for (final item in items)
-                    Padding(padding: const EdgeInsetsDirectional.only(end: 12),
-                      child: _OfferTile(item: item, onTap: () => widget.onOpenItem(item))),
-                ]),
-              ),
-            ],
-          );
-        },
-      ),
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                SizedBox(
+                  height: _OfferTile.height,
+                  child: ListView.separated(
+                    key: const PageStorageKey('store_offers_list'),
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                    itemCount: items.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.xs),
+                    itemBuilder: (context, index) => _OfferTile(
+                      item: items[index],
+                      onTap: () => widget.onOpenItem(items[index]),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
 
+/// Offer card: the photo in a rounded box with a "Save X" badge, then the
+/// name and the price with the old price struck through under it.
 class _OfferTile extends StatelessWidget {
   const _OfferTile({required this.item, required this.onTap});
   final MenuItem item;
   final VoidCallback onTap;
 
+  static const double width = 116;
+  static const double height = 206;
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return SizedBox(width: 140, child: InkWell(
-      borderRadius: BorderRadius.circular(14), onTap: onTap,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        ClipRRect(borderRadius: BorderRadius.circular(14), child: Stack(children: [
-          AspectRatio(aspectRatio: 1.3, child: AppNetworkImage(url: item.imageUrl,
-              placeholder: const MenuArtworkPlaceholder())),
-          PositionedDirectional(top: 6, start: 6, child: DecoratedBox(
-            decoration: BoxDecoration(color: const Color(0xFF7B1E28), borderRadius: BorderRadius.circular(8)),
-            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-              child: Text(l.catalog.discountPercent(item.discountPercent),
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Colors.white))),
-          )),
-        ])),
-        const SizedBox(height: 6),
-        Text(l.locale.languageCode == 'ar' ? item.nameAr : item.nameEn,
-            maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleSmall),
-        MenuItemPrice(item: item),
-      ]),
-    ));
+    final theme = Theme.of(context);
+    final colors =
+        theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
+    final arabic = l.locale.languageCode == 'ar';
+    final saving = item.hasSale ? item.compareAtPrice! - item.price : 0;
+    return SizedBox(
+      width: width,
+      child: InkWell(
+        borderRadius: AppRadius.largeRadius,
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.surface,
+                borderRadius: AppRadius.largeRadius,
+                border: Border.all(color: colors.border),
+              ),
+              child: ClipRRect(
+                borderRadius: AppRadius.largeRadius,
+                child: Stack(children: [
+                  AspectRatio(
+                    aspectRatio: 1,
+                    child: AppNetworkImage(
+                      url: item.imageUrl,
+                      placeholder: const MenuArtworkPlaceholder(),
+                    ),
+                  ),
+                  if (saving > 0)
+                    PositionedDirectional(
+                      top: AppSpacing.xxs + 2,
+                      start: AppSpacing.xxs + 2,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: colors.primary,
+                          borderRadius: AppRadius.smallRadius,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          child: Text(
+                            l.catalog.save(saving),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                                color: colors.onPrimary,
+                                fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      ),
+                    ),
+                ]),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              arabic ? item.nameAr : item.nameEn,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.bodyText, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 2),
+            MenuItemPrice(item: item, stacked: true),
+          ],
+        ),
+      ),
+    );
   }
 }

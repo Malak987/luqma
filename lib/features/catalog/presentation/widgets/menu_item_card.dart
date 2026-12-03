@@ -5,10 +5,13 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_sizes.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/app_network_image.dart';
+import '../../../favorites/presentation/widgets/favorite_toggle_button.dart';
 import '../../domain/entities/menu_item.dart';
-import 'shared_product_card.dart';
 
-/// One menu row: photo, name, description, price and the add control.
+/// One menu row, laid out like a food-delivery menu: name, description and
+/// price on the start side, the photo on the end side with the add control
+/// sitting on the photo. Rows are separated by dividers, not boxed in cards.
 ///
 /// Uses the GET snapshot without inferring active promotions from prices.
 class MenuItemCard extends StatelessWidget {
@@ -35,33 +38,110 @@ class MenuItemCard extends StatelessWidget {
   final bool isAdding;
   final bool readOnlyLine;
 
+  static const double imageSize = 92;
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors =
+        theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
     final arabic = AppLocalizations.of(context).locale.languageCode == 'ar';
-    return SharedProductCard(
-      id: item.id,
-      compact: true,
-      name: arabic ? item.nameAr : item.nameEn,
-      description: arabic ? item.descriptionAr : item.descriptionEn,
-      imageUrl: item.imageUrl,
-      placeholder: const MenuArtworkPlaceholder(),
-      price: MenuItemPrice(item: item, showSaleBadge: item.hasSale),
-      metadata: item.isSoldByWeight || item.weight != null
-          ? MenuItemWeight(item: item)
-          : null,
-      action: _AddControl(
-          itemId: item.id,
-          quantity: quantity,
-          isAdding: isAdding,
-          readOnlyLine: readOnlyLine,
-          onAdd: onAdd,
-          onIncrement: onIncrement,
-          onDecrement: onDecrement),
-      onTap: onTap,
+    final name = arabic ? item.nameAr : item.nameEn;
+    final description = arabic ? item.descriptionAr : item.descriptionEn;
+    final hasMeta = item.isSoldByWeight || item.weight != null;
+
+    return Semantics(
+      container: true,
+      button: true,
+      label: name,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                          color: colors.bodyText,
+                          fontWeight: FontWeight.w700),
+                    ),
+                    if (description.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.xxs),
+                      Text(
+                        description,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall
+                            ?.copyWith(color: colors.mutedText, height: 1.25),
+                      ),
+                    ],
+                    if (hasMeta) ...[
+                      const SizedBox(height: AppSpacing.xxs),
+                      MenuItemWeight(item: item),
+                    ],
+                    const SizedBox(height: AppSpacing.xs),
+                    MenuItemPrice(item: item, showSaleBadge: item.hasSale),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              SizedBox.square(
+                dimension: imageSize,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned.fill(
+                      child: ClipRRect(
+                        borderRadius: AppRadius.largeRadius,
+                        child: AppNetworkImage(
+                          url: item.imageUrl,
+                          placeholder: const MenuArtworkPlaceholder(),
+                        ),
+                      ),
+                    ),
+                    PositionedDirectional(
+                      top: 2,
+                      end: 2,
+                      child: FavoriteToggleButton(
+                        menuItemId: item.id,
+                        size: 36,
+                        backgroundColor: colors.surface.withValues(alpha: .92),
+                      ),
+                    ),
+                    PositionedDirectional(
+                      bottom: -4,
+                      end: -4,
+                      child: _AddControl(
+                        itemId: item.id,
+                        quantity: quantity,
+                        isAdding: isAdding,
+                        readOnlyLine: readOnlyLine,
+                        onAdd: onAdd,
+                        onIncrement: onIncrement,
+                        onDecrement: onDecrement,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
 
+/// Compact add control that sits on the photo: a round "+" while the item is
+/// not in the cart, a small stepper once it is.
 class _AddControl extends StatelessWidget {
   const _AddControl({
     required this.itemId,
@@ -95,59 +175,83 @@ class _AddControl extends StatelessWidget {
         MediaQuery.of(context).accessibleNavigation;
     final Widget action;
     if (quantity > 0 && readOnlyLine) {
-      action = Text(
-        l10n.cart.itemsInCart(quantity),
+      action = DecoratedBox(
         key: ValueKey('menu_readonly_${itemId.toLowerCase()}'),
-        style: theme.textTheme.labelMedium?.copyWith(color: colors.mutedText),
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: AppRadius.pillRadius,
+          border: Border.all(color: colors.border),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+          child: Text(
+            l10n.cart.itemsInCart(quantity),
+            style:
+                theme.textTheme.labelMedium?.copyWith(color: colors.mutedText),
+          ),
+        ),
       );
     } else if (quantity <= 0) {
-      action = FilledButton(
+      action = Material(
         key: ValueKey('menu_add_${itemId.toLowerCase()}'),
-        style: FilledButton.styleFrom(
-          // Keep the action compact while retaining a full touch target.
-          minimumSize: const Size(72, 48),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          backgroundColor: colors.primary,
-          foregroundColor: colors.onPrimary,
-          tapTargetSize: MaterialTapTargetSize.padded,
+        color: onAdd == null ? colors.elevatedSurface : colors.surface,
+        elevation: 3,
+        shadowColor: Colors.black38,
+        shape: const CircleBorder(),
+        child: Semantics(
+          button: true,
+          label: copy.add,
+          excludeSemantics: true,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: isAdding ? null : onAdd,
+            child: SizedBox.square(
+              dimension: 40,
+              child: Center(
+                child: isAdding
+                    ? SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: actionColor,
+                          semanticsLabel: l10n.cart.loading,
+                        ),
+                      )
+                    : Icon(Icons.add_rounded,
+                        size: 22,
+                        color: onAdd == null ? colors.mutedText : actionColor),
+              ),
+            ),
+          ),
         ),
-        onPressed: onAdd,
-        child: isAdding
-            ? Semantics(
-                label: copy.add,
-                child: SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: colors.onPrimary,
-                    semanticsLabel: l10n.cart.loading,
-                  ),
-                ),
-              )
-            : Text(copy.add),
       );
     } else {
-      action = DecoratedBox(
+      action = Material(
         key: ValueKey('menu_stepper_${itemId.toLowerCase()}'),
-        decoration: BoxDecoration(
-          borderRadius: AppRadius.pillRadius,
-          border: Border.all(color: actionColor),
-        ),
+        color: colors.surface,
+        elevation: 3,
+        shadowColor: Colors.black38,
+        shape: StadiumBorder(side: BorderSide(color: actionColor)),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
               tooltip: quantity > 1 ? l10n.cart.decrease : l10n.cart.remove,
-              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+              constraints: const BoxConstraints.tightFor(width: 34, height: 38),
               padding: EdgeInsets.zero,
               visualDensity: VisualDensity.compact,
               color: actionColor,
-              icon: const Icon(Icons.remove_rounded, size: 20),
+              icon: Icon(
+                  quantity > 1
+                      ? Icons.remove_rounded
+                      : Icons.delete_outline_rounded,
+                  size: 20),
               onPressed: onDecrement,
             ),
             ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 20),
+              constraints: const BoxConstraints(minWidth: 18),
               child: Text(
                 copy.number(quantity),
                 textAlign: TextAlign.center,
@@ -159,7 +263,7 @@ class _AddControl extends StatelessWidget {
             ),
             IconButton(
               tooltip: l10n.cart.increase,
-              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+              constraints: const BoxConstraints.tightFor(width: 34, height: 38),
               padding: EdgeInsets.zero,
               visualDensity: VisualDensity.compact,
               color: actionColor,
@@ -182,12 +286,16 @@ class _AddControl extends StatelessWidget {
   }
 }
 
-/// Shared by the card and product sheet; no rounding, currency or derived
-/// discount percentage or active offer is inferred from compare-at prices.
+/// Shared by the card, the offers row and the product sheet. No rounding,
+/// currency or discount is inferred: the old price is only shown when the item
+/// really has a compare-at price above its price.
+///
+/// A sale price gets a highlighted underline, the old price is struck through.
 class MenuItemPrice extends StatelessWidget {
   const MenuItemPrice({
     required this.item,
     this.showSaleBadge = true,
+    this.stacked = false,
     super.key,
   });
   final MenuItem item;
@@ -195,33 +303,56 @@ class MenuItemPrice extends StatelessWidget {
   /// Retained for existing callers; promotion badges require a verified contract.
   final bool showSaleBadge;
 
+  /// Old price under the current one (offer tiles) instead of beside it.
+  final bool stacked;
+
   @override
   Widget build(BuildContext context) {
     final copy = AppLocalizations.of(context).catalog;
     final theme = Theme.of(context);
     final colors =
         theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
+    final onSale = showSaleBadge && item.hasSale;
+    final price = Text(
+      copy.money(item.price),
+      semanticsLabel: '${copy.price}: ${copy.money(item.price)}',
+      style: theme.textTheme.titleSmall?.copyWith(
+        color: theme.brightness == Brightness.dark
+            ? colors.bodyText
+            : colors.headingText,
+        fontWeight: FontWeight.w800,
+        decoration: onSale ? TextDecoration.underline : null,
+        decorationColor: colors.accent,
+        decorationThickness: 3,
+      ),
+    );
+    final oldPrice = onSale
+        ? Text(
+            copy.money(item.compareAtPrice!),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.mutedText,
+              decoration: TextDecoration.lineThrough,
+              decorationColor: colors.mutedText,
+            ),
+          )
+        : null;
+    if (stacked) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          price,
+          if (oldPrice != null) ...[
+            const SizedBox(height: AppSpacing.xxs),
+            oldPrice,
+          ],
+        ],
+      );
+    }
     return Wrap(
       spacing: AppSpacing.xs,
       runSpacing: AppSpacing.xxs,
       crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Text(
-          copy.money(item.price),
-          semanticsLabel: '${copy.price}: ${copy.money(item.price)}',
-          style: theme.textTheme.titleMedium?.copyWith(
-            color: theme.brightness == Brightness.dark
-                ? colors.bodyText
-                : colors.headingText,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        if (showSaleBadge && item.hasSale)
-          Text(copy.money(item.compareAtPrice!), style: theme.textTheme.bodySmall?.copyWith(
-            color: colors.mutedText, decoration: TextDecoration.lineThrough,
-            decorationColor: const Color(0xFF7B1E28), decorationThickness: 2,
-          )),
-      ],
+      children: [price, if (oldPrice != null) oldPrice],
     );
   }
 }
