@@ -43,6 +43,13 @@ class _DiningActivityState extends State<DiningActivity> {
     return (spend: spend, counts: counts, today: today);
   }
 
+  void _refresh() {
+    final request = _load();
+    setState(() {
+      _activity = request;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -52,7 +59,7 @@ class _DiningActivityState extends State<DiningActivity> {
       final data = result.data;
       if (result.connectionState != ConnectionState.done) return const LinearProgressIndicator();
       if (result.hasError || data == null) return TextButton.icon(
-        onPressed: () => setState(() => _activity = _load()),
+        onPressed: _refresh,
         icon: const Icon(Icons.refresh), label: Text(ar ? 'إعادة تحميل نشاط الطلبات' : 'Reload order activity'));
       final peak = data.counts.reduce((a, b) => a > b ? a : b);
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -65,7 +72,7 @@ class _DiningActivityState extends State<DiningActivity> {
                 style: theme.textTheme.headlineSmall),
             Text(ar ? 'قيمة أصناف الطلبات المكتملة' : 'Item subtotal of completed orders'),
           ]),
-          trailing: IconButton(icon: const Icon(Icons.refresh), onPressed: () => setState(() => _activity = _load()),
+          trailing: IconButton(icon: const Icon(Icons.refresh), onPressed: _refresh,
               tooltip: MaterialLocalizations.of(context).refreshIndicatorSemanticLabel),
         )),
         Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(
@@ -74,8 +81,8 @@ class _DiningActivityState extends State<DiningActivity> {
             Text(ar ? 'عدد الطلبات المكتملة حسب يوم الطلب' : 'Completed orders by order date'),
             const SizedBox(height: 12),
             SizedBox(height: 68, width: double.infinity, child: CustomPaint(
-              painter: _ActivityLine(data.counts, peak, theme.colorScheme.primary, theme.colorScheme.secondary, ar))),
-            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              painter: _ActivityLine(data.counts, peak, theme.colorScheme.primary, theme.colorScheme.secondary))),
+            Row(textDirection: TextDirection.ltr, crossAxisAlignment: CrossAxisAlignment.end, children: [
               for (var i = 0; i < 7; i++) Expanded(child: Column(children: [
                 Text(l.orders.count(data.counts[i])),
                 Text(MaterialLocalizations.of(context).formatDecimal(
@@ -90,18 +97,17 @@ class _DiningActivityState extends State<DiningActivity> {
 }
 
 class _ActivityLine extends CustomPainter {
-  const _ActivityLine(this.counts, this.peak, this.color, this.accent, this.rtl);
+  const _ActivityLine(this.counts, this.peak, this.color, this.accent);
   final List<int> counts;
   final int peak;
   final Color color, accent;
-  final bool rtl;
 
   @override
   void paint(Canvas canvas, Size size) {
     final path = Path();
     Offset? previous;
     for (var i = 0; i < counts.length; i++) {
-      final x = (rtl ? counts.length - 1 - i : i) + .5;
+      final x = i + .5;
       final point = Offset(x * size.width / counts.length,
           size.height - 6 - (peak == 0 ? 0 : counts[i] / peak * (size.height - 12)));
       if (previous == null) {
@@ -117,6 +123,6 @@ class _ActivityLine extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ActivityLine old) => counts != old.counts || rtl != old.rtl ||
+  bool shouldRepaint(_ActivityLine old) => counts != old.counts ||
       color != old.color || accent != old.accent;
 }

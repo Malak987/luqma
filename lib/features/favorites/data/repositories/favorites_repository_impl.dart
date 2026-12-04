@@ -119,6 +119,9 @@ class FavoritesRepositoryImpl implements FavoritesRepository {
         'compareAtPrice': item.compareAtPrice,
         'isAvailable': item.isAvailable,
         'addedAt': item.addedAt,
+        if (item.storeId != null) 'storeId': item.storeId,
+        if (item.storeNameAr != null) 'storeNameAr': item.storeNameAr,
+        if (item.storeNameEn != null) 'storeNameEn': item.storeNameEn,
       };
 
   @override

@@ -60,7 +60,7 @@ class CachedStoreMenuRepository
     final pending = _categoryRequests[key];
     if (pending != null) return pending;
     final future = _remote.getActiveCategories(storeId).then((value) {
-      if (value.any((x) => x.storeId.toLowerCase() != key))
+      if (key.isNotEmpty && value.any((x) => x.storeId.toLowerCase() != key))
         throw const FailureException(Failure(FailureCode.unknown));
       final active = <String, MenuCategory>{
         for (final category in value)

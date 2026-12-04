@@ -21,7 +21,7 @@ class StoreMenuRemoteDataSourceImpl implements StoreMenuRemoteDataSource {
   @override
   Future<List<MenuCategoryModel>> getActiveCategories(String storeId) => _get(
       ApiConstants.getAllMenuCategories,
-      {'storeId': storeId, 'onlyActive': true},
+      {if (storeId.isNotEmpty) 'storeId': storeId, 'onlyActive': true},
       (data) => MenuCategoryResponseModel.fromJson(data).items);
 
   @override
