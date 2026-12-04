@@ -113,7 +113,7 @@ class _AccountPageState extends State<AccountPage> {
         AppSemanticColors.light;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent),
-      child: ColoredBox(color: colors.background, child: content),
+      child: Material(color: colors.background, child: content),
     );
   }
 
