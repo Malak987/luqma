@@ -233,8 +233,13 @@ class _TabsListState extends State<_TabsList> {
       final media = MediaQuery.of(context);
       final reduceMotion =
           media.disableAnimations || media.accessibleNavigation;
-      Scrollable.ensureVisible(
-        pillContext,
+      final tabList = Scrollable.maybeOf(pillContext, axis: Axis.horizontal);
+      final pill = pillContext.findRenderObject();
+      if (tabList == null || pill == null || !pill.attached) return;
+      // The static Scrollable.ensureVisible walks ancestor scrollables.
+      // Revealing a pill inside the pinned header must only move its tab strip.
+      tabList.position.ensureVisible(
+        pill,
         alignment: .5,
         duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 220),
         curve: Curves.easeOut,

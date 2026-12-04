@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -9,6 +11,9 @@ import 'package:luqma_app/features/catalog/presentation/widgets/menu_category_ta
 import 'package:luqma_app/core/localization/app_localizations.dart';
 import 'package:luqma_app/core/theme/app_theme.dart';
 import 'package:luqma_app/features/catalog/presentation/pages/store_details_page.dart';
+
+import 'package:luqma_app/features/catalog/domain/entities/catalog_page.dart';
+import 'package:luqma_app/features/catalog/domain/entities/menu_item.dart';
 
 import '../../support/menu_fixtures.dart';
 import '../../support/cart_test_provider.dart';
@@ -54,6 +59,69 @@ void main() {
       }
     }
   }
+
+  testWidgets('appending menu items and revealing their tab preserves vertical scroll',
+      (tester) async {
+    final nextPage = Completer<CatalogPage<MenuItem>>();
+    final repository = FakeMenuRepository()
+      ..categories = [
+        menuCategory(),
+        menuCategory(id: otherMenuCategoryId, order: 2, nameEn: 'Sides'),
+      ]
+      ..onItems = (query) async {
+        if (query.filters.saleOnly) return menuPage();
+        if (query.pageNumber == 2) return nextPage.future;
+        return menuPage(
+          items: [
+            for (var index = 0; index < 12; index++)
+              menuItem(id: 'first-$index', compare: 25),
+          ],
+          pages: 2,
+          count: 20,
+          next: true,
+        );
+      };
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('en'),
+      theme: AppTheme.light,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: withMenu(StoreDetailsPage(store: store()), repository: repository),
+    ));
+    await tester.pumpAndSettle();
+    final scroll = tester.widget<CustomScrollView>(
+      find.byKey(const PageStorageKey('store_details_scroll')),
+    ).controller!.position;
+
+    scroll.jumpTo(scroll.maxScrollExtent - 180);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(repository.queries.where((query) => query.pageNumber == 2), hasLength(1));
+    final beforeAppend = scroll.pixels;
+    nextPage.complete(menuPage(
+      number: 2,
+      pages: 2,
+      count: 20,
+      previous: true,
+      items: [
+        for (var index = 0; index < 8; index++)
+          menuItem(id: 'second-$index', category: otherMenuCategoryId, compare: 25),
+      ],
+    ));
+    await tester.pumpAndSettle();
+    expect(scroll.pixels, closeTo(beforeAppend, 1));
+
+    final tabs = tester.widget<MenuCategoryTabs>(find.byType(MenuCategoryTabs));
+    final heading = tabs.sections
+        .sectionKey(otherMenuCategoryId, segment: 'second-0').currentContext!;
+    final box = heading.findRenderObject()! as RenderBox;
+    final nextOffset = scroll.pixels + box.localToGlobal(Offset.zero).dy -
+        MenuCategoryTabsDelegate.barHeight + 20;
+    scroll.jumpTo(nextOffset);
+    await tester.pumpAndSettle();
+    expect(tabs.sections.active.value, otherMenuCategoryId);
+    expect(scroll.pixels, closeTo(nextOffset, 1));
+  });
 
   testWidgets('optional phone/category metadata comes from the snapshot',
       (tester) async {
@@ -104,13 +172,13 @@ void main() {
 
 // Preserve all snapshot/header assertions while supplying the newly authorized
 // route-scoped menu dependency. No Store/GetById dependency exists.
-Widget withMenu(Widget child) {
-  final repository = FakeMenuRepository();
+Widget withMenu(Widget child, {FakeMenuRepository? repository}) {
+  final menuRepository = repository ?? FakeMenuRepository();
   return withTestCart(BlocProvider<StoreMenuCubit>(
     create: (_) => StoreMenuCubit(
         storeId: storeId,
-        getCategories: GetActiveMenuCategoriesUseCase(repository),
-        getItems: GetMenuItemsUseCase(repository),
+        getCategories: GetActiveMenuCategoriesUseCase(menuRepository),
+        getItems: GetMenuItemsUseCase(menuRepository),
         paging: const CatalogPaging()),
     child: child,
   ));
