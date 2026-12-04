@@ -42,6 +42,14 @@ void main() {
     await tester.scrollUntilVisible(find.text(l.cart.total), 180);
     expect(find.text(l.cart.total), findsOneWidget);
     expect(find.textContaining('إضافة للصنف'), findsOneWidget);
+    final disclosure = find.text(l.orders.receipt);
+    await tester.ensureVisible(disclosure);
+    await tester.tap(disclosure);
+    await tester.pump();
+    expect(find.text(l.cart.total), findsNothing);
+    await tester.tap(disclosure);
+    await tester.pump();
+    expect(find.text(l.cart.total), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

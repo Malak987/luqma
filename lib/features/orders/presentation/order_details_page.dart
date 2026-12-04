@@ -250,41 +250,36 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
     final l = AppLocalizations.of(context);
     final address = widget.requestedAddress;
     final date = order.createdDateTime?.toLocal();
-    return TrackingSurface(
-      padding: EdgeInsets.zero,
-      child: ExpansionTile(
-        key: const PageStorageKey('order-receipt'),
-        leading: const Icon(Icons.receipt_long_outlined),
-        title: Text(l.orders.receipt),
-        subtitle: date == null ? null : Text(MaterialLocalizations.of(context).formatFullDate(date)),
-        childrenPadding: const EdgeInsets.symmetric(horizontal: 12),
-        children: [
-          if (address != null) ...[
-            Text(l.orders.requestedAddress),
-            Text([address.title, address.city, address.district, address.details]
-                .where((s) => s.isNotEmpty).join(' · ')),
-            if (order.addressId != address.id) Text(l.orders.unconfirmedAddress),
-          ],
-          if (order.addressId != null && order.addressId != address?.id)
-            _ReceiptText(label: l.orders.address, value: order.addressId!),
-          if (order.notes?.isNotEmpty == true)
-            _ReceiptText(label: l.cart.additionalDetails, value: order.notes!),
-          for (final item in order.items) _Line(item, imageUrl: _imageFor(item)),
-          const Divider(),
-          for (final row in [
-            (l.cart.subTotal, order.subTotal), (l.cart.deliveryShipping, order.deliveryFee),
-            (l.cart.total, order.totalAmount),
-          ]) Padding(
-            padding: const EdgeInsets.symmetric(vertical: 5),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(child: Text(row.$1)),
-              const SizedBox(width: 10),
-              Expanded(child: Text(row.$2 == null ? l.orders.unknown : l.cart.amount(row.$2!),
-                textAlign: TextAlign.end, style: Theme.of(context).textTheme.titleSmall)),
-            ]),
-          ),
+    return _ReceiptPanel(
+      key: ValueKey(order.id),
+      title: l.orders.receipt,
+      date: date == null ? null : MaterialLocalizations.of(context).formatFullDate(date),
+      children: [
+        if (address != null) ...[
+          Text(l.orders.requestedAddress),
+          Text([address.title, address.city, address.district, address.details]
+              .where((s) => s.isNotEmpty).join(' · ')),
+          if (order.addressId != address.id) Text(l.orders.unconfirmedAddress),
         ],
-      ),
+        if (order.addressId != null && order.addressId != address?.id)
+          _ReceiptText(label: l.orders.address, value: order.addressId!),
+        if (order.notes?.isNotEmpty == true)
+          _ReceiptText(label: l.cart.additionalDetails, value: order.notes!),
+        for (final item in order.items) _Line(item, imageUrl: _imageFor(item)),
+        const Divider(),
+        for (final row in [
+          (l.cart.subTotal, order.subTotal), (l.cart.deliveryShipping, order.deliveryFee),
+          (l.cart.total, order.totalAmount),
+        ]) Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: Text(row.$1)),
+            const SizedBox(width: 10),
+            Expanded(child: Text(row.$2 == null ? l.orders.unknown : l.cart.amount(row.$2!),
+              textAlign: TextAlign.end, style: Theme.of(context).textTheme.titleSmall)),
+          ]),
+        ),
+      ],
     );
   }
 }
@@ -391,6 +386,49 @@ class _StoreBanner extends StatelessWidget {
   }
 }
 
+class _ReceiptPanel extends StatefulWidget {
+  const _ReceiptPanel({
+    required this.title,
+    required this.children,
+    this.date,
+    super.key,
+  });
+
+  final String title;
+  final String? date;
+  final List<Widget> children;
+
+  @override
+  State<_ReceiptPanel> createState() => _ReceiptPanelState();
+}
+
+class _ReceiptPanelState extends State<_ReceiptPanel> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) => TrackingSurface(
+    padding: EdgeInsets.zero,
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Semantics(expanded: _expanded, child: ListTile(
+        leading: const Icon(Icons.receipt_long_outlined),
+        title: Text(widget.title),
+        subtitle: widget.date == null ? null : Text(widget.date!),
+        trailing: Icon(_expanded ? Icons.expand_less : Icons.expand_more),
+        onTap: () => setState(() {
+          _expanded = !_expanded;
+        }),
+      )),
+      if (_expanded) Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: widget.children,
+        ),
+      ),
+    ]),
+  );
+}
+
 class _ReceiptText extends StatelessWidget {
   const _ReceiptText({required this.label, required this.value});
   final String label, value;
@@ -399,7 +437,10 @@ class _ReceiptText extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 6),
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(label, style: Theme.of(context).textTheme.titleSmall),
-      SelectableText(value),
+      InkWell(
+        onLongPress: () => Clipboard.setData(ClipboardData(text: value)),
+        child: Text(value),
+      ),
     ]),
   );
 }

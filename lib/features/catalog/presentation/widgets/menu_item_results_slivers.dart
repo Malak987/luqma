@@ -126,29 +126,28 @@ class _MenuItemResultsSliverState extends State<MenuItemResultsSliver> {
                 key: ValueKey(id),
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (startsSection)
-                    KeyedSubtree(
-                      key: widget.sections.sectionKey(category, segment: id),
-                      child: showHeader
-                          ? Padding(
-                              padding: const EdgeInsets.only(
-                                  top: AppSpacing.lg, bottom: AppSpacing.xs),
-                              child: Semantics(
-                                header: true,
-                                child: Text(
-                                  arabic ? item.menuCategoryNameAr : item.menuCategoryNameEn,
-                                  style: theme.textTheme.headlineSmall?.copyWith(
-                                      color: colors.bodyText, fontWeight: FontWeight.w800),
+                  MenuSectionAnchor(
+                    key: ValueKey('menu_section_$category/$id'),
+                    sections: widget.sections,
+                    categoryId: category,
+                    sectionStart: startsSection,
+                    child: !startsSection
+                        ? Divider(height: 1, color: colors.divider)
+                        : showHeader
+                            ? Padding(
+                                padding: const EdgeInsets.only(
+                                    top: AppSpacing.lg, bottom: AppSpacing.xs),
+                                child: Semantics(
+                                  header: true,
+                                  child: Text(
+                                    arabic ? item.menuCategoryNameAr : item.menuCategoryNameEn,
+                                    style: theme.textTheme.headlineSmall?.copyWith(
+                                        color: colors.bodyText, fontWeight: FontWeight.w800),
+                                  ),
                                 ),
-                              ),
-                            )
-                          : const SizedBox(height: AppSpacing.xs),
-                    )
-                  else
-                    Divider(
-                      key: widget.sections.sectionKey(category, segment: id, sectionStart: false),
-                      height: 1, color: colors.divider,
-                    ),
+                              )
+                            : const SizedBox(height: AppSpacing.xs),
+                  ),
                   _tileFor(id),
                 ],
               );

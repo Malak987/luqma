@@ -117,8 +117,9 @@ void main() {
     expect(find.text('Duplicate'), findsNothing);
 
     final tabs = tester.widget<MenuCategoryTabs>(find.byType(MenuCategoryTabs));
-    final heading = tabs.sections
-        .sectionKey(otherMenuCategoryId, segment: 'second-0').currentContext!;
+    final heading = tester.element(find.byKey(
+      const ValueKey('menu_section_$otherMenuCategoryId/second-0'),
+    ));
     final box = heading.findRenderObject()! as RenderBox;
     final nextOffset = scroll.pixels + box.localToGlobal(Offset.zero).dy -
         MenuCategoryTabsDelegate.barHeight + 20;

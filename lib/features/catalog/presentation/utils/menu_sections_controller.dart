@@ -8,7 +8,7 @@ import 'package:flutter/rendering.dart' show ScrollDirection;
 /// It exposes two tiny notifiers, so only the widgets that care (the tabs and
 /// the status bar style) rebuild while the page scrolls.
 class MenuSectionsController {
-  final _sectionKeys = <(String, String?, bool), GlobalKey>{};
+  final _anchors = <_MenuSectionAnchorState>{};
 
   /// Put on the pinned bar so we can tell when it is stuck to the top.
   final GlobalKey barKey = GlobalKey(debugLabel: 'menu_tabs_bar');
@@ -25,14 +25,10 @@ class MenuSectionsController {
   // would hand the capsule back to the section before it.
   bool _sticky = false;
 
-  GlobalKey sectionKey(String categoryId, {String? segment, bool sectionStart = true}) =>
-      _sectionKeys.putIfAbsent((categoryId.toLowerCase(), segment, sectionStart),
-          () => GlobalKey(debugLabel: 'menu_section_$categoryId/$segment'));
-
   BuildContext? _sectionContext(String categoryId) {
-    for (final entry in _sectionKeys.entries) {
-      if (entry.key.$1 == categoryId && entry.key.$3 && entry.value.currentContext != null) {
-        return entry.value.currentContext;
+    for (final anchor in _anchors) {
+      if (anchor.widget.categoryId == categoryId && anchor.widget.sectionStart) {
+        return anchor.context;
       }
     }
     return null;
@@ -60,12 +56,12 @@ class MenuSectionsController {
 
     String? best;
     var bestTop = double.negativeInfinity;
-    for (final entry in _sectionKeys.entries) {
-      final box = entry.value.currentContext?.findRenderObject();
+    for (final anchor in _anchors) {
+      final box = anchor.context.findRenderObject();
       if (box is! RenderBox || !box.attached) continue;
       final top = box.localToGlobal(Offset.zero).dy;
       if (top <= pinnedBottom + 12 && top > bestTop) {
-        best = entry.key.$1;
+        best = anchor.widget.categoryId;
         bestTop = top;
       }
     }
@@ -118,7 +114,59 @@ class MenuSectionsController {
   }
 
   void dispose() {
+    _anchors.clear();
     active.dispose();
     barPinned.dispose();
   }
+}
+
+/// Registers only mounted scroll anchors. Each list row keeps its local key,
+/// so Flutter never has to reparent an inactive row to follow the scroll.
+class MenuSectionAnchor extends StatefulWidget {
+  const MenuSectionAnchor({
+    required this.sections,
+    required this.categoryId,
+    required this.sectionStart,
+    required this.child,
+    super.key,
+  });
+
+  final MenuSectionsController sections;
+  final String categoryId;
+  final bool sectionStart;
+  final Widget child;
+
+  @override
+  State<MenuSectionAnchor> createState() => _MenuSectionAnchorState();
+}
+
+class _MenuSectionAnchorState extends State<MenuSectionAnchor> {
+  @override
+  void initState() {
+    super.initState();
+    widget.sections._anchors.add(this);
+  }
+
+  @override
+  void didUpdateWidget(covariant MenuSectionAnchor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.sections == widget.sections) return;
+    oldWidget.sections._anchors.remove(this);
+    widget.sections._anchors.add(this);
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    widget.sections._anchors.add(this);
+  }
+
+  @override
+  void deactivate() {
+    widget.sections._anchors.remove(this);
+    super.deactivate();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
