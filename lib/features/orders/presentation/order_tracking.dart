@@ -9,6 +9,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../address/domain/usecases/get_my_addresses_use_case.dart';
 import '../../catalog/data/datasources/google_store_route_distance.dart';
 import '../../catalog/domain/queries/store_query.dart';
+import '../../catalog/domain/entities/store.dart';
 import '../../catalog/domain/usecases/get_store_details_use_case.dart';
 import 'order_progress_map.dart';
 import 'order_tracking_cubit.dart';
@@ -184,6 +185,8 @@ class _DeliveryEstimate extends StatefulWidget {
 
 class _DeliveryEstimateState extends State<_DeliveryEstimate> {
   StoreRoadTrip? _trip;
+  Store? _store;
+  int? _storeMinutes;
   DateTime? _updatedAt;
   (StoreOrigin, StoreOrigin)? _points;
   bool _loading = false;
@@ -194,24 +197,31 @@ class _DeliveryEstimateState extends State<_DeliveryEstimate> {
     unawaited(_refresh());
   }
 
-  Future<(StoreOrigin, StoreOrigin)?> _loadPoints() async {
+  Future<(StoreOrigin, StoreOrigin)?> _loadPoints(Store store) async {
     final addresses = await sl<GetMyAddressesUseCase>()();
     final id = widget.addressId!.toLowerCase();
     final address = addresses.where((entry) => entry.id.toLowerCase() == id).firstOrNull;
     if (address == null || !mounted) return null;
     final destination = (latitude: address.latitude, longitude: address.longitude);
     if (!isValidStoreOrigin(destination)) return null;
-    final store = (await sl<GetStoreDetailsUseCase>()(widget.storeId!)).store;
     if (!store.hasUsableCoordinates) return null;
     return ((latitude: store.latitude!, longitude: store.longitude!), destination);
   }
 
   Future<void> _refresh() async {
-    if (_loading || widget.storeId == null || widget.addressId == null ||
-        !sl.isRegistered<GoogleStoreRouteDistance>()) return;
+    if (_loading || widget.storeId == null || !sl.isRegistered<GetStoreDetailsUseCase>()) return;
     _loading = true;
     try {
-      final points = _points ??= await _loadPoints();
+      final store = _store ??= (await sl<GetStoreDetailsUseCase>()(widget.storeId!)).store;
+      if (!mounted) return;
+      final minutes = store.deliveryTimeMinutes;
+      if (minutes != null && minutes > 0 && minutes != _storeMinutes) {
+        setState(() {
+          _storeMinutes = minutes;
+        });
+      }
+      if (widget.addressId == null || !sl.isRegistered<GoogleStoreRouteDistance>()) return;
+      final points = _points ??= await _loadPoints(store);
       if (points == null || !mounted) return;
       final trip = await sl<GoogleStoreRouteDistance>().roadTrip(points.$1, points.$2);
       if (!mounted || trip == null) return;
@@ -243,16 +253,19 @@ class _DeliveryEstimateState extends State<_DeliveryEstimate> {
     final arrival = eta != null && eta.isAfter(DateTime.now())
         ? MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(eta))
         : null;
-    final minutes = trip == null ? null : l.orders.count((trip.duration.inSeconds / 60).ceil());
+    final estimateMinutes = trip == null ? _storeMinutes : (trip.duration.inSeconds / 60).ceil();
+    final minutes = estimateMinutes == null ? null : l.orders.count(estimateMinutes);
+    final label = trip != null
+        ? (l.orders.ar ? 'مدة الطريق المقدّرة' : 'Estimated drive time')
+        : minutes != null
+            ? (l.orders.ar ? 'المدة المقدّرة من المطعم' : 'Restaurant delivery estimate')
+            : (l.orders.ar ? 'وقت الوصول غير متاح حاليًا' : 'Arrival time is currently unavailable');
     return BlocListener<OrderTrackingCubit, OrderTrackingSnapshot>(
       listenWhen: (before, after) => before.refreshCount != after.refreshCount,
       listener: (_, __) => unawaited(_refresh()),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(trip == null
-            ? (l.orders.ar ? 'وقت الوصول غير متاح حاليًا' : 'Arrival time is currently unavailable')
-            : (l.orders.ar ? 'مدة الطريق المقدّرة' : 'Estimated drive time'),
-          style: theme.textTheme.bodySmall?.copyWith(color: colors.mutedText)),
-        if (trip != null) ...[
+        Text(label, style: theme.textTheme.bodySmall?.copyWith(color: colors.mutedText)),
+        if (minutes != null) ...[
           const SizedBox(height: 6),
           DecoratedBox(decoration: BoxDecoration(color: colors.iconSurface,
               borderRadius: BorderRadius.circular(12)),
@@ -265,7 +278,7 @@ class _DeliveryEstimateState extends State<_DeliveryEstimate> {
               ]),
             )),
           const SizedBox(height: 4),
-          Text(l.catalog.distanceKm(trip.distanceMeters / 1000),
+          if (trip != null) Text(l.catalog.distanceKm(trip.distanceMeters / 1000),
             style: theme.textTheme.bodySmall?.copyWith(color: colors.mutedText)),
           if (arrival != null)
             Text(l.orders.ar ? 'الوصول المتوقع حوالي $arrival' : 'Estimated arrival around $arrival',

@@ -47,6 +47,7 @@ class FavoritesPage extends StatelessWidget {
               previous.status != current.status ||
               !listEquals(previous.items, current.items) ||
               previous.totalCount != current.totalCount ||
+              !setEquals(previous.favoriteIds, current.favoriteIds) ||
               previous.loadingMore != current.loadingMore ||
               previous.nextPageFailure != current.nextPageFailure ||
               previous.hasNextPage != current.hasNextPage ||
@@ -185,7 +186,7 @@ class FavoritesPageContent extends StatelessWidget {
             ),
           ),
           SliverToBoxAdapter(child: _FavoriteSuggestions(
-            favorites: state.items, onBrowse: onBrowseRestaurants,
+            favorites: state.items, favoriteIds: state.favoriteIds, onBrowse: onBrowseRestaurants,
           )),
           const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xl)),
         ],
@@ -450,7 +451,8 @@ class _DishPhoto extends StatelessWidget {
 }
 
 class _FavoriteSuggestions extends StatefulWidget {
-  const _FavoriteSuggestions({required this.favorites, this.onBrowse});
+  const _FavoriteSuggestions({required this.favorites, required this.favoriteIds, this.onBrowse});
+  final Set<String> favoriteIds;
   final List<FavoriteMenuItem> favorites;
   final VoidCallback? onBrowse;
 
@@ -473,11 +475,29 @@ class _FavoriteSuggestionsState extends State<_FavoriteSuggestions> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final colors = Theme.of(context).extension<AppSemanticColors>() ?? AppSemanticColors.light;
-    final favoriteIds = widget.favorites.map((item) => item.menuItemId.toLowerCase()).toSet();
     return FutureBuilder<List<MenuItem>>(future: _suggestions, builder: (context, snapshot) {
-      final items = (snapshot.data ?? const <MenuItem>[])
-          .where((item) => item.isActive && !favoriteIds.contains(item.id.toLowerCase()))
-          .take(6).toList();
+      final ids = {
+        ...widget.favoriteIds,
+        for (final item in widget.favorites) item.menuItemId.trim().toLowerCase(),
+      };
+      String normalize(String name) =>
+          name.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+      final arabicNames = {for (final item in widget.favorites) normalize(item.nameAr)};
+      final englishNames = {for (final item in widget.favorites) normalize(item.nameEn)};
+      final items = <MenuItem>[];
+      for (final item in snapshot.data ?? const <MenuItem>[]) {
+        final id = item.id.trim().toLowerCase();
+        final ar = normalize(item.nameAr);
+        final en = normalize(item.nameEn);
+        if (!item.isActive || ids.contains(id) ||
+            (ar.isNotEmpty && arabicNames.contains(ar)) ||
+            (en.isNotEmpty && englishNames.contains(en))) continue;
+        ids.add(id);
+        arabicNames.add(ar);
+        englishNames.add(en);
+        items.add(item);
+        if (items.length == 6) break;
+      }
       if (items.isEmpty) return const SizedBox.shrink();
       return Padding(padding: const EdgeInsets.only(top: 12), child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch, children: [

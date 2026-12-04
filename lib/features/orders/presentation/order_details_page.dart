@@ -266,16 +266,23 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
             if (order.addressId != address.id) Text(l.orders.unconfirmedAddress),
           ],
           if (order.addressId != null && order.addressId != address?.id)
-            ListTile(title: Text(l.orders.address), subtitle: SelectableText(order.addressId!)),
+            _ReceiptText(label: l.orders.address, value: order.addressId!),
           if (order.notes?.isNotEmpty == true)
-            ListTile(title: Text(l.cart.additionalDetails), subtitle: Text(order.notes!)),
+            _ReceiptText(label: l.cart.additionalDetails, value: order.notes!),
           for (final item in order.items) _Line(item, imageUrl: _imageFor(item)),
           const Divider(),
           for (final row in [
             (l.cart.subTotal, order.subTotal), (l.cart.deliveryShipping, order.deliveryFee),
             (l.cart.total, order.totalAmount),
-          ]) ListTile(contentPadding: EdgeInsets.zero, title: Text(row.$1),
-            trailing: Text(row.$2 == null ? l.orders.unknown : l.cart.amount(row.$2!))),
+          ]) Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: Text(row.$1)),
+              const SizedBox(width: 10),
+              Expanded(child: Text(row.$2 == null ? l.orders.unknown : l.cart.amount(row.$2!),
+                textAlign: TextAlign.end, style: Theme.of(context).textTheme.titleSmall)),
+            ]),
+          ),
         ],
       ),
     );
@@ -346,29 +353,55 @@ class _StoreBanner extends StatelessWidget {
     return FutureBuilder<Store?>(future: store, builder: (context, result) {
       final store = result.data;
       final cuisines = store?.cuisines.map((item) => item.localizedName(ar)).whereType<String>().take(3).join(' · ');
-      return TrackingSurface(padding: EdgeInsets.zero, child: Row(children: [
-        const SizedBox(width: 10),
-        _OrderPhoto(url: store?.iconUrl, icon: Icons.storefront),
-        const SizedBox(width: 8),
-        Expanded(child: Padding(padding: const EdgeInsets.symmetric(vertical: 9), child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(name ?? (ar ? store?.nameAr : store?.nameEn) ?? l.orders.unknown,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-            if (cuisines?.isNotEmpty == true)
-              Text(cuisines!, maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall),
-          ],
-        ))),
-        if (store?.coverImageUrl case final cover?)
-          ClipRRect(
-            borderRadius: const BorderRadiusDirectional.horizontal(start: Radius.circular(26)),
-            child: SizedBox(width: 88, height: 76, child: AppNetworkImage(
-              url: cover, placeholder: const SizedBox.shrink(),
-            )),
+      final cover = store?.coverImageUrl;
+      return TrackingSurface(
+        padding: EdgeInsets.zero,
+        color: AppSemanticColors.light.primary,
+        child: Stack(children: [
+          if (cover != null) PositionedDirectional(
+            top: 0, bottom: 0, end: 0, width: 138,
+            child: ShaderMask(
+              shaderCallback: (bounds) => LinearGradient(
+                begin: AlignmentDirectional.centerStart.resolve(Directionality.of(context)),
+                end: AlignmentDirectional.centerEnd.resolve(Directionality.of(context)),
+                colors: const [Colors.transparent, Colors.white],
+                stops: const [0, .82],
+              ).createShader(bounds),
+              blendMode: BlendMode.dstIn,
+              child: AppNetworkImage(url: cover, placeholder: const SizedBox.shrink()),
+            ),
           ),
-      ]));
+          Padding(padding: EdgeInsetsDirectional.fromSTEB(12, 14, cover == null ? 12 : 80, 14),
+            child: Row(children: [
+              _OrderPhoto(url: store?.iconUrl, icon: Icons.storefront),
+              const SizedBox(width: 10),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(name ?? (ar ? store?.nameAr : store?.nameEn) ?? l.orders.unknown,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800, color: Colors.white)),
+                if (cuisines?.isNotEmpty == true)
+                  Text(cuisines!, maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: const Color(0xfff6e6d2))),
+              ])),
+            ]),
+          ),
+        ]),
+      );
     });
   }
+}
+
+class _ReceiptText extends StatelessWidget {
+  const _ReceiptText({required this.label, required this.value});
+  final String label, value;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(label, style: Theme.of(context).textTheme.titleSmall),
+      SelectableText(value),
+    ]),
+  );
 }
 
 class _Line extends StatelessWidget {
@@ -381,16 +414,26 @@ class _Line extends StatelessWidget {
     final ar = l.orders.ar;
     String? name(String? a, String? e) => (ar ? a : e) ?? a ?? e;
     final option = name(item.optionNameAr, item.optionNameEn) ?? item.menuItemOptionId;
-    return ListTile(contentPadding: EdgeInsets.zero,
-      leading: _OrderPhoto(url: imageUrl, icon: Icons.restaurant),
-      title: Text('${l.orders.count(item.quantity)} × ${name(item.nameAr, item.nameEn) ?? item.menuItemId ?? l.orders.unknown}'),
-      subtitle: Text([
-        if (item.unitPrice != null) '${l.cart.unitPrice} · ${l.cart.amount(item.unitPrice!)}',
-        if (option != null) [option, if (item.optionPrice != null) l.cart.amount(item.optionPrice!)].join(' · '),
-        for (final addon in item.addons)
-          [name(addon.nameAr, addon.nameEn) ?? addon.id ?? l.cart.addons, if (addon.price != null) l.cart.amount(addon.price!)].join(' · '),
-        if (item.lineTotal != null) '${l.cart.lineTotal} · ${l.cart.amount(item.lineTotal!)}',
-      ].join('\n')),
+    final metadata = [
+      if (item.unitPrice != null) '${l.cart.unitPrice} · ${l.cart.amount(item.unitPrice!)}',
+      if (option != null) [
+        option, if (item.optionPrice != null) l.cart.amount(item.optionPrice!),
+      ].join(' · '),
+      for (final addon in item.addons)
+        [name(addon.nameAr, addon.nameEn) ?? addon.id ?? l.cart.addons,
+          if (addon.price != null) l.cart.amount(addon.price!)].join(' · '),
+      if (item.lineTotal != null) '${l.cart.lineTotal} · ${l.cart.amount(item.lineTotal!)}',
+    ];
+    return Padding(padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _OrderPhoto(url: imageUrl, icon: Icons.restaurant),
+        const SizedBox(width: 10),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${l.orders.count(item.quantity)} × ${name(item.nameAr, item.nameEn) ?? item.menuItemId ?? l.orders.unknown}',
+              style: Theme.of(context).textTheme.titleSmall),
+          for (final text in metadata) Text(text, style: Theme.of(context).textTheme.bodySmall),
+        ])),
+      ]),
     );
   }
 }

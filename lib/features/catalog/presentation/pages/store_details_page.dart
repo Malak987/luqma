@@ -113,12 +113,9 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
     return media.disableAnimations || media.accessibleNavigation;
   }
 
-  /// One scroll listener: it only does cheap work. The tabs and the status bar
-  /// rebuild through their own notifiers, never the whole page.
-  void _onScroll() {
-    _scheduleNextPageCheck();
-    _sections.update(_scrollController, pinnedBottom: _pinnedBottom);
-  }
+  /// Coalesce scroll ticks and page arrivals so the tab highlight reads the
+  /// latest laid-out rows once per frame.
+  void _onScroll() => _scheduleNextPageCheck();
 
   /// Tab tap: scroll to that section when it is already on the page, else ask
   /// the menu for that category alone (the section may not be loaded yet).
@@ -154,7 +151,9 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
     _nextPageCheckScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _nextPageCheckScheduled = false;
-      if (mounted) _maybeLoadNextPage();
+      if (!mounted) return;
+      _sections.update(_scrollController, pinnedBottom: _pinnedBottom);
+      _maybeLoadNextPage();
     });
     WidgetsBinding.instance.ensureVisualUpdate();
   }
