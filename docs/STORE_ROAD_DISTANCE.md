@@ -18,7 +18,9 @@ For order tracking, the adapter also returns a parallel `durationSeconds` array
 from Google's traffic-aware driving duration. Deploy the updated adapter before
 testing delivery times. Older adapters that only return distances still support
 catalog filtering. The customer screen requests travel time at Ready or On the
-way, using the store and the order's confirmed address ID. While tracking a
+way, using the store and the order's confirmed address ID. The estimate card
+shows the road distance and traffic-aware drive time from the same route.
+Both values are required before showing an estimate. While tracking a
 transition to Ready, the screen can estimate arrival from the time it first
 observed that transition. The orders contract has no authoritative Ready
 timestamp or courier coordinates. Reopening the screen therefore shows the

@@ -43,7 +43,7 @@ class StoreDetailsPage extends StatefulWidget {
 class _StoreDetailsPageState extends State<StoreDetailsPage> {
   final ScrollController _scrollController = ScrollController();
   final MenuSectionsController _sections = MenuSectionsController();
-  bool _suppressReveal = false;
+  bool _nextPageCheckScheduled = false;
   final GlobalKey _productsAnchor = GlobalKey(
     debugLabel: 'store_products_anchor',
   );
@@ -116,7 +116,7 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
   /// One scroll listener: it only does cheap work. The tabs and the status bar
   /// rebuild through their own notifiers, never the whole page.
   void _onScroll() {
-    _maybeLoadNextPage();
+    _scheduleNextPageCheck();
     _sections.update(_scrollController, pinnedBottom: _pinnedBottom);
   }
 
@@ -133,19 +133,30 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
       }
     }
     if (!mounted) return;
+    final before = menu.state.filters.menuCategoryId;
     unawaited(menu.selectCategory(id));
+    if (menu.state.filters.menuCategoryId != before) _revealProducts();
     unawaited(menu.refreshCategoriesSilently());
   }
 
   Future<void> _selectAll() async {
     final menu = context.read<StoreMenuCubit>();
     final filters = menu.state.filters;
-    if (filters.menuCategoryId != null) _suppressReveal = true;
     if (filters.menuCategoryId != null || filters.saleOnly) {
       unawaited(menu.selectAllProducts());
     }
     unawaited(menu.refreshCategoriesSilently());
     await _sections.scrollToTop(_scrollController, animate: !_reduceMotion);
+  }
+
+  void _scheduleNextPageCheck() {
+    if (_nextPageCheckScheduled) return;
+    _nextPageCheckScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _nextPageCheckScheduled = false;
+      if (mounted) _maybeLoadNextPage();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   void _maybeLoadNextPage() {
@@ -182,6 +193,7 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
         ).whenComplete(() {
           if (mounted && generation == _revealGeneration) {
             _revealingProducts = false;
+            _scheduleNextPageCheck();
           }
         }),
       );
@@ -341,21 +353,8 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
               // after every new page check again whether more is needed.
               listenWhen: (before, after) =>
                   !identical(before.products.items, after.products.items) ||
-                  before.products.nextPageFailure != after.products.nextPageFailure,
-              listener: (_, __) =>
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted) _maybeLoadNextPage();
-              }),
-              child: BlocListener<StoreMenuCubit, StoreMenuState>(
-              listenWhen: (before, after) =>
-                  before.filters.menuCategoryId != after.filters.menuCategoryId,
-              listener: (_, __) {
-                if (_suppressReveal) {
-                  _suppressReveal = false;
-                  return;
-                }
-                _revealProducts();
-              },
+                  before.products.pageNumber != after.products.pageNumber,
+              listener: (_, __) => _scheduleNextPageCheck(),
               child: CustomScrollView(
                 key: const PageStorageKey('store_details_scroll'),
                 controller: _scrollController,
@@ -394,7 +393,7 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
                   const SliverToBoxAdapter(child: SizedBox(height: 104)),
                 ],
               ),
-            )),
+            ),
           ),
         ),
         PositionedDirectional(

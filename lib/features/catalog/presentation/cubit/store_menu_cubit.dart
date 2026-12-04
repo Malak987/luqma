@@ -332,7 +332,12 @@ class StoreMenuCubit extends Cubit<StoreMenuState> {
     try {
       final page = await _getItems(query);
       if (isClosed || generation != _productGeneration) return;
-      final items = _deduplicate([...current.items, ...page.items]);
+      final itemsById = <String, MenuItem>{...current.byId};
+      for (final item in page.items) {
+        // An overlapping page must not change a row already above the footer.
+        itemsById.putIfAbsent(item.id.toLowerCase(), () => item);
+      }
+      final items = itemsById.values.toList(growable: false);
       emit(state.copyWith(
           products: MenuItemListingState(
               status: items.isEmpty && !page.hasNextPage

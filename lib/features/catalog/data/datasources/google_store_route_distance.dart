@@ -4,6 +4,8 @@ import '../../../../core/error/failures.dart';
 import '../../domain/queries/store_query.dart';
 import '../../domain/repositories/store_route_distance.dart';
 
+typedef StoreRoadTrip = ({int distanceMeters, Duration duration});
+
 /// Calls Luqma's HTTPS adapter for Google Routes. The Google key stays server-side.
 class GoogleStoreRouteDistance implements StoreRouteDistance {
   GoogleStoreRouteDistance(this._dio, {required this.endpoint, required this.getToken});
@@ -46,12 +48,17 @@ class GoogleStoreRouteDistance implements StoreRouteDistance {
     return distances;
   }
 
-  Future<Duration?> travelTime(StoreOrigin store, StoreOrigin address) async {
+  Future<StoreRoadTrip?> roadTrip(StoreOrigin store, StoreOrigin address) async {
     final data = await _routes([store], address);
-    final seconds = data is Map ? data['durationSeconds'] : null;
-    if (seconds is! List || seconds.length != 1) return null;
-    final value = seconds.single;
-    return value is int && value >= 0 ? Duration(seconds: value) : null;
+    if (data is! Map) return null;
+    final distances = data['distanceMeters'];
+    final durations = data['durationSeconds'];
+    if (distances is! List || distances.length != 1 ||
+        durations is! List || durations.length != 1) return null;
+    final meters = distances.single;
+    final seconds = durations.single;
+    if (meters is! int || meters < 0 || seconds is! int || seconds < 0) return null;
+    return (distanceMeters: meters, duration: Duration(seconds: seconds));
   }
 
   Future<Object?> _routes(List<StoreOrigin> batch, StoreOrigin deliveryAddress) async {

@@ -98,18 +98,23 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
     expect(repository.queries.where((query) => query.pageNumber == 2), hasLength(1));
     final beforeAppend = scroll.pixels;
+    final firstPageAnchor = find.byKey(const ValueKey('menu_item_first-8'));
+    final rowBefore = tester.getTopLeft(firstPageAnchor).dy;
     nextPage.complete(menuPage(
       number: 2,
       pages: 2,
       count: 20,
       previous: true,
       items: [
+        menuItem(id: 'first-8', category: otherMenuCategoryId, nameEn: 'Duplicate'),
         for (var index = 0; index < 8; index++)
           menuItem(id: 'second-$index', category: otherMenuCategoryId, compare: 25),
       ],
     ));
     await tester.pumpAndSettle();
     expect(scroll.pixels, closeTo(beforeAppend, 1));
+    expect(tester.getTopLeft(firstPageAnchor).dy, closeTo(rowBefore, 1));
+    expect(find.text('Duplicate'), findsNothing);
 
     final tabs = tester.widget<MenuCategoryTabs>(find.byType(MenuCategoryTabs));
     final heading = tabs.sections

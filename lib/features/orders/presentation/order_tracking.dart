@@ -183,7 +183,7 @@ class _DeliveryEstimate extends StatefulWidget {
 }
 
 class _DeliveryEstimateState extends State<_DeliveryEstimate> {
-  Duration? _duration;
+  StoreRoadTrip? _trip;
   DateTime? _updatedAt;
   (StoreOrigin, StoreOrigin)? _points;
   bool _loading = false;
@@ -196,7 +196,8 @@ class _DeliveryEstimateState extends State<_DeliveryEstimate> {
 
   Future<(StoreOrigin, StoreOrigin)?> _loadPoints() async {
     final addresses = await sl<GetMyAddressesUseCase>()();
-    final address = addresses.where((entry) => entry.id == widget.addressId).firstOrNull;
+    final id = widget.addressId!.toLowerCase();
+    final address = addresses.where((entry) => entry.id.toLowerCase() == id).firstOrNull;
     if (address == null || !mounted) return null;
     final destination = (latitude: address.latitude, longitude: address.longitude);
     if (!isValidStoreOrigin(destination)) return null;
@@ -212,15 +213,15 @@ class _DeliveryEstimateState extends State<_DeliveryEstimate> {
     try {
       final points = _points ??= await _loadPoints();
       if (points == null || !mounted) return;
-      final duration = await sl<GoogleStoreRouteDistance>().travelTime(points.$1, points.$2);
-      if (!mounted || duration == null) return;
+      final trip = await sl<GoogleStoreRouteDistance>().roadTrip(points.$1, points.$2);
+      if (!mounted || trip == null) return;
       final now = DateTime.now();
-      final eta = widget.observedReady?.add(duration);
+      final eta = widget.observedReady?.add(trip.duration);
       final estimateExpired = eta != null &&
           _updatedAt?.isBefore(eta) == true && !now.isBefore(eta);
-      if (duration != _duration || estimateExpired) {
+      if (trip != _trip || estimateExpired) {
         setState(() {
-          _duration = duration;
+          _trip = trip;
           _updatedAt = now;
         });
       }
@@ -236,25 +237,22 @@ class _DeliveryEstimateState extends State<_DeliveryEstimate> {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final colors = theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
-    final duration = _duration;
+    final trip = _trip;
     final ready = widget.observedReady;
-    final eta = duration != null && ready != null ? ready.add(duration) : null;
-    String? estimate;
-    if (eta != null && eta.isAfter(DateTime.now())) {
-      estimate = MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(eta));
-    } else if (duration != null) {
-      final minutes = l.orders.count((duration.inSeconds / 60).ceil());
-      estimate = l.orders.ar ? '$minutes دقيقة من المطعم' : '$minutes min from the restaurant';
-    }
+    final eta = trip != null && ready != null ? ready.add(trip.duration) : null;
+    final arrival = eta != null && eta.isAfter(DateTime.now())
+        ? MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(eta))
+        : null;
+    final minutes = trip == null ? null : l.orders.count((trip.duration.inSeconds / 60).ceil());
     return BlocListener<OrderTrackingCubit, OrderTrackingSnapshot>(
       listenWhen: (before, after) => before.refreshCount != after.refreshCount,
       listener: (_, __) => unawaited(_refresh()),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(estimate == null
+        Text(trip == null
             ? (l.orders.ar ? 'وقت الوصول غير متاح حاليًا' : 'Arrival time is currently unavailable')
-            : (l.orders.ar ? 'تقدير وقت التوصيل' : 'Estimated delivery time'),
+            : (l.orders.ar ? 'مدة الطريق المقدّرة' : 'Estimated drive time'),
           style: theme.textTheme.bodySmall?.copyWith(color: colors.mutedText)),
-        if (estimate != null) ...[
+        if (trip != null) ...[
           const SizedBox(height: 6),
           DecoratedBox(decoration: BoxDecoration(color: colors.iconSurface,
               borderRadius: BorderRadius.circular(12)),
@@ -262,10 +260,16 @@ class _DeliveryEstimateState extends State<_DeliveryEstimate> {
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Icons.schedule, size: 16, color: colors.link),
                 const SizedBox(width: 5),
-                Flexible(child: Text(estimate, style: theme.textTheme.labelLarge?.copyWith(
+                Flexible(child: Text(l.orders.ar ? '$minutes دقيقة' : '$minutes min', style: theme.textTheme.labelLarge?.copyWith(
                   color: colors.headingText, fontWeight: FontWeight.w800))),
               ]),
             )),
+          const SizedBox(height: 4),
+          Text(l.catalog.distanceKm(trip.distanceMeters / 1000),
+            style: theme.textTheme.bodySmall?.copyWith(color: colors.mutedText)),
+          if (arrival != null)
+            Text(l.orders.ar ? 'الوصول المتوقع حوالي $arrival' : 'Estimated arrival around $arrival',
+              style: theme.textTheme.bodySmall?.copyWith(color: colors.mutedText)),
         ],
       ]),
     );

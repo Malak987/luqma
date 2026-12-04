@@ -101,69 +101,59 @@ class _MenuItemResultsSliverState extends State<MenuItemResultsSliver> {
           ),
         );
       }
-      // Keep the server's append order. Regrouping a later page into an
-      // earlier section inserts rows above the viewport during a scroll.
-      final sections = <List<MenuItem>>[];
-      for (final item in products.items) {
-        if (sections.isEmpty ||
-            sections.last.first.menuCategoryId.toLowerCase() !=
-                item.menuCategoryId.toLowerCase()) {
-          sections.add([]);
-        }
-        sections.last.add(item);
-      }
+      // Each product is its own lazy child. Appending a page preserves the
+      // keys and layout offsets of existing rows, even within one category.
+      final items = products.items;
       final showHeaders = state.filters.menuCategoryId == null;
-      final indices = <String, int>{};
-      for (final (index, items) in sections.indexed) {
-        indices[items.first.id.toLowerCase()] = index;
-      }
+      final indices = <String, int>{
+        for (final (index, item) in items.indexed) item.id.toLowerCase(): index,
+      };
+      final theme = Theme.of(context);
+      final arabic = AppLocalizations.of(context).locale.languageCode == 'ar';
       return SliverPadding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         sliver: SliverList(
           delegate: SliverChildBuilderDelegate(
             (context, index) {
-              final items = sections[index];
-              final first = items.first;
-              final sectionId = first.menuCategoryId.toLowerCase();
-              final isOffers = isOfferCategoryLabel(
-                  first.menuCategoryNameAr, first.menuCategoryNameEn);
-              final theme = Theme.of(context);
-              final arabic =
-                  AppLocalizations.of(context).locale.languageCode == 'ar';
+              final item = items[index];
+              final id = item.id.toLowerCase();
+              final category = item.menuCategoryId.toLowerCase();
+              final startsSection = index == 0 ||
+                  items[index - 1].menuCategoryId.toLowerCase() != category;
+              final showHeader = showHeaders && !isOfferCategoryLabel(
+                  item.menuCategoryNameAr, item.menuCategoryNameEn);
               return Column(
-                key: ValueKey(first.id.toLowerCase()),
+                key: ValueKey(id),
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // The GlobalKey sits on a tiny header box: its position is
-                  // where the section starts.
-                  KeyedSubtree(
-                    key: widget.sections.sectionKey(sectionId, segment: first.id.toLowerCase()),
-                    child: showHeaders && !isOffers
-                        ? Padding(
-                            padding: const EdgeInsets.only(
-                                top: AppSpacing.lg, bottom: AppSpacing.xs),
-                            child: Semantics(
-                              header: true,
-                              child: Text(
-                                arabic
-                                    ? first.menuCategoryNameAr
-                                    : first.menuCategoryNameEn,
-                                style: theme.textTheme.headlineSmall?.copyWith(
-                                    color: colors.bodyText,
-                                    fontWeight: FontWeight.w800),
+                  if (startsSection)
+                    KeyedSubtree(
+                      key: widget.sections.sectionKey(category, segment: id),
+                      child: showHeader
+                          ? Padding(
+                              padding: const EdgeInsets.only(
+                                  top: AppSpacing.lg, bottom: AppSpacing.xs),
+                              child: Semantics(
+                                header: true,
+                                child: Text(
+                                  arabic ? item.menuCategoryNameAr : item.menuCategoryNameEn,
+                                  style: theme.textTheme.headlineSmall?.copyWith(
+                                      color: colors.bodyText, fontWeight: FontWeight.w800),
+                                ),
                               ),
-                            ),
-                          )
-                        : const SizedBox(height: AppSpacing.xs),
-                  ),
-                  for (var i = 0; i < items.length; i++) ...[
-                    if (i > 0) Divider(height: 1, color: colors.divider),
-                    _tileFor(items[i].id.toLowerCase()),
-                  ],
+                            )
+                          : const SizedBox(height: AppSpacing.xs),
+                    )
+                  else
+                    Divider(
+                      key: widget.sections.sectionKey(category, segment: id, sectionStart: false),
+                      height: 1, color: colors.divider,
+                    ),
+                  _tileFor(id),
                 ],
               );
             },
-            childCount: sections.length,
+            childCount: items.length,
             findChildIndexCallback: (key) =>
                 key is ValueKey<String> ? indices[key.value] : null,
           ),

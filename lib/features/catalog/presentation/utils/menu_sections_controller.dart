@@ -8,7 +8,7 @@ import 'package:flutter/rendering.dart' show ScrollDirection;
 /// It exposes two tiny notifiers, so only the widgets that care (the tabs and
 /// the status bar style) rebuild while the page scrolls.
 class MenuSectionsController {
-  final _sectionKeys = <(String, String?), GlobalKey>{};
+  final _sectionKeys = <(String, String?, bool), GlobalKey>{};
 
   /// Put on the pinned bar so we can tell when it is stuck to the top.
   final GlobalKey barKey = GlobalKey(debugLabel: 'menu_tabs_bar');
@@ -25,13 +25,13 @@ class MenuSectionsController {
   // would hand the capsule back to the section before it.
   bool _sticky = false;
 
-  GlobalKey sectionKey(String categoryId, {String? segment}) =>
-      _sectionKeys.putIfAbsent((categoryId.toLowerCase(), segment),
+  GlobalKey sectionKey(String categoryId, {String? segment, bool sectionStart = true}) =>
+      _sectionKeys.putIfAbsent((categoryId.toLowerCase(), segment, sectionStart),
           () => GlobalKey(debugLabel: 'menu_section_$categoryId/$segment'));
 
   BuildContext? _sectionContext(String categoryId) {
     for (final entry in _sectionKeys.entries) {
-      if (entry.key.$1 == categoryId && entry.value.currentContext != null) {
+      if (entry.key.$1 == categoryId && entry.key.$3 && entry.value.currentContext != null) {
         return entry.value.currentContext;
       }
     }
