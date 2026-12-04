@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/branded_feedback_dialog.dart';
 import '../cubit/favorites_cubit.dart';
 import '../cubit/favorites_state.dart';
 
@@ -44,21 +45,25 @@ class _FavoriteToggleButtonState extends State<FavoriteToggleButton> {
     final id = widget.menuItemId;
     if (cubit.state.isFavorite(id)) {
       final l = AppLocalizations.of(context);
-      final confirmed = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
-        icon: const CircleAvatar(radius: 30, child: Icon(Icons.favorite)),
-        title: Text(l.orders.ar ? 'هل تريد إزالة هذا العنصر من المفضلة؟' :
-            'Remove this item from your favourites?', textAlign: TextAlign.center),
-        actions: [
-          OutlinedButton(onPressed: () => Navigator.pop(dialog, false), child: Text(l.common.cancel)),
-          FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(l.favorites.remove)),
-        ],
-      ));
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => BrandedFeedbackDialog(
+          icon: Icons.heart_broken_rounded,
+          title: l.favorites.remove,
+          message: l.orders.ar
+              ? 'هل أنت متأكد من رغبتك في إزالة هذا الطبق من قائمة المفضلة؟'
+              : 'Are you sure you want to remove this dish from your favourites?',
+          action: l.orders.ar ? 'حذف' : 'Remove',
+          cancel: l.common.cancel,
+          onAction: () => Navigator.pop(dialog, true),
+        ),
+      );
       if (!mounted || confirmed != true || cubit.isClosed ||
           widget.menuItemId != id || !cubit.state.isFavorite(id)) return;
     }
     // Keep the messenger: an optimistic removal can dispose this heart before
     // its request settles, but rollback/error feedback must still be visible.
-    final result = await cubit.toggle(widget.menuItemId);
+    final result = await cubit.toggle(id);
     if (!messenger.mounted ||
         cubit.isClosed ||
         result == FavoriteMutationResult.busy) {
@@ -67,7 +72,7 @@ class _FavoriteToggleButtonState extends State<FavoriteToggleButton> {
     final copy = AppLocalizations.of(messenger.context).favorites;
     final message = switch (result) {
       FavoriteMutationResult.success =>
-        cubit.state.isFavorite(widget.menuItemId) ? copy.added : copy.removed,
+        cubit.state.isFavorite(id) ? copy.added : copy.removed,
       FavoriteMutationResult.failed => copy.actionFailed,
       FavoriteMutationResult.busy => '',
     };

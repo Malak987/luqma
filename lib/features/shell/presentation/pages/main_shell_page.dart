@@ -177,6 +177,7 @@ class _MainShellViewState extends State<_MainShellView> {
                 _TabNavigator(
                   navigatorKey: _navigatorKeys[MainShellTab.favorites]!,
                   root: FavoritesPage(
+                    onBack: cubit.goHome,
                     onBrowseRestaurants: () =>
                         _onTabSelected(MainShellTab.restaurants, state),
                   ),

@@ -98,7 +98,10 @@ void main() {
         of: page,
         matching: find.byKey(const Key('favorite_toggle_$favoriteMenuItemId')));
     await tester.tap(pageHeart);
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(repo.removeCalls, 0);
+    await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+    await tester.pumpAndSettle();
     expect(find.byIcon(Icons.favorite_border_rounded), findsWidgets);
     expect(find.byKey(const Key('favorites_empty_state')), findsOneWidget);
     expect(cubit.state.isPending(favoriteMenuItemId), isTrue);
@@ -145,7 +148,9 @@ void main() {
     await tester.pump();
     expect(cubit.state.isPending(favoriteMenuItemId), isTrue);
     await tester.tap(heart);
-    await tester.pump();
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+    await tester.pumpAndSettle();
     expect(repo.addCalls, 1);
     pending.complete(favoriteItem());
     await tester.pump();

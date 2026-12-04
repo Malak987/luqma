@@ -17,6 +17,9 @@ class FavoriteMenuItemModel {
     required this.compareAtPrice,
     required this.isAvailable,
     required this.addedAt,
+    this.storeId,
+    this.storeNameAr,
+    this.storeNameEn,
   });
 
   final String id;
@@ -30,6 +33,7 @@ class FavoriteMenuItemModel {
   final num? compareAtPrice;
   final bool isAvailable;
   final String addedAt;
+  final String? storeId, storeNameAr, storeNameEn;
 
   factory FavoriteMenuItemModel.fromJson(Object? value) {
     final json = favoriteObject(value, 'favorite menu item');
@@ -38,7 +42,13 @@ class FavoriteMenuItemModel {
     if (!isFavoriteMenuItemId(id) || !isFavoriteMenuItemId(menuItemId)) {
       throw const FormatException('Invalid favorite menu item identifier');
     }
+    String? storeField(String key) => json[key] is String
+        ? favoriteOptionalString(json, key) : null;
+    final storeId = storeField('storeId');
     return FavoriteMenuItemModel(
+      storeId: storeId != null && isFavoriteMenuItemId(storeId) ? storeId : null,
+      storeNameAr: storeField('storeNameAr'),
+      storeNameEn: storeField('storeNameEn'),
       id: id,
       menuItemId: menuItemId,
       nameAr: favoriteRequiredString(json, 'nameAr'),
@@ -65,5 +75,8 @@ class FavoriteMenuItemModel {
         compareAtPrice: compareAtPrice,
         isAvailable: isAvailable,
         addedAt: addedAt,
+        storeId: storeId,
+        storeNameAr: storeNameAr,
+        storeNameEn: storeNameEn,
       );
 }

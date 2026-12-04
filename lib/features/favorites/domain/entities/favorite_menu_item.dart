@@ -16,6 +16,9 @@ class FavoriteMenuItem extends Equatable {
     required this.compareAtPrice,
     required this.isAvailable,
     required this.addedAt,
+    this.storeId,
+    this.storeNameAr,
+    this.storeNameEn,
   });
 
   final String id;
@@ -32,6 +35,7 @@ class FavoriteMenuItem extends Equatable {
   /// Preserved as the supplied API string. The contract does not require the
   /// app to display or reinterpret its timestamp format.
   final String addedAt;
+  final String? storeId, storeNameAr, storeNameEn;
 
   bool get hasSale =>
       compareAtPrice != null &&
@@ -55,5 +59,8 @@ class FavoriteMenuItem extends Equatable {
         compareAtPrice,
         isAvailable,
         addedAt,
+        storeId,
+        storeNameAr,
+        storeNameEn,
       ];
 }

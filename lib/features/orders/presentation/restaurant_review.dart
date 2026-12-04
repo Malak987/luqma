@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/di/service_locator.dart';
 import '../../../core/error/failures.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/widgets/branded_feedback_dialog.dart';
 import '../domain/order_repository.dart';
 
 class RestaurantReview extends StatefulWidget {
@@ -29,7 +30,21 @@ class _RestaurantReviewState extends State<RestaurantReview> {
     setState(() { _sending = true; _failure = null; });
     try {
       await sl<OrderRepository>().rateStore(widget.storeId, _stars, _comment.text);
-      if (mounted) setState(() => _sent = true);
+      if (!mounted) return;
+      setState(() => _sent = true);
+      final ar = AppLocalizations.of(context).orders.ar;
+      await showDialog<void>(
+        context: context,
+        builder: (dialog) => BrandedFeedbackDialog(
+          icon: Icons.check_circle_outline,
+          title: ar ? 'شكرًا لملاحظاتك' : 'Thanks for your feedback',
+          message: ar
+              ? 'سنحرص على تقديم تجربة أفضل لك في المرة القادمة.'
+              : 'We’ll work to make your next experience even better.',
+          action: ar ? 'إغلاق' : 'Close',
+          onAction: () => Navigator.pop(dialog),
+        ),
+      );
     } catch (error) {
       if (mounted) setState(() => _failure = error is FailureException
           ? error.failure : const Failure(FailureCode.unknown));

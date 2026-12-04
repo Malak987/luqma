@@ -14,7 +14,12 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../catalog/presentation/widgets/menu_item_card.dart'
     show MenuArtworkPlaceholder;
-import '../../../catalog/presentation/widgets/shared_product_card.dart';
+import '../../../../core/widgets/app_network_image.dart';
+import '../../../catalog/domain/entities/store.dart';
+import '../../../catalog/domain/queries/menu_item_query.dart';
+import '../../../catalog/domain/repositories/store_menu_repository.dart';
+import '../../../catalog/domain/usecases/get_store_details_use_case.dart';
+import '../widgets/favorite_toggle_button.dart';
 import '../../domain/entities/favorite_menu_item.dart';
 import '../cubit/favorites_cubit.dart';
 import '../cubit/favorites_state.dart';
@@ -22,9 +27,10 @@ import '../cubit/favorites_state.dart';
 /// The persistent-shell Favorites destination. Its count and contents both
 /// come from the same authenticated FavoritesCubit that drives menu hearts.
 class FavoritesPage extends StatelessWidget {
-  const FavoritesPage({this.onBrowseRestaurants, super.key});
+  const FavoritesPage({this.onBrowseRestaurants, this.onBack, super.key});
 
   final VoidCallback? onBrowseRestaurants;
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -50,6 +56,7 @@ class FavoritesPage extends StatelessWidget {
             onLoadMore: context.read<FavoritesCubit>().loadNextPage,
             onRetryMore: context.read<FavoritesCubit>().retryNextPage,
             onBrowseRestaurants: onBrowseRestaurants,
+            onBack: onBack,
           ),
         ),
       ),
@@ -66,6 +73,7 @@ class FavoritesPageContent extends StatelessWidget {
     required this.onLoadMore,
     required this.onRetryMore,
     this.onBrowseRestaurants,
+    this.onBack,
     super.key,
   });
 
@@ -74,6 +82,7 @@ class FavoritesPageContent extends StatelessWidget {
   final Future<void> Function() onLoadMore;
   final Future<void> Function() onRetryMore;
   final VoidCallback? onBrowseRestaurants;
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -123,6 +132,13 @@ class FavoritesPageContent extends StatelessWidget {
       );
     }
 
+    final groups = <String, List<FavoriteMenuItem>>{};
+    for (final item in state.items) {
+      final key = item.storeId?.toLowerCase() ?? 'item:${item.menuItemId.toLowerCase()}';
+      groups.putIfAbsent(key, () => []).add(item);
+    }
+    final groupKeys = groups.keys.toList(growable: false);
+
     return RefreshIndicator(
       color: colors.primary,
       onRefresh: onRetry,
@@ -138,44 +154,22 @@ class FavoritesPageContent extends StatelessWidget {
               AppSpacing.sm,
             ),
             sliver: SliverToBoxAdapter(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final compact = constraints.maxWidth < 360 ||
-                      MediaQuery.textScalerOf(context).scale(1) > 1.45;
-                  final title = Semantics(
-                    header: true,
-                    child: Text(
-                      copy.title,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        color: colors.headingText,
-                        fontWeight: FontWeight.w800,
-                      ),
+              child: Stack(alignment: Alignment.center, children: [
+                const SizedBox(height: 48, width: double.infinity),
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 48),
+                  child: Semantics(header: true, child: Text(copy.title, textAlign: TextAlign.center,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                        color: colors.link, fontWeight: FontWeight.w800)))),
+                if (onBack != null || Navigator.canPop(context))
+                  PositionedDirectional(
+                    start: 0,
+                    child: Material(
+                      color: colors.surface,
+                      shape: CircleBorder(side: BorderSide(color: colors.border)),
+                      child: BackButton(color: colors.link, onPressed: onBack),
                     ),
-                  );
-                  final count = Text(
-                    copy.count(state.totalCount),
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: colors.mutedText,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  );
-                  return compact
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            title,
-                            const SizedBox(height: AppSpacing.xs),
-                            Align(
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: count,
-                            ),
-                          ],
-                        )
-                      : Row(
-                          children: <Widget>[Expanded(child: title), count],
-                        );
-                },
-              ),
+                  ),
+              ]),
             ),
           ),
           if (state.hasError && state.items.isNotEmpty)
@@ -188,17 +182,12 @@ class FavoritesPageContent extends StatelessWidget {
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             sliver: SliverList.separated(
-              itemCount: state.items.length,
-              itemBuilder: (context, index) => FavoriteMenuItemCard(
-                key: Key(
-                    'favorite_item_${state.items[index].menuItemId.toLowerCase()}'),
-                item: state.items[index],
+              itemCount: groupKeys.length,
+              itemBuilder: (context, index) => _FavoriteGroup(
+                key: ValueKey(groupKeys[index]), items: groups[groupKeys[index]]!,
               ),
               findItemIndexCallback: (key) {
-                if (key is! ValueKey<String>) return null;
-                final index = state.items.indexWhere((item) =>
-                    key.value ==
-                    'favorite_item_${item.menuItemId.toLowerCase()}');
+                final index = groupKeys.indexWhere((id) => key == ValueKey(id));
                 return index < 0 ? null : index;
               },
               separatorBuilder: (_, __) =>
@@ -212,6 +201,9 @@ class FavoritesPageContent extends StatelessWidget {
               onRetry: onRetryMore,
             ),
           ),
+          SliverToBoxAdapter(child: _FavoriteSuggestions(
+            favorites: state.items, onBrowse: onBrowseRestaurants,
+          )),
           const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xl)),
         ],
       ),
@@ -264,40 +256,195 @@ class _FavoritesRefreshFailureBanner extends StatelessWidget {
   }
 }
 
-class FavoriteMenuItemCard extends StatelessWidget {
-  const FavoriteMenuItemCard({required this.item, super.key});
+class _FavoriteGroup extends StatefulWidget {
+  const _FavoriteGroup({required this.items, super.key});
+  final List<FavoriteMenuItem> items;
+  @override
+  State<_FavoriteGroup> createState() => _FavoriteGroupState();
+}
 
-  final FavoriteMenuItem item;
+class _FavoriteGroupState extends State<_FavoriteGroup> {
+  late final Future<Store?> _store = _loadStore();
+
+  Future<Store?> _loadStore() async {
+    final id = widget.items.first.storeId;
+    if (id == null || !sl.isRegistered<GetStoreDetailsUseCase>()) return null;
+    return (await sl<GetStoreDetailsUseCase>()(id)).store;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final arabic = l10n.locale.languageCode == 'ar';
-    final theme = Theme.of(context);
-    final colors =
-        theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
-    return Semantics(
-      label: item.nameFor(arabic),
-      child: SharedProductCard(
-        id: item.menuItemId,
-        name: item.nameFor(arabic),
-        description: item.descriptionFor(arabic),
-        imageUrl: item.imageUrl,
-        placeholder: const MenuArtworkPlaceholder(),
-        price: Text(l10n.catalog.money(item.price),
-            style: theme.textTheme.titleMedium?.copyWith(
-                color: colors.headingText, fontWeight: FontWeight.w800)),
-        onTap: () => _openFavoriteItem(context, item),
-        metadata: item.isAvailable
-            ? null
-            : _AvailabilityPill(text: l10n.favorites.unavailable),
-      ),
+    final colors = Theme.of(context).extension<AppSemanticColors>() ?? AppSemanticColors.light;
+    final l = AppLocalizations.of(context);
+    final first = widget.items.first;
+    return Material(
+      color: colors.surface, elevation: 1, shadowColor: colors.accent.withValues(alpha: .25),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: colors.border)),
+      child: Padding(padding: const EdgeInsets.all(14), child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (first.storeId != null || first.storeNameAr != null || first.storeNameEn != null)
+            FutureBuilder<Store?>(future: _store, builder: (context, snapshot) {
+              final store = snapshot.data;
+              final name = l.orders.ar
+                  ? (store?.nameAr ?? first.storeNameAr ?? first.storeNameEn)
+                  : (store?.nameEn ?? first.storeNameEn ?? first.storeNameAr);
+              if (name == null) return const SizedBox.shrink();
+              final rating = store?.averageRating;
+              final count = store?.ratingsCount;
+              return Column(children: [
+                Row(children: [
+                  CircleAvatar(radius: 17, backgroundColor: colors.iconSurface,
+                    child: Icon(Icons.storefront_outlined, color: colors.link, size: 17)),
+                  const SizedBox(width: 10),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(name, style: Theme.of(context).textTheme.titleSmall),
+                    if (rating != null && count != null && count > 0)
+                      Text('★ ${l.catalog.ratingWithCount(rating, count)}',
+                        style: TextStyle(color: colors.link)),
+                  ])),
+                ]),
+                Divider(height: 20, color: colors.divider),
+              ]);
+            }),
+          for (final (index, item) in widget.items.indexed) ...[
+            if (index != 0) Divider(height: 24, color: colors.divider),
+            FavoriteMenuItemCard(key: Key('favorite_item_${item.menuItemId.toLowerCase()}'), item: item),
+          ],
+        ],
+      )),
     );
   }
 }
 
+class FavoriteMenuItemCard extends StatelessWidget {
+  const FavoriteMenuItemCard({required this.item, super.key});
+  final FavoriteMenuItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final colors = theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
+    final name = item.nameFor(l.orders.ar);
+    final description = item.descriptionFor(l.orders.ar);
+    void open() => _openFavoriteItem(context, item.menuItemId, storeId: item.storeId);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        InkWell(onTap: open, borderRadius: BorderRadius.circular(14),
+          child: _DishPhoto(imageUrl: item.imageUrl, width: 88, height: 88)),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: InkWell(onTap: open, child: Text(name,
+              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)))),
+            FavoriteToggleButton(menuItemId: item.menuItemId, foregroundColor: colors.link,
+                backgroundColor: Colors.transparent),
+          ]),
+          if (description.isNotEmpty) Text(description, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(color: colors.mutedText)),
+          if (!item.isAvailable) _AvailabilityPill(text: l.favorites.unavailable),
+        ])),
+      ]),
+      const SizedBox(height: 6),
+      Row(children: [
+        Expanded(child: Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Text(l.cart.amount(item.price), style: theme.textTheme.titleSmall?.copyWith(
+              color: colors.link, fontWeight: FontWeight.w800)),
+          if (item.hasSale) Text(l.cart.amount(item.compareAtPrice!), style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.mutedText, decoration: TextDecoration.lineThrough)),
+        ])),
+        FilledButton(onPressed: item.isAvailable ? open : null,
+          style: FilledButton.styleFrom(backgroundColor: colors.primary, foregroundColor: colors.onPrimary),
+          child: Text(l.orders.ar ? 'شراء' : 'Buy')),
+      ]),
+    ]);
+  }
+}
+
+class _DishPhoto extends StatelessWidget {
+  const _DishPhoto({required this.imageUrl, required this.width, required this.height});
+  final String? imageUrl;
+  final double width, height;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(14),
+    child: SizedBox(width: width, height: height, child: AppNetworkImage(
+      url: imageUrl, placeholder: const MenuArtworkPlaceholder(),
+    )),
+  );
+}
+
+class _FavoriteSuggestions extends StatefulWidget {
+  const _FavoriteSuggestions({required this.favorites, this.onBrowse});
+  final List<FavoriteMenuItem> favorites;
+  final VoidCallback? onBrowse;
+
+  @override
+  State<_FavoriteSuggestions> createState() => _FavoriteSuggestionsState();
+}
+
+class _FavoriteSuggestionsState extends State<_FavoriteSuggestions> {
+  late final Future<List<MenuItem>> _suggestions = _load();
+
+  Future<List<MenuItem>> _load() async {
+    if (!sl.isRegistered<StoreMenuRepository>()) return [];
+    final page = await sl<StoreMenuRepository>().getItems(const MenuItemQuery(
+      storeId: '', pageNumber: 1, pageSize: 20,
+    ));
+    return page.items;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final colors = Theme.of(context).extension<AppSemanticColors>() ?? AppSemanticColors.light;
+    final favoriteIds = widget.favorites.map((item) => item.menuItemId.toLowerCase()).toSet();
+    return FutureBuilder<List<MenuItem>>(future: _suggestions, builder: (context, snapshot) {
+      final items = (snapshot.data ?? const <MenuItem>[])
+          .where((item) => item.isActive && !favoriteIds.contains(item.id.toLowerCase()))
+          .take(6).toList();
+      if (items.isEmpty) return const SizedBox.shrink();
+      return Padding(padding: const EdgeInsets.only(top: 12), child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(children: [
+            Expanded(child: Text(l.orders.ar ? 'توصيات قد تعجبك' : 'You may also like',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(color: colors.link))),
+            if (widget.onBrowse != null) TextButton(onPressed: widget.onBrowse,
+                child: Text(l.orders.ar ? 'عرض الكل' : 'View all')),
+          ])),
+          SizedBox(height: 166 + (MediaQuery.textScalerOf(context).scale(40) - 40).clamp(0.0, 80.0).toDouble(),
+            child: ListView.separated(scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: items.length, separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (context, index) {
+                final item = items[index];
+                return SizedBox(width: 140, child: Card(
+                  color: colors.surface,
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(onTap: () => _openFavoriteItem(context, item.id, product: item),
+                    child: Padding(padding: const EdgeInsets.all(8), child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        _DishPhoto(imageUrl: item.imageUrl, width: double.infinity, height: 78),
+                        const SizedBox(height: 5),
+                        Text(l.orders.ar ? item.nameAr : item.nameEn, maxLines: 2, overflow: TextOverflow.ellipsis),
+                        Text(l.cart.amount(item.price), style: TextStyle(color: colors.link)),
+                      ],
+                    )),
+                  ),
+                ));
+              },
+            ),
+          ),
+        ],
+      ));
+    });
+  }
+}
+
 Future<void> _openFavoriteItem(
-    BuildContext context, FavoriteMenuItem favorite) async {
+    BuildContext context, String itemId, {String? storeId, MenuItem? product}) async {
   final cart = context.read<CartCubit>();
   final selection = await showModalBottomSheet<MenuItemSelection>(
     context: context,
@@ -305,11 +452,12 @@ Future<void> _openFavoriteItem(
     useSafeArea: true,
     backgroundColor: Colors.transparent,
     constraints: const BoxConstraints(maxWidth: 760),
-    builder: (_) => _FavoriteProductLoader(id: favorite.menuItemId),
+    builder: (_) => product == null ? _FavoriteProductLoader(id: itemId) : MenuItemDetailsSheet(item: product),
   );
   if (!context.mounted || selection == null) return;
   final result = await cart.add(
-    menuItemId: favorite.menuItemId,
+    menuItemId: itemId,
+    storeId: storeId,
     menuItemOptionId: selection.optionId,
     addonIds: selection.addonIds.toList(growable: false),
     quantity: selection.quantity,
