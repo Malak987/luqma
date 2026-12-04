@@ -6,7 +6,7 @@ import 'package:luqma_app/features/orders/domain/customer_order.dart';
 import 'package:luqma_app/features/orders/presentation/order_details_page.dart';
 
 void main() {
-  testWidgets('receipt expands on a narrow layout with large text and long values', (tester) async {
+  testWidgets('receipt opens and reopens on a narrow layout with large text', (tester) async {
     await tester.binding.setSurfaceSize(const Size(320, 640));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     const locale = Locale('ar');
@@ -36,20 +36,29 @@ void main() {
       ),
       home: const OrderDetailsPage(order),
     ));
-    await tester.scrollUntilVisible(find.text(l.orders.receipt), 180);
-    await tester.tap(find.text(l.orders.receipt));
+    final disclosure = find.widgetWithText(ListTile, l.orders.receipt);
+    await tester.scrollUntilVisible(disclosure, 180);
+    await tester.tap(disclosure);
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text(l.cart.total), 180);
+
+    final sheet = find.byType(BottomSheet);
+    expect(sheet, findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text(l.cart.total),
+      120,
+      scrollable: find.descendant(of: sheet, matching: find.byType(Scrollable)),
+    );
     expect(find.text(l.cart.total), findsOneWidget);
     expect(find.textContaining('إضافة للصنف'), findsOneWidget);
-    final disclosure = find.text(l.orders.receipt);
-    await tester.ensureVisible(disclosure);
-    await tester.tap(disclosure);
-    await tester.pump();
+
+    await tester.tap(find.descendant(of: sheet, matching: find.byIcon(Icons.close)));
+    await tester.pumpAndSettle();
+    expect(sheet, findsNothing);
     expect(find.text(l.cart.total), findsNothing);
+
     await tester.tap(disclosure);
-    await tester.pump();
-    expect(find.text(l.cart.total), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(sheet, findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

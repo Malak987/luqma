@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/services.dart';
@@ -45,6 +44,7 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
   final _catalogImages = ValueNotifier<Map<String, String>>(const {});
   Set<String> _requestedImages = const {};
   Timer? _timer;
+  bool _receiptOpen = false;
 
   Future<Store?> _loadStore() async {
     final id = order.storeId;
@@ -213,17 +213,13 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
                     },
                   ),
                   const SizedBox(height: 10),
-                  BlocBuilder<OrderTrackingCubit, OrderTrackingSnapshot>(
-                    buildWhen: (before, after) {
-                      final a = before.order;
-                      final b = after.order;
-                      return a.addressId != b.addressId || a.createdDateTime != b.createdDateTime ||
-                          a.notes != b.notes || a.subTotal != b.subTotal || a.deliveryFee != b.deliveryFee ||
-                          a.totalAmount != b.totalAmount || !listEquals(a.items, b.items);
-                    },
-                    builder: (context, state) => ValueListenableBuilder(
-                      valueListenable: _catalogImages,
-                      builder: (context, _, __) => _receipt(context, state.order),
+                  TrackingSurface(
+                    padding: EdgeInsets.zero,
+                    child: ListTile(
+                      leading: const Icon(Icons.receipt_long_outlined),
+                      title: Text(l.orders.receipt),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: _openReceipt,
                     ),
                   ),
                   BlocSelector<OrderTrackingCubit, OrderTrackingSnapshot, String?>(
@@ -246,40 +242,115 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
     );
   }
 
-  Widget _receipt(BuildContext context, CustomerOrder order) {
-    final l = AppLocalizations.of(context);
-    final address = widget.requestedAddress;
-    final date = order.createdDateTime?.toLocal();
-    return _ReceiptPanel(
-      key: ValueKey(order.id),
-      title: l.orders.receipt,
-      date: date == null ? null : MaterialLocalizations.of(context).formatFullDate(date),
-      children: [
-        if (address != null) ...[
-          Text(l.orders.requestedAddress),
-          Text([address.title, address.city, address.district, address.details]
-              .where((s) => s.isNotEmpty).join(' · ')),
-          if (order.addressId != address.id) Text(l.orders.unconfirmedAddress),
-        ],
-        if (order.addressId != null && order.addressId != address?.id)
-          _ReceiptText(label: l.orders.address, value: order.addressId!),
-        if (order.notes?.isNotEmpty == true)
-          _ReceiptText(label: l.cart.additionalDetails, value: order.notes!),
-        for (final item in order.items) _Line(item, imageUrl: _imageFor(item)),
-        const Divider(),
-        for (final row in [
-          (l.cart.subTotal, order.subTotal), (l.cart.deliveryShipping, order.deliveryFee),
-          (l.cart.total, order.totalAmount),
-        ]) Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: Text(row.$1)),
-            const SizedBox(width: 10),
-            Expanded(child: Text(row.$2 == null ? l.orders.unknown : l.cart.amount(row.$2!),
-              textAlign: TextAlign.end, style: Theme.of(context).textTheme.titleSmall)),
-          ]),
+  Future<void> _openReceipt() async {
+    if (_receiptOpen) return;
+    _receiptOpen = true;
+    final receipt = order;
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        constraints: const BoxConstraints(maxWidth: 680),
+        builder: (_) => FractionallySizedBox(
+          heightFactor: .85,
+          child: _OrderReceipt(
+            order: receipt,
+            requestedAddress: widget.requestedAddress,
+            images: _catalogImages,
+            imageFor: _imageFor,
+          ),
         ),
-      ],
+      );
+    } finally {
+      _receiptOpen = false;
+    }
+  }
+}
+
+class _OrderReceipt extends StatelessWidget {
+  const _OrderReceipt({
+    required this.order,
+    required this.requestedAddress,
+    required this.images,
+    required this.imageFor,
+  });
+
+  final CustomerOrder order;
+  final Address? requestedAddress;
+  final ValueNotifier<Map<String, String>> images;
+  final String? Function(OrderLine item) imageFor;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final material = MaterialLocalizations.of(context);
+    final theme = Theme.of(context);
+    final address = requestedAddress;
+    final date = order.createdDateTime?.toLocal();
+
+    return SafeArea(
+      top: false,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 8, 8),
+            child: Row(children: [
+              Expanded(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l.orders.receipt, style: theme.textTheme.titleLarge),
+                  if (date != null) Text(material.formatFullDate(date), style: theme.textTheme.bodySmall),
+                ],
+              )),
+              IconButton(
+                tooltip: material.closeButtonTooltip,
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close),
+              ),
+            ]),
+          ),
+          const Divider(height: 1),
+          Expanded(child: ListView(
+            primary: false,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            children: [
+              if (address != null) ...[
+                _ReceiptText(
+                  label: l.orders.requestedAddress,
+                  value: [address.title, address.city, address.district, address.details]
+                      .where((value) => value.isNotEmpty).join(' · '),
+                ),
+                if (order.addressId != address.id) Text(l.orders.unconfirmedAddress),
+              ],
+              if (order.addressId != null && order.addressId != address?.id)
+                _ReceiptText(label: l.orders.address, value: order.addressId!),
+              if (order.notes?.isNotEmpty == true)
+                _ReceiptText(label: l.cart.additionalDetails, value: order.notes!),
+              for (final item in order.items)
+                ValueListenableBuilder<Map<String, String>>(
+                  valueListenable: images,
+                  builder: (context, _, __) => _Line(item, imageUrl: imageFor(item)),
+                ),
+              const Divider(),
+              for (final (label, amount) in [
+                (l.cart.subTotal, order.subTotal),
+                (l.cart.deliveryShipping, order.deliveryFee),
+                (l.cart.total, order.totalAmount),
+              ]) Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: Text(label)),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(amount == null ? l.orders.unknown : l.cart.amount(amount),
+                    textAlign: TextAlign.end, style: theme.textTheme.titleSmall)),
+                ]),
+              ),
+            ],
+          )),
+        ],
+      ),
     );
   }
 }
@@ -384,49 +455,6 @@ class _StoreBanner extends StatelessWidget {
       );
     });
   }
-}
-
-class _ReceiptPanel extends StatefulWidget {
-  const _ReceiptPanel({
-    required this.title,
-    required this.children,
-    this.date,
-    super.key,
-  });
-
-  final String title;
-  final String? date;
-  final List<Widget> children;
-
-  @override
-  State<_ReceiptPanel> createState() => _ReceiptPanelState();
-}
-
-class _ReceiptPanelState extends State<_ReceiptPanel> {
-  bool _expanded = false;
-
-  @override
-  Widget build(BuildContext context) => TrackingSurface(
-    padding: EdgeInsets.zero,
-    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Semantics(expanded: _expanded, child: ListTile(
-        leading: const Icon(Icons.receipt_long_outlined),
-        title: Text(widget.title),
-        subtitle: widget.date == null ? null : Text(widget.date!),
-        trailing: Icon(_expanded ? Icons.expand_less : Icons.expand_more),
-        onTap: () => setState(() {
-          _expanded = !_expanded;
-        }),
-      )),
-      if (_expanded) Padding(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: widget.children,
-        ),
-      ),
-    ]),
-  );
 }
 
 class _ReceiptText extends StatelessWidget {
