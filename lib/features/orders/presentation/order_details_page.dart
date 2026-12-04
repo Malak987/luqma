@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/network/api_constants.dart';
@@ -11,6 +13,9 @@ import '../../catalog/domain/queries/menu_item_query.dart';
 import '../../catalog/domain/usecases/get_menu_items_use_case.dart';
 import '../../catalog/domain/usecases/get_store_details_use_case.dart';
 import 'table_picker.dart';
+import 'order_tracking_cubit.dart';
+import 'tracking_surface.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/di/service_locator.dart';
 import '../domain/order_repository.dart';
 import 'order_tracking.dart';
@@ -34,11 +39,12 @@ class OrderDetailsPage extends StatefulWidget {
 }
 
 class _OrderDetailsPageState extends State<OrderDetailsPage> {
-  late CustomerOrder order = widget.order;
+  late final _tracking = OrderTrackingCubit(() => sl<GetMyOrdersUseCase>(), widget.order);
+  CustomerOrder get order => _tracking.state.order;
   late final Future<Store?> _store = _loadStore();
-  final _catalogImages = <String, String>{};
+  final _catalogImages = ValueNotifier<Map<String, String>>(const {});
   Set<String> _requestedImages = const {};
-  bool _loading = false;
+  Timer? _timer;
 
   Future<Store?> _loadStore() async {
     final id = order.storeId;
@@ -61,14 +67,16 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
       for (var page = 1; mounted && page <= 200 && missing.isNotEmpty; page++) {
         final result = await getItems(MenuItemQuery(storeId: storeId, pageNumber: page, pageSize: 20));
         if (!mounted || order.storeId != storeId) return;
-        setState(() {
-          for (final item in result.items) {
-            final id = item.id.toLowerCase();
-            if (item.imageUrl.isNotEmpty && missing.remove(id)) {
-              _catalogImages[id] = item.imageUrl;
-            }
+        final found = <String, String>{};
+        for (final item in result.items) {
+          final id = item.id.toLowerCase();
+          if (item.imageUrl.isNotEmpty && missing.remove(id)) {
+            found[id] = item.imageUrl;
           }
-        });
+        }
+        if (found.isNotEmpty) {
+          _catalogImages.value = {..._catalogImages.value, ...found};
+        }
         if (!result.hasNextPage || result.items.isEmpty) break;
       }
     } catch (_) {
@@ -85,160 +93,281 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
         return line.imageUrl;
       }
     }
-    return _catalogImages[id];
+    return _catalogImages.value[id];
   }
 
-  Timer? _timer;
-  DateTime? _observedReady;
   @override
   void initState() {
     super.initState();
     unawaited(_loadImages());
     if (order.status != 5 && order.status != 6) {
-      _timer = Timer.periodic(const Duration(seconds: 35), (_) {
-        if (ModalRoute.of(context)?.isCurrent == true &&
-            WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
-          _refresh(silent: true);
+      _timer = Timer.periodic(const Duration(minutes: 1), (_) {
+        final lifecycle = WidgetsBinding.instance.lifecycleState;
+        if (ModalRoute.of(context)?.isCurrent == true && TickerMode.of(context) &&
+            (lifecycle == null || lifecycle == AppLifecycleState.resumed)) {
+          unawaited(_refresh(silent: true));
         }
       });
     }
   }
+
   @override
   void dispose() {
     _timer?.cancel();
+    _catalogImages.dispose();
+    unawaited(_tracking.close());
     super.dispose();
   }
+
   Future<void> _refresh({bool silent = false}) async {
-    if (_loading) return;
-    _loading = true;
-    try {
-      final get = sl<GetMyOrdersUseCase>();
-      for (var page = 1; mounted; page++) {
-        final result = await get(page, null);
-        if (!mounted) return;
-        final updated = result.items.where((entry) => entry.id == order.id).firstOrNull;
-        if (updated != null) {
-          if (updated.status == 3 && order.status != null && order.status! < 3) {
-            _observedReady = DateTime.now();
-          }
-          if (updated.status == 5 || updated.status == 6) _timer?.cancel();
-          setState(() => order = updated);
-          unawaited(_loadImages());
-          return;
-        }
-        if (!result.hasNextPage || result.items.isEmpty) break;
+    final refreshed = await _tracking.refresh();
+    if (!mounted) return;
+    if (!refreshed) {
+      if (!silent) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context).cart.loadFailed)),
+        );
       }
-      throw StateError('Order unavailable');
-    } catch (_) {
-      if (mounted && !silent) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppLocalizations.of(context).cart.loadFailed)));
-    } finally {
-      _loading = false;
+      return;
     }
+    if (order.status == 5 || order.status == 6) _timer?.cancel();
+    unawaited(_loadImages());
   }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final copy = l.orders;
-    final ar = copy.ar;
-    final title = (ar ? order.storeNameAr : order.storeNameEn) ??
-        order.storeNameAr ?? order.storeNameEn;
-    final address = widget.requestedAddress;
-    final confirmed = widget.confirmed;
-    final date = order.createdDateTime?.toLocal();
-    String amount(num? price) => price == null ? copy.unknown : l.cart.amount(price);
+    final ar = l.orders.ar;
     final theme = Theme.of(context);
-    final plate = order.driver;
-    final table = widget.selectedTable;
-    return Scaffold(
-      body: ListView(padding: EdgeInsets.zero, children: [
-        BrandHeaderSurface(child: SafeArea(bottom: false, child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 6, 12, 24),
-          child: Column(children: [
-            Row(children: [
-              const BackButton(color: Colors.white),
-              Expanded(child: Image.asset(ar ? 'assets/brand/luqma_dark.png' :
-                  'assets/brand/luqma_en_cream.png', height: 44)),
-              IconButton(tooltip: l.cart.retry, onPressed: _refresh,
-                  color: Colors.white, icon: const Icon(Icons.refresh)),
+    final colors = theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
+
+    return BlocProvider.value(
+      value: _tracking,
+      child: Scaffold(
+        backgroundColor: colors.background,
+        body: ListView(padding: EdgeInsets.zero, children: [
+          BrandHeaderSurface(child: SafeArea(bottom: false, child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 34),
+            child: Column(children: [
+              Row(children: [
+                _HeaderAction(icon: Icons.arrow_back, label: MaterialLocalizations.of(context).backButtonTooltip,
+                    onPressed: () => Navigator.maybePop(context)),
+                Expanded(child: Image.asset(ar ? 'assets/brand/luqma_dark.png' :
+                    'assets/brand/luqma_en_cream.png', height: 54)),
+                _HeaderAction(icon: Icons.refresh_rounded,
+                    label: ar ? 'تحديث حالة الطلب' : 'Refresh order status', onPressed: _refresh),
+              ]),
+              Text(ar ? 'تتبّع الطلب' : 'Track order',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    color: Colors.white, fontWeight: FontWeight.w800)),
+              Text(widget.confirmed ? l.orders.success :
+                  (ar ? 'تابع حالة طلبك خطوة بخطوة' : 'Follow your order step by step'),
+                style: theme.textTheme.bodyMedium?.copyWith(color: const Color(0xfff6e6d2))),
             ]),
-            Text(ar ? 'تتبّع الطلب' : 'Track order',
-                style: theme.textTheme.headlineSmall?.copyWith(color: Colors.white)),
-            if (confirmed) Text(copy.success, style: const TextStyle(color: Colors.white)),
-          ]),
-        ))),
-        Padding(padding: const EdgeInsets.all(14), child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Card(child: ListTile(
-              leading: Icon(order.orderType == 2 ? Icons.delivery_dining :
-                  order.orderType == 1 ? Icons.table_restaurant : Icons.shopping_bag_outlined),
-              title: Text(copy.methodCode(order.orderType)),
-              subtitle: SelectableText(copy.id(order.id)),
-              trailing: IconButton(
-                tooltip: copy.ar ? 'نسخ رقم الطلب' : 'Copy order ID',
-                icon: const Icon(Icons.copy),
-                onPressed: () => Clipboard.setData(ClipboardData(text: order.id)),
+          ))),
+          Transform.translate(
+            offset: const Offset(0, -18),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: TrackingSurface(
+                color: colors.background, radius: 24, padding: const EdgeInsets.all(10),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  _OrderReference(order: widget.order),
+                  const SizedBox(height: 10),
+                  BlocSelector<OrderTrackingCubit, OrderTrackingSnapshot,
+                      (int?, int?, String?, String?, DateTime?)>(
+                    selector: (state) => (state.order.status, state.order.orderType,
+                      state.order.storeId, state.order.addressId, state.observedReady),
+                    builder: (context, value) => OrderTracking(status: value.$1, orderType: value.$2,
+                      storeId: value.$3, addressId: value.$4, observedReady: value.$5),
+                  ),
+                  const SizedBox(height: 10),
+                  _StoreBanner(order: widget.order, store: _store),
+                  const SizedBox(height: 10),
+                  BlocSelector<OrderTrackingCubit, OrderTrackingSnapshot, (int?, int?)>(
+                    selector: (state) => (state.order.status, state.order.orderType),
+                    builder: (context, value) => OrderProgressPanel(status: value.$1, orderType: value.$2),
+                  ),
+                  BlocSelector<OrderTrackingCubit, OrderTrackingSnapshot, OrderDriver?>(
+                    selector: (state) => state.order.orderType == 2 ? state.order.driver : null,
+                    builder: (context, driver) => driver == null ? const SizedBox.shrink() :
+                      Padding(padding: const EdgeInsets.only(top: 10), child: _DriverCard(driver)),
+                  ),
+                  BlocSelector<OrderTrackingCubit, OrderTrackingSnapshot, (String?, String?, int?)>(
+                    selector: (state) => state.order.orderType == 1
+                        ? (state.order.tableId, state.order.tableName, state.order.tableCapacity)
+                        : (null, null, null),
+                    builder: (context, tableData) {
+                      final (id, name, capacity) = tableData;
+                      if (id == null && name == null) return const SizedBox.shrink();
+                      final selected = widget.selectedTable?.id == id ? widget.selectedTable : null;
+                      return Padding(padding: const EdgeInsets.only(top: 10),
+                        child: TrackingSurface(child: ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: SizedBox(width: 68, height: 42, child: TableSeating(
+                            capacity: capacity ?? selected?.capacity, color: colors.link)),
+                          title: Text(l.orders.table),
+                          subtitle: Text(name ?? selected?.name ?? id ?? l.orders.unknown),
+                        )),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  BlocBuilder<OrderTrackingCubit, OrderTrackingSnapshot>(
+                    buildWhen: (before, after) {
+                      final a = before.order;
+                      final b = after.order;
+                      return a.addressId != b.addressId || a.createdDateTime != b.createdDateTime ||
+                          a.notes != b.notes || a.subTotal != b.subTotal || a.deliveryFee != b.deliveryFee ||
+                          a.totalAmount != b.totalAmount || !listEquals(a.items, b.items);
+                    },
+                    builder: (context, state) => ValueListenableBuilder(
+                      valueListenable: _catalogImages,
+                      builder: (context, _, __) => _receipt(context, state.order),
+                    ),
+                  ),
+                  BlocSelector<OrderTrackingCubit, OrderTrackingSnapshot, String?>(
+                    selector: (state) => state.order.status == 5 ? state.order.storeId : null,
+                    builder: (context, storeId) => storeId == null || storeId.isEmpty
+                        ? const SizedBox.shrink()
+                        : RestaurantReview(storeId, key: ValueKey(widget.order.id)),
+                  ),
+                  if (widget.confirmed) Padding(padding: const EdgeInsets.only(top: 8),
+                    child: FilledButton(
+                      onPressed: () => Navigator.pushReplacementNamed(context, AppRoutes.myOrders),
+                      child: Text(l.orders.myOrders),
+                    )),
+                ]),
               ),
-            )),
-            OrderTracking(order, observedReady: _observedReady),
-            FutureBuilder<Store?>(future: _store, builder: (context, snapshot) {
-              final store = snapshot.data;
-              return Card(child: ListTile(
-                leading: _OrderPhoto(url: store?.iconUrl, icon: Icons.storefront),
-                title: Text(title ?? (ar ? store?.nameAr : store?.nameEn) ?? copy.unknown),
-                subtitle: store?.address == null ? null : Text(store!.address!, maxLines: 2, overflow: TextOverflow.ellipsis),
-                trailing: store?.coverImageUrl == null ? null :
-                    _OrderPhoto(url: store!.coverImageUrl, icon: Icons.storefront),
-              ));
-            }),
-            OrderProgressMap(order),
-            if (order.orderType == 2 && plate != null) _DriverCard(plate),
-            if (order.orderType == 1 && (order.tableName != null || order.tableId != null))
-              Card(child: ListTile(
-                leading: SizedBox(width: 68, height: 42, child: TableSeating(
-                  capacity: order.tableCapacity ?? (table?.id == order.tableId ? table?.capacity : null),
-                  color: theme.colorScheme.primary)),
-                title: Text(copy.table),
-                subtitle: Text(order.tableName ??
-                    (table?.id == order.tableId ? table?.name : null) ?? order.tableId ?? copy.unknown),
-              )),
-            Card(child: ExpansionTile(
-              leading: const Icon(Icons.receipt_long_outlined),
-              title: Text(copy.receipt),
-              subtitle: date == null ? null : Text(MaterialLocalizations.of(context).formatFullDate(date)),
-              initiallyExpanded: true,
-              childrenPadding: const EdgeInsets.symmetric(horizontal: 12),
-              children: [
-                if (address != null) ...[
-                  Text(copy.requestedAddress),
-                  Text([address.title, address.city, address.district, address.details]
-                      .where((s) => s.isNotEmpty).join(' · ')),
-                  if (order.addressId != address.id) Text(copy.unconfirmedAddress),
-                ],
-                if (order.addressId != null && order.addressId != address?.id)
-                  ListTile(title: Text(copy.address), subtitle: SelectableText(order.addressId!)),
-                if (order.notes?.isNotEmpty == true)
-                  ListTile(title: Text(l.cart.additionalDetails), subtitle: Text(order.notes!)),
-                for (final item in order.items) _Line(item, imageUrl: _imageFor(item)),
-                const Divider(),
-                for (final row in [
-                  (l.cart.subTotal, order.subTotal), (l.cart.deliveryShipping, order.deliveryFee),
-                  (l.cart.total, order.totalAmount),
-                ]) ListTile(contentPadding: EdgeInsets.zero, title: Text(row.$1),
-                  trailing: Text(amount(row.$2))),
-              ],
-            )),
-            if (order.status == 5 && order.storeId?.isNotEmpty == true)
-              RestaurantReview(order.storeId!, key: ValueKey(order.id)),
-            if (confirmed) FilledButton(
-              onPressed: () => Navigator.pushReplacementNamed(context, AppRoutes.myOrders),
-              child: Text(copy.myOrders),
             ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _receipt(BuildContext context, CustomerOrder order) {
+    final l = AppLocalizations.of(context);
+    final address = widget.requestedAddress;
+    final date = order.createdDateTime?.toLocal();
+    return TrackingSurface(
+      padding: EdgeInsets.zero,
+      child: ExpansionTile(
+        key: const PageStorageKey('order-receipt'),
+        leading: const Icon(Icons.receipt_long_outlined),
+        title: Text(l.orders.receipt),
+        subtitle: date == null ? null : Text(MaterialLocalizations.of(context).formatFullDate(date)),
+        childrenPadding: const EdgeInsets.symmetric(horizontal: 12),
+        children: [
+          if (address != null) ...[
+            Text(l.orders.requestedAddress),
+            Text([address.title, address.city, address.district, address.details]
+                .where((s) => s.isNotEmpty).join(' · ')),
+            if (order.addressId != address.id) Text(l.orders.unconfirmedAddress),
           ],
-        )),
+          if (order.addressId != null && order.addressId != address?.id)
+            ListTile(title: Text(l.orders.address), subtitle: SelectableText(order.addressId!)),
+          if (order.notes?.isNotEmpty == true)
+            ListTile(title: Text(l.cart.additionalDetails), subtitle: Text(order.notes!)),
+          for (final item in order.items) _Line(item, imageUrl: _imageFor(item)),
+          const Divider(),
+          for (final row in [
+            (l.cart.subTotal, order.subTotal), (l.cart.deliveryShipping, order.deliveryFee),
+            (l.cart.total, order.totalAmount),
+          ]) ListTile(contentPadding: EdgeInsets.zero, title: Text(row.$1),
+            trailing: Text(row.$2 == null ? l.orders.unknown : l.cart.amount(row.$2!))),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeaderAction extends StatelessWidget {
+  const _HeaderAction({required this.icon, required this.label, required this.onPressed});
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton.filled(
+    style: IconButton.styleFrom(backgroundColor: const Color(0xfff6f1e7),
+      foregroundColor: const Color(0xff7b1e28)),
+    onPressed: onPressed, tooltip: label, icon: Icon(icon),
+  );
+}
+
+class _OrderReference extends StatelessWidget {
+  const _OrderReference({required this.order});
+  final CustomerOrder order;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final colors = theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
+    return TrackingSurface(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+      radius: 22,
+      child: Row(children: [
+        Icon(order.orderType == 2 ? Icons.delivery_dining :
+            order.orderType == 1 ? Icons.table_restaurant : Icons.shopping_bag_outlined,
+          color: colors.link, size: 20),
+        const SizedBox(width: 6),
+        Flexible(child: Text(l.orders.methodCode(order.orderType),
+          style: theme.textTheme.labelLarge?.copyWith(color: colors.headingText))),
+        const SizedBox(width: 8),
+        SizedBox(height: 28, child: VerticalDivider(width: 1, color: colors.border)),
+        const SizedBox(width: 8),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(l.orders.ar ? 'رقم الطلب' : 'Order ID', style: theme.textTheme.labelSmall),
+          Text(order.id, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelLarge?.copyWith(color: colors.headingText)),
+        ])),
+        IconButton(
+          tooltip: l.orders.ar ? 'نسخ رقم الطلب' : 'Copy order ID',
+          color: colors.link, icon: const Icon(Icons.copy, size: 19),
+          onPressed: () => Clipboard.setData(ClipboardData(text: order.id)),
+        ),
       ]),
     );
+  }
+}
+
+class _StoreBanner extends StatelessWidget {
+  const _StoreBanner({required this.order, required this.store});
+  final CustomerOrder order;
+  final Future<Store?> store;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final ar = l.orders.ar;
+    final name = (ar ? order.storeNameAr : order.storeNameEn) ?? order.storeNameAr ?? order.storeNameEn;
+    return FutureBuilder<Store?>(future: store, builder: (context, result) {
+      final store = result.data;
+      final cuisines = store?.cuisines.map((item) => item.localizedName(ar)).whereType<String>().take(3).join(' · ');
+      return TrackingSurface(padding: EdgeInsets.zero, child: Row(children: [
+        const SizedBox(width: 10),
+        _OrderPhoto(url: store?.iconUrl, icon: Icons.storefront),
+        const SizedBox(width: 8),
+        Expanded(child: Padding(padding: const EdgeInsets.symmetric(vertical: 9), child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(name ?? (ar ? store?.nameAr : store?.nameEn) ?? l.orders.unknown,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+            if (cuisines?.isNotEmpty == true)
+              Text(cuisines!, maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ))),
+        if (store?.coverImageUrl case final cover?)
+          ClipRRect(
+            borderRadius: const BorderRadiusDirectional.horizontal(start: Radius.circular(26)),
+            child: SizedBox(width: 88, height: 76, child: AppNetworkImage(
+              url: cover, placeholder: const SizedBox.shrink(),
+            )),
+          ),
+      ]));
+    });
   }
 }
 
@@ -299,7 +428,7 @@ class _DriverCard extends StatelessWidget {
     final plate = driver.plate;
     final digits = plate == null ? null : RegExp(r'[0-9٠-٩۰-۹]+').firstMatch(plate)?.group(0);
     final letters = digits == null ? null : plate!.replaceFirst(digits, '').trim();
-    return Card(child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
+    return TrackingSurface(child: Row(children: [
       CircleAvatar(child: Icon(Icons.delivery_dining, color: colors.primary)),
       const SizedBox(width: 10),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -331,6 +460,6 @@ class _DriverCard extends StatelessWidget {
             textAlign: TextAlign.center, style: const TextStyle(color: Color(0xff1c2630), fontWeight: FontWeight.bold))),
         ]),
       )),
-    ])));
+    ]));
   }
 }

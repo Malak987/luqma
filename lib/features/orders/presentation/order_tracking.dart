@@ -1,188 +1,273 @@
-import 'dart:math' as math;
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/di/service_locator.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../address/domain/usecases/get_my_addresses_use_case.dart';
 import '../../catalog/data/datasources/google_store_route_distance.dart';
 import '../../catalog/domain/queries/store_query.dart';
 import '../../catalog/domain/usecases/get_store_details_use_case.dart';
-import '../domain/customer_order.dart';
+import 'order_progress_map.dart';
+import 'order_tracking_cubit.dart';
+import 'tracking_surface.dart';
+
+const _stageIcons = [
+  Icons.receipt_long_rounded,
+  Icons.done_rounded,
+  Icons.soup_kitchen_outlined,
+  Icons.shopping_bag_outlined,
+  Icons.delivery_dining_rounded,
+  Icons.inventory_2_outlined,
+];
 
 class OrderTracking extends StatelessWidget {
-  const OrderTracking(this.order, {this.observedReady, super.key});
-  final CustomerOrder order;
+  const OrderTracking({
+    required this.status,
+    required this.orderType,
+    required this.storeId,
+    required this.addressId,
+    required this.observedReady,
+    super.key,
+  });
+
+  final int? status, orderType;
+  final String? storeId, addressId;
   final DateTime? observedReady;
 
   @override
   Widget build(BuildContext context) {
     final copy = AppLocalizations.of(context).orders;
-    final status = order.status;
-    final delivery = order.orderType == 2;
-    if (status == null || status < 0 || status > 5 ||
-        ![0, 1, 2].contains(order.orderType) || (!delivery && status == 4)) {
-      return ListTile(title: Text(copy.statusLabel(status)));
-    }
-    final colors = Theme.of(context).colorScheme;
-    const icons = [Icons.receipt_long, Icons.check, Icons.soup_kitchen,
-      Icons.shopping_bag_outlined, Icons.delivery_dining, Icons.task_alt];
-    return Column(children: [
-      if (delivery && (status == 3 || status == 4))
-        _DeliveryCard(order, observedReady: observedReady, key: ValueKey((order.id, order.storeId, order.addressId))),
-      if (!delivery || status < 3 || status == 5)
-        Card(child: ListTile(
-          leading: Icon(icons[status], color: colors.primary),
-          title: Text(copy.statusLabel(status)),
+    final theme = Theme.of(context);
+    final colors = theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
+    final String title = switch ((orderType, status)) {
+      (2, 3) => copy.ar ? 'طلبك جاهز للتوصيل' : 'Ready for delivery',
+      (2, 4) => copy.ar ? 'جاري توصيل طلبك' : 'Your order is on the way',
+      _ => copy.statusLabel(status),
+    };
+    return TrackingSurface(
+      radius: 20,
+      padding: const EdgeInsets.all(14),
+      child: Row(children: [
+        Expanded(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: theme.textTheme.titleLarge?.copyWith(
+                color: colors.headingText, fontWeight: FontWeight.w800)),
+            if (orderType == 2 && (status == 3 || status == 4)) ...[
+              const SizedBox(height: 5),
+              _DeliveryEstimate(
+                key: ValueKey((storeId, addressId)),
+                storeId: storeId, addressId: addressId, observedReady: observedReady,
+              ),
+            ],
+          ],
         )),
-    ]);
+        const SizedBox(width: 12),
+        SizedBox(width: 94, height: 86, child: Stack(alignment: Alignment.bottomCenter, children: [
+          Container(width: 94, height: 21,
+            decoration: BoxDecoration(color: colors.accent.withValues(alpha: .22),
+              borderRadius: const BorderRadius.all(Radius.elliptical(47, 11)))),
+          Image.asset('assets/brand/delivery_bag.png',
+            width: 64, height: 83, fit: BoxFit.contain, excludeFromSemantics: true),
+        ])),
+      ]),
+    );
   }
 }
 
-/// A schematic of order progress. Positions follow the confirmed status.
-class OrderProgressMap extends StatelessWidget {
-  const OrderProgressMap(this.order, {super.key});
-  final CustomerOrder order;
+class OrderProgressPanel extends StatelessWidget {
+  const OrderProgressPanel({required this.status, required this.orderType, super.key});
+  final int? status, orderType;
 
   @override
   Widget build(BuildContext context) {
-    final copy = AppLocalizations.of(context).orders;
-    final status = order.status;
-    final delivery = order.orderType == 2;
+    final status = this.status;
+    final delivery = orderType == 2;
     if (status == null || status < 0 || status > 5 ||
-        ![0, 1, 2].contains(order.orderType) || (!delivery && status == 4)) {
+        ![0, 1, 2].contains(orderType) || (!delivery && status == 4)) {
       return const SizedBox.shrink();
     }
+    final copy = AppLocalizations.of(context).orders;
+    final theme = Theme.of(context);
+    final colors = theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
     final stages = delivery ? [0, 1, 2, 3, 4, 5] : [status == 0 ? 0 : 1, 2, 3, 5];
-    final colors = Theme.of(context).colorScheme;
-    const icons = [Icons.receipt_long, Icons.check, Icons.soup_kitchen,
-      Icons.shopping_bag_outlined, Icons.delivery_dining, Icons.task_alt];
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
+    final labels = copy.ar
+        ? ['استلام الطلب', 'التأكيد', 'التحضير', 'جاهز', 'في الطريق', 'التسليم']
+        : ['Received', 'Confirmed', 'Preparing', 'Ready', 'On the way', 'Delivered'];
+    final update = switch (status) {
+      0 => copy.ar ? 'في انتظار تأكيد المطعم' : 'Waiting for the restaurant to confirm',
+      1 => copy.ar ? 'المطعم أكد طلبك' : 'The restaurant confirmed your order',
+      2 => copy.ar ? 'يتم الآن تحضير طلبك في المطعم' : 'The restaurant is preparing your order',
+      _ => copy.statusLabel(status),
+    };
+    return TrackingSurface(child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(copy.ar ? 'مسار الطلب' : 'Order progress',
-            style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 10),
-        ClipRRect(borderRadius: BorderRadius.circular(15), child: ColoredBox(
-          color: colors.surfaceContainerHighest,
-          child: SizedBox(height: 132, child: LayoutBuilder(builder: (context, constraints) {
-            final width = constraints.maxWidth;
-            final points = [for (final (index, _) in stages.indexed)
-              Offset(23 + (rtl ? stages.length - index - 1 : index) *
-                  (width - 46) / (stages.length - 1),
-                  95 - 62 * math.sin(math.pi * index / (stages.length - 1)))];
-            return Stack(children: [
-              Positioned.fill(child: CustomPaint(
-                  painter: _RouteIllustration(points, stages.indexOf(status), colors))),
-              for (final (index, code) in stages.indexed)
-                Positioned(left: points[index].dx - 16, top: points[index].dy - 16,
-                  child: Semantics(label: copy.statusLabel(code), selected: code == status,
-                    child: ExcludeSemantics(child: CircleAvatar(radius: 16,
-                      backgroundColor: code <= status ? colors.primary : colors.surface,
-                      foregroundColor: code <= status ? colors.onPrimary : colors.onSurface,
-                      child: Icon(icons[code], size: 18),
+        Stack(children: [
+          PositionedDirectional(top: 15, start: 0, end: 0,
+            child: LayoutBuilder(builder: (context, constraints) {
+              final inset = constraints.maxWidth / (2 * stages.length);
+              return Padding(
+                padding: EdgeInsets.symmetric(horizontal: inset),
+                child: ColoredBox(
+                  color: colors.border,
+                  child: Align(alignment: AlignmentDirectional.centerStart,
+                    child: FractionallySizedBox(
+                      widthFactor: stages.indexOf(status) / (stages.length - 1),
+                      child: ColoredBox(color: colors.primary, child: const SizedBox(height: 2)),
                     )),
-                  )),
-            ]);
-          })),
-        )),
-        const SizedBox(height: 10),
-        Wrap(spacing: 12, runSpacing: 6, children: [
-          for (final code in stages) Text(copy.statusLabel(code),
-            style: TextStyle(color: code == status ? colors.primary : colors.onSurface,
-              fontWeight: code == status ? FontWeight.w800 : FontWeight.normal)),
+                ),
+              );
+            })),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (final code in stages)
+              Expanded(child: Semantics(
+                label: copy.statusLabel(code), selected: code == status,
+                child: ExcludeSemantics(child: Column(children: [
+                  Container(
+                    width: 32, height: 32,
+                    decoration: BoxDecoration(
+                      color: code <= status ? colors.primary : colors.iconSurface,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: code == status ? colors.accent : colors.border),
+                    ),
+                    child: Icon(_stageIcons[code], size: 17,
+                      color: code <= status ? colors.onPrimary : colors.link),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(labels[code], textAlign: TextAlign.center,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: code == status ? colors.headingText : colors.mutedText,
+                      fontWeight: code == status ? FontWeight.w800 : FontWeight.w500,
+                    )),
+                ])),
+              )),
+          ]),
         ]),
+        const SizedBox(height: 12),
+        DecoratedBox(
+          decoration: BoxDecoration(color: Color.alphaBlend(
+            colors.primary.withValues(alpha: .09), colors.surface),
+            borderRadius: BorderRadius.circular(12)),
+          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            child: Row(children: [
+              Icon(_stageIcons[status], color: colors.link, size: 21),
+              const SizedBox(width: 8),
+              Expanded(child: Text(update, style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.headingText, fontWeight: FontWeight.w700))),
+            ])),
+        ),
+        if (delivery) ...[
+          const SizedBox(height: 10),
+          OrderProgressMap(status: status),
+        ],
       ],
-    )));
+    ));
   }
 }
 
-class _RouteIllustration extends CustomPainter {
-  const _RouteIllustration(this.points, this.active, this.colors);
-  final List<Offset> points;
-  final int active;
-  final ColorScheme colors;
+class _DeliveryEstimate extends StatefulWidget {
+  const _DeliveryEstimate({
+    required this.storeId, required this.addressId, required this.observedReady,
+    super.key,
+  });
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final streets = Paint()..color = colors.surface..strokeWidth = 4;
-    canvas.drawRect(Rect.fromLTWH(size.width * .72, 16, 34, 28),
-        Paint()..color = colors.tertiaryContainer);
-    for (double x = -70; x < size.width; x += 42) {
-      canvas.drawLine(Offset(x, 0), Offset(x + 78, size.height), streets);
-    }
-    for (double y = 0; y < size.height + 50; y += 24) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y - 50), streets);
-    }
-    for (var index = 1; index < points.length; index++) {
-      final from = points[index - 1];
-      final to = points[index];
-      final path = Path()..moveTo(from.dx, from.dy);
-      path.lineTo((from.dx + to.dx) / 2, from.dy);
-      path.lineTo(to.dx, to.dy);
-      canvas.drawPath(path, Paint()
-        ..color = index <= active ? colors.primary : colors.outline
-        ..strokeWidth = 4
-        ..strokeJoin = StrokeJoin.round
-        ..style = PaintingStyle.stroke);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_RouteIllustration old) =>
-      old.active != active || old.colors != colors || old.points != points;
-}
-
-class _DeliveryCard extends StatefulWidget {
-  const _DeliveryCard(this.order, {this.observedReady, super.key});
-  final CustomerOrder order;
+  final String? storeId, addressId;
   final DateTime? observedReady;
+
   @override
-  State<_DeliveryCard> createState() => _DeliveryCardState();
+  State<_DeliveryEstimate> createState() => _DeliveryEstimateState();
 }
 
-class _DeliveryCardState extends State<_DeliveryCard> {
-  late final Future<Duration?> _duration = _load();
-  Future<Duration?> _load() async {
-    final order = widget.order;
-    if (!sl.isRegistered<GoogleStoreRouteDistance>() || order.storeId == null || order.addressId == null) return null;
+class _DeliveryEstimateState extends State<_DeliveryEstimate> {
+  Duration? _duration;
+  DateTime? _updatedAt;
+  (StoreOrigin, StoreOrigin)? _points;
+  bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_refresh());
+  }
+
+  Future<(StoreOrigin, StoreOrigin)?> _loadPoints() async {
     final addresses = await sl<GetMyAddressesUseCase>()();
-    final address = addresses.where((a) => a.id == order.addressId).firstOrNull;
-    if (address == null) return null;
+    final address = addresses.where((entry) => entry.id == widget.addressId).firstOrNull;
+    if (address == null || !mounted) return null;
     final destination = (latitude: address.latitude, longitude: address.longitude);
     if (!isValidStoreOrigin(destination)) return null;
-    final store = (await sl<GetStoreDetailsUseCase>()(order.storeId!)).store;
+    final store = (await sl<GetStoreDetailsUseCase>()(widget.storeId!)).store;
     if (!store.hasUsableCoordinates) return null;
-    return sl<GoogleStoreRouteDistance>().travelTime(
-        (latitude: store.latitude!, longitude: store.longitude!), destination);
+    return ((latitude: store.latitude!, longitude: store.longitude!), destination);
   }
+
+  Future<void> _refresh() async {
+    if (_loading || widget.storeId == null || widget.addressId == null ||
+        !sl.isRegistered<GoogleStoreRouteDistance>()) return;
+    _loading = true;
+    try {
+      final points = _points ??= await _loadPoints();
+      if (points == null || !mounted) return;
+      final duration = await sl<GoogleStoreRouteDistance>().travelTime(points.$1, points.$2);
+      if (!mounted || duration == null) return;
+      final now = DateTime.now();
+      final eta = widget.observedReady?.add(duration);
+      final estimateExpired = eta != null &&
+          _updatedAt?.isBefore(eta) == true && !now.isBefore(eta);
+      if (duration != _duration || estimateExpired) {
+        setState(() {
+          _duration = duration;
+          _updatedAt = now;
+        });
+      }
+    } catch (_) {
+      // A transient route error can leave the previous estimate visible.
+    } finally {
+      _loading = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final ar = l.orders.ar;
-    return Card(child: Padding(padding: const EdgeInsets.all(16), child: Row(children: [
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(widget.order.status == 4 ? (ar ? 'جاري توصيل طلبك' : 'Your order is on the way') :
-            (ar ? 'طلبك جاهز للتوصيل' : 'Ready for delivery'), style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w800)),
-        FutureBuilder(future: _duration, builder: (context, result) {
-          if (result.connectionState != ConnectionState.done) return const LinearProgressIndicator();
-          final duration = result.data;
-          if (duration == null) return Text(ar ? 'تقدير وقت الطريق غير متاح' : 'Travel time unavailable');
-          final minutes = l.orders.count((duration.inSeconds / 60).ceil());
-          final ready = widget.observedReady;
-          if (ready != null) {
-            final eta = ready.add(duration);
-            if (eta.isAfter(DateTime.now())) {
-              final clock = MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(eta));
-              return Text(ar ? 'الوصول المتوقع حوالي $clock' : 'Estimated arrival around $clock');
-            }
-          }
-          return Chip(avatar: const Icon(Icons.schedule, size: 17),
-            label: Text(ar ? 'حوالي $minutes دقيقة من المطعم' : 'About $minutes min from the restaurant'));
-        }),
-      ])),
-      Image.asset('assets/brand/delivery_bag.png', width: 84, height: 94, excludeFromSemantics: true),
-    ])));
+    final theme = Theme.of(context);
+    final colors = theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
+    final duration = _duration;
+    final ready = widget.observedReady;
+    final eta = duration != null && ready != null ? ready.add(duration) : null;
+    String? estimate;
+    if (eta != null && eta.isAfter(DateTime.now())) {
+      estimate = MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(eta));
+    } else if (duration != null) {
+      final minutes = l.orders.count((duration.inSeconds / 60).ceil());
+      estimate = l.orders.ar ? '$minutes دقيقة من المطعم' : '$minutes min from the restaurant';
+    }
+    return BlocListener<OrderTrackingCubit, OrderTrackingSnapshot>(
+      listenWhen: (before, after) => before.refreshCount != after.refreshCount,
+      listener: (_, __) => unawaited(_refresh()),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(estimate == null
+            ? (l.orders.ar ? 'وقت الوصول غير متاح حاليًا' : 'Arrival time is currently unavailable')
+            : (l.orders.ar ? 'تقدير وقت التوصيل' : 'Estimated delivery time'),
+          style: theme.textTheme.bodySmall?.copyWith(color: colors.mutedText)),
+        if (estimate != null) ...[
+          const SizedBox(height: 6),
+          DecoratedBox(decoration: BoxDecoration(color: colors.iconSurface,
+              borderRadius: BorderRadius.circular(12)),
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.schedule, size: 16, color: colors.link),
+                const SizedBox(width: 5),
+                Flexible(child: Text(estimate, style: theme.textTheme.labelLarge?.copyWith(
+                  color: colors.headingText, fontWeight: FontWeight.w800))),
+              ]),
+            )),
+        ],
+      ]),
+    );
   }
 }

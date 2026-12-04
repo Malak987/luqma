@@ -1,3 +1,5 @@
+import 'package:equatable/equatable.dart';
+
 class CustomerOrder {
   const CustomerOrder({
     required this.id, this.userId, this.storeId, this.storeNameAr,
@@ -19,7 +21,7 @@ class CustomerOrder {
   final int? tableCapacity;
 }
 
-class OrderLine {
+class OrderLine extends Equatable {
   const OrderLine({
     this.imageUrl, this.id, this.menuItemId, this.nameAr, this.nameEn, this.menuItemOptionId,
     this.optionNameAr, this.optionNameEn, this.optionPrice, this.unitPrice,
@@ -31,12 +33,20 @@ class OrderLine {
   final int? quantity;
   final String? imageUrl;
   final List<OrderAddon> addons;
+
+  @override
+  List<Object?> get props => [id, menuItemId, nameAr, nameEn, menuItemOptionId,
+    optionNameAr, optionNameEn, optionPrice, unitPrice, quantity, lineTotal,
+    imageUrl, addons];
 }
 
-class OrderAddon {
+class OrderAddon extends Equatable {
   const OrderAddon({this.id, this.nameAr, this.nameEn, this.price});
   final String? id, nameAr, nameEn;
   final num? price;
+
+  @override
+  List<Object?> get props => [id, nameAr, nameEn, price];
 }
 
 class RestaurantTable {
@@ -53,7 +63,10 @@ class OrdersPage {
   final bool hasNextPage;
 }
 
-class OrderDriver {
+class OrderDriver extends Equatable {
   const OrderDriver({this.name, this.phone, this.plate});
   final String? name, phone, plate;
+
+  @override
+  List<Object?> get props => [name, phone, plate];
 }
