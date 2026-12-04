@@ -5,7 +5,7 @@ class CustomerOrder {
     this.tableId, this.tableName, this.subTotal, this.deliveryFee,
     this.totalAmount, this.commissionRate, this.commissionAmount,
     this.isCommissionCollected, this.notes, this.createdDateTime,
-    required this.items,
+    this.driver, this.tableCapacity, required this.items,
   });
   final String id;
   final String? userId, storeId, storeNameAr, storeNameEn, addressId, tableId,
@@ -15,11 +15,13 @@ class CustomerOrder {
   final bool? isCommissionCollected;
   final DateTime? createdDateTime;
   final List<OrderLine> items;
+  final OrderDriver? driver;
+  final int? tableCapacity;
 }
 
 class OrderLine {
   const OrderLine({
-    this.id, this.menuItemId, this.nameAr, this.nameEn, this.menuItemOptionId,
+    this.imageUrl, this.id, this.menuItemId, this.nameAr, this.nameEn, this.menuItemOptionId,
     this.optionNameAr, this.optionNameEn, this.optionPrice, this.unitPrice,
     this.quantity, this.lineTotal, required this.addons,
   });
@@ -27,6 +29,7 @@ class OrderLine {
       optionNameAr, optionNameEn;
   final num? optionPrice, unitPrice, lineTotal;
   final int? quantity;
+  final String? imageUrl;
   final List<OrderAddon> addons;
 }
 
@@ -48,4 +51,9 @@ class OrdersPage {
   final List<CustomerOrder> items;
   final int pageNumber;
   final bool hasNextPage;
+}
+
+class OrderDriver {
+  const OrderDriver({this.name, this.phone, this.plate});
+  final String? name, phone, plate;
 }

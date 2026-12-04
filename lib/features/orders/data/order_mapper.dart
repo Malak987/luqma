@@ -13,6 +13,27 @@ List<T> _list<T>(Object? value, T Function(JsonObject) map) {
   return List.unmodifiable(value.map((v) => map(orderObject(v))));
 }
 
+String? _text(Map row, List<String> keys) {
+  for (final key in keys) {
+    final value = row[key];
+    if (value is String && value.trim().isNotEmpty) return value.trim();
+  }
+  return null;
+}
+
+OrderDriver? _driver(JsonObject row) {
+  final details = row['deliveryDriver'] ?? row['driver'] ?? row['assignedDriver'];
+  final nested = details is Map ? details : const {};
+  final name = _text(nested, ['name', 'driverName', 'fullName']) ??
+      _text(row, ['deliveryDriverName', 'driverName', 'assignedDriverName']);
+  final phone = _text(nested, ['phoneNumber', 'phone']) ??
+      _text(row, ['deliveryDriverPhone', 'driverPhoneNumber', 'driverPhone']);
+  final plate = _text(nested, ['motorcycleNumber', 'motorcycle', 'plateNumber']) ??
+      _text(row, ['deliveryDriverMotorcycleNumber', 'driverMotorcycleNumber']);
+  if (name == null && phone == null && plate == null) return null;
+  return OrderDriver(name: name, phone: phone, plate: plate);
+}
+
 CustomerOrder readOrder(Object? value) {
   final j = orderObject(value);
   final id = j['id'];
@@ -30,7 +51,10 @@ CustomerOrder readOrder(Object? value) {
     commissionAmount: j['commissionAmount'] as num?,
     isCommissionCollected: j['isCommissionCollected'] as bool?,
     createdDateTime: DateTime.tryParse(j['createdDateTime'] as String? ?? ''),
+    driver: j['orderType'] == 2 ? _driver(j) : null,
+    tableCapacity: j['tableCapacity'] is int ? j['tableCapacity'] as int : null,
     items: _list(j['items'], (line) => OrderLine(
+      imageUrl: _text(line, ['imageUrl', 'menuItemImageUrl', 'image', 'imagePath']),
       id: line['id'] as String?, menuItemId: line['menuItemId'] as String?,
       nameAr: line['nameAr'] as String?, nameEn: line['nameEn'] as String?,
       menuItemOptionId: line['menuItemOptionId'] as String?,

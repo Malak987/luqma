@@ -30,6 +30,7 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
   RestaurantTable? _table;
   Cart? _tableCart;
   Address? _submittedAddress;
+  Cart? _submittedCart;
 
   @override
   void dispose() {
@@ -61,6 +62,8 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
       listener: (context, next) => Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(builder: (_) => OrderDetailsPage(
           next.order!, confirmed: true, requestedAddress: _submittedAddress,
+          selectedTable: _table,
+          reviewedCart: _submittedCart,
         )),
       ),
       child: PopScope(canPop: !checkout.busy, child: Scaffold(
@@ -73,6 +76,7 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
               label: Text(l.orders.submit),
               onPressed: !ready || checkout.busy ? null : () {
                 _submittedAddress = address;
+                _submittedCart = cart;
                 cubit.submit(cartCubit, cart, _method, addressId: address?.id,
                     table: dineIn ? _table : null, notes: _notes.text);
               },

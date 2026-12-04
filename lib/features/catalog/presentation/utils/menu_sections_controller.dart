@@ -8,7 +8,7 @@ import 'package:flutter/rendering.dart' show ScrollDirection;
 /// It exposes two tiny notifiers, so only the widgets that care (the tabs and
 /// the status bar style) rebuild while the page scrolls.
 class MenuSectionsController {
-  final Map<String, GlobalKey> _sectionKeys = <String, GlobalKey>{};
+  final _sectionKeys = <(String, String?), GlobalKey>{};
 
   /// Put on the pinned bar so we can tell when it is stuck to the top.
   final GlobalKey barKey = GlobalKey(debugLabel: 'menu_tabs_bar');
@@ -25,12 +25,21 @@ class MenuSectionsController {
   // would hand the capsule back to the section before it.
   bool _sticky = false;
 
-  GlobalKey sectionKey(String categoryId) => _sectionKeys.putIfAbsent(
-      categoryId.toLowerCase(),
-      () => GlobalKey(debugLabel: 'menu_section_$categoryId'));
+  GlobalKey sectionKey(String categoryId, {String? segment}) =>
+      _sectionKeys.putIfAbsent((categoryId.toLowerCase(), segment),
+          () => GlobalKey(debugLabel: 'menu_section_$categoryId/$segment'));
+
+  BuildContext? _sectionContext(String categoryId) {
+    for (final entry in _sectionKeys.entries) {
+      if (entry.key.$1 == categoryId && entry.value.currentContext != null) {
+        return entry.value.currentContext;
+      }
+    }
+    return null;
+  }
 
   bool hasSection(String categoryId) =>
-      _sectionKeys[categoryId.toLowerCase()]?.currentContext != null;
+      _sectionContext(categoryId.toLowerCase()) != null;
 
   /// Call on every scroll tick. Notifies only when a value really changes.
   void update(ScrollController controller, {required double pinnedBottom}) {
@@ -56,7 +65,7 @@ class MenuSectionsController {
       if (box is! RenderBox || !box.attached) continue;
       final top = box.localToGlobal(Offset.zero).dy;
       if (top <= pinnedBottom + 12 && top > bestTop) {
-        best = entry.key;
+        best = entry.key.$1;
         bestTop = top;
       }
     }
@@ -72,7 +81,7 @@ class MenuSectionsController {
     required bool animate,
   }) async {
     final key = categoryId.toLowerCase();
-    final box = _sectionKeys[key]?.currentContext?.findRenderObject();
+    final box = _sectionContext(key)?.findRenderObject();
     if (box is! RenderBox || !box.attached || !controller.hasClients) {
       return false;
     }

@@ -74,26 +74,36 @@ class _TableCard extends StatelessWidget {
     final copy = AppLocalizations.of(context).orders;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final color = selected ? scheme.primary : scheme.outline;
+    final color = selected ? scheme.onPrimary : scheme.onSurface;
+    final border = selected ? scheme.primary : scheme.outlineVariant;
     return Semantics(button: true, selected: selected, child: Material(
-      color: selected ? scheme.primaryContainer : scheme.surface,
+      color: selected ? scheme.primary : scheme.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: color, width: selected ? 2 : 1)),
+          side: BorderSide(color: border, width: selected ? 2 : 1)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(onTap: onTap, child: Padding(padding: const EdgeInsets.all(10),
         child: Column(children: [
           Align(alignment: AlignmentDirectional.centerEnd, child: Icon(
             selected ? Icons.check_circle : Icons.radio_button_unchecked, size: 18, color: color)),
-          SizedBox(width: 90, height: 52, child: table.capacity == null
-              ? Icon(Icons.table_restaurant_outlined, color: color)
-              : CustomPaint(painter: _SeatingPainter(table.capacity!, color))),
+          SizedBox(width: 90, height: 52, child: TableSeating(capacity: table.capacity, color: color)),
           const SizedBox(height: 6),
-          Text(table.name ?? table.id, textAlign: TextAlign.center, style: theme.textTheme.titleSmall),
-          if (table.capacity != null) Text(copy.seats(table.capacity!), style: theme.textTheme.bodySmall),
+          Text(table.name ?? table.id, textAlign: TextAlign.center, style: theme.textTheme.titleSmall?.copyWith(color: color)),
+          if (table.capacity != null) Text(copy.seats(table.capacity!), style: theme.textTheme.bodySmall?.copyWith(color: color)),
         ]),
       )),
     ));
   }
+}
+
+class TableSeating extends StatelessWidget {
+  const TableSeating({required this.capacity, required this.color, super.key});
+  final int? capacity;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => capacity == null || capacity! < 1
+      ? Icon(Icons.table_restaurant_outlined, color: color)
+      : CustomPaint(painter: _SeatingPainter(capacity!, color));
 }
 
 /// The owner dashboard uses chairs, a single booth, opposing booths and a

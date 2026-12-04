@@ -101,39 +101,43 @@ class _MenuItemResultsSliverState extends State<MenuItemResultsSliver> {
           ),
         );
       }
-      final groups = <String, List<MenuItem>>{};
+      // Keep the server's append order. Regrouping a later page into an
+      // earlier section inserts rows above the viewport during a scroll.
+      final sections = <List<MenuItem>>[];
       for (final item in products.items) {
-        groups.putIfAbsent(item.menuCategoryId.toLowerCase(), () => []).add(item);
+        if (sections.isEmpty ||
+            sections.last.first.menuCategoryId.toLowerCase() !=
+                item.menuCategoryId.toLowerCase()) {
+          sections.add([]);
+        }
+        sections.last.add(item);
       }
-      // One child per category section (header + its rows). Inside a section
-      // each row still listens only to its own item, so nothing else rebuilds.
-      final sectionIds = groups.keys.toList(growable: false);
       final showHeaders = state.filters.menuCategoryId == null;
-      final indices = <String, int>{
-        for (var i = 0; i < sectionIds.length; i++)
-          'menu_section_${sectionIds[i]}': i,
-      };
+      final indices = <String, int>{};
+      for (final (index, items) in sections.indexed) {
+        indices[items.first.id.toLowerCase()] = index;
+      }
       return SliverPadding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         sliver: SliverList(
           delegate: SliverChildBuilderDelegate(
             (context, index) {
-              final sectionId = sectionIds[index];
-              final items = groups[sectionId]!;
+              final items = sections[index];
               final first = items.first;
+              final sectionId = first.menuCategoryId.toLowerCase();
               final isOffers = isOfferCategoryLabel(
                   first.menuCategoryNameAr, first.menuCategoryNameEn);
               final theme = Theme.of(context);
               final arabic =
                   AppLocalizations.of(context).locale.languageCode == 'ar';
               return Column(
-                key: ValueKey('menu_section_$sectionId'),
+                key: ValueKey(first.id.toLowerCase()),
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // The GlobalKey sits on a tiny header box: its position is
                   // where the section starts.
                   KeyedSubtree(
-                    key: widget.sections.sectionKey(sectionId),
+                    key: widget.sections.sectionKey(sectionId, segment: first.id.toLowerCase()),
                     child: showHeaders && !isOffers
                         ? Padding(
                             padding: const EdgeInsets.only(
@@ -159,7 +163,7 @@ class _MenuItemResultsSliverState extends State<MenuItemResultsSliver> {
                 ],
               );
             },
-            childCount: sectionIds.length,
+            childCount: sections.length,
             findChildIndexCallback: (key) =>
                 key is ValueKey<String> ? indices[key.value] : null,
           ),

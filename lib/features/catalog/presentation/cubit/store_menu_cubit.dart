@@ -257,15 +257,18 @@ class StoreMenuCubit extends Cubit<StoreMenuState> {
         : snapshot == null
             ? null
             : _listing(snapshot.value, stale: !snapshot.fresh);
+    if (!sameQuery && snapshot?.fresh == true) {
+      _initialRequest = null;
+      emit(state.copyWith(filters: query.filters, products: old!));
+      return;
+    }
     emit(state.copyWith(
         filters: query.filters,
         products: old ?? MenuItemListingState(status: MenuStatus.loading)));
     try {
       final page = await _getItems(query);
       if (isClosed || generation != _productGeneration) return;
-      // A fresh snapshot for a new listing was already indexed and emitted.
-      if (!sameQuery && snapshot?.fresh == true &&
-          identical(snapshot!.value, page)) return;
+      _initialRequest = null;
       emit(state.copyWith(products: _listing(page)));
     } on FailureException catch (error) {
       _productsFailed(generation, error.failure);
@@ -316,7 +319,7 @@ class StoreMenuCubit extends Cubit<StoreMenuState> {
   }
 
   Future<void> _loadNextPage({bool retry = false}) async {
-    if (isClosed) return;
+    if (isClosed || _initialRequest != null) return;
     final current = state.products;
     if (current.status != MenuStatus.success ||
         !current.hasNextPage ||
