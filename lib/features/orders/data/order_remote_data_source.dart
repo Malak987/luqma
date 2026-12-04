@@ -28,6 +28,16 @@ class OrderRemoteDataSource {
     ), readOrder,
   );
 
+  Future<void> rateStore(String storeId, int rating, String comment) => _request<void>(
+    () => client.dio.post<Object?>('/api/Store/Rate/${Uri.encodeComponent(storeId)}',
+      data: {'rating': rating, if (comment.trim().isNotEmpty) 'comment': comment.trim()},
+      options: Options(extra: {
+        DioClient.requiresAuthenticationExtraKey: true,
+        RetryInterceptor.disableKey: true,
+      }),
+    ), (_) {},
+  );
+
   Future<OrdersPage> myOrders({required int pageNumber, int? status}) =>
       _request(
         () => client.dio.get<Object?>(ApiConstants.myOrders,

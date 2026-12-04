@@ -13,3 +13,13 @@ With a configured Luqma routing service, the app uses road distances for that pa
 An existing Luqma service can implement the same contract instead. It takes a JSON object with `deliveryAddress` and `stores`, a list of up to 25 points. Each point has numeric `latitude` and `longitude`. It responds with `{"distanceMeters":[5000,null]}`, one element per supplied store in the original order. Null denotes an unavailable route. An upstream service failure returns an HTTP error and triggers the geographic fallback.
 
 Google documentation: [Compute Route Matrix](https://developers.google.com/maps/documentation/routes/compute_route_matrix).
+
+For order tracking, the adapter also returns a parallel `durationSeconds` array
+from Google's traffic-aware driving duration. Deploy the updated adapter before
+testing delivery times. Older adapters that only return distances still support
+catalog filtering. The customer screen requests travel time at Ready or On the
+way, using the store and the order's confirmed address ID. While tracking a
+transition to Ready, the screen can estimate arrival from the time it first
+observed that transition. The orders contract has no authoritative Ready
+timestamp or courier coordinates. Reopening the screen therefore shows the
+estimated full trip duration when available.

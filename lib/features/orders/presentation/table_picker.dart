@@ -44,18 +44,16 @@ class _TablePickerState extends State<TablePicker> {
         if (result.hasError) Text(l.orders.failure(
           error is FailureException ? error.failure : const Failure(FailureCode.unknown),
         )) else if (tables.isEmpty) Text(l.orders.noTables)
-        else DropdownButton<String>(
-          isExpanded: true,
-          hint: Text(l.orders.table),
-          value: tables.any((t) => t.id == widget.selected?.id) ? widget.selected?.id : null,
-          items: [for (final table in tables) DropdownMenuItem(
-            value: table.id, child: Text([
-              table.name ?? table.id,
-              if (table.capacity != null) l.orders.seats(table.capacity!),
-            ].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis),
-          )],
-          onChanged: (id) => widget.onSelected(tables.where((t) => t.id == id).firstOrNull),
-        ),
+        else LayoutBuilder(builder: (context, constraints) {
+          final columns = constraints.maxWidth >= 320 ? 2 : 1;
+          final width = (constraints.maxWidth - 10 * (columns - 1)) / columns;
+          return Wrap(spacing: 10, runSpacing: 10, children: [
+            for (final table in tables)
+              SizedBox(width: width, child: _TableCard(table: table,
+                selected: table.id == widget.selected?.id,
+                onTap: () => widget.onSelected(table))),
+          ]);
+        }),
         Align(alignment: AlignmentDirectional.centerEnd, child: IconButton(
           tooltip: MaterialLocalizations.of(context).refreshIndicatorSemanticLabel,
           onPressed: _refresh, icon: const Icon(Icons.refresh),
@@ -63,4 +61,78 @@ class _TablePickerState extends State<TablePicker> {
       ]);
     });
   }
+}
+
+class _TableCard extends StatelessWidget {
+  const _TableCard({required this.table, required this.selected, required this.onTap});
+  final RestaurantTable table;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final copy = AppLocalizations.of(context).orders;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final color = selected ? scheme.primary : scheme.outline;
+    return Semantics(button: true, selected: selected, child: Material(
+      color: selected ? scheme.primaryContainer : scheme.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: color, width: selected ? 2 : 1)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(onTap: onTap, child: Padding(padding: const EdgeInsets.all(10),
+        child: Column(children: [
+          Align(alignment: AlignmentDirectional.centerEnd, child: Icon(
+            selected ? Icons.check_circle : Icons.radio_button_unchecked, size: 18, color: color)),
+          SizedBox(width: 90, height: 52, child: table.capacity == null
+              ? Icon(Icons.table_restaurant_outlined, color: color)
+              : CustomPaint(painter: _SeatingPainter(table.capacity!, color))),
+          const SizedBox(height: 6),
+          Text(table.name ?? table.id, textAlign: TextAlign.center, style: theme.textTheme.titleSmall),
+          if (table.capacity != null) Text(copy.seats(table.capacity!), style: theme.textTheme.bodySmall),
+        ]),
+      )),
+    ));
+  }
+}
+
+/// The owner dashboard uses chairs, a single booth, opposing booths and a
+/// banquet table for the four capacity tiers.
+class _SeatingPainter extends CustomPainter {
+  const _SeatingPainter(this.capacity, this.color);
+  final int capacity;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 90, size.height / 52);
+    void shape(double x, double y, double w, double h, double radius) {
+      final rect = RRect.fromRectAndRadius(Rect.fromLTWH(x, y, w, h), Radius.circular(radius));
+      canvas.drawRRect(rect, Paint()..color = color.withValues(alpha: .15));
+      canvas.drawRRect(rect, Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = 1.5);
+    }
+    if (capacity <= 2) {
+      shape(32, 13, 26, 26, 13);
+      shape(23, 18, 5, 16, 3);
+      if (capacity == 2) shape(62, 18, 5, 16, 3);
+      return;
+    }
+    final width = capacity > 6 ? 58.0 : 44.0;
+    final left = (90 - width) / 2;
+    shape(left, 16, width, 20, 6);
+    shape(left, 4, width, 7, 4);
+    if (capacity <= 4) {
+      shape(left, 41, 16, 6, 3);
+      shape(left + 28, 41, 16, 6, 3);
+    } else {
+      shape(left, 41, width, 7, 4);
+    }
+    if (capacity > 6) {
+      shape(6, 19, 5, 14, 3);
+      shape(79, 19, 5, 14, 3);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SeatingPainter old) => old.color != color || old.capacity != capacity;
 }

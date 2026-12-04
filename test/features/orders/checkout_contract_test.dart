@@ -149,15 +149,16 @@ void main() {
       final copy = OrderTranslations(Locale(lang));
       expect(copy.statusLabel(0), lang == 'ar' ? 'طلب جديد' : 'New order');
       expect(copy.statusLabel(6), lang == 'ar' ? 'ملغي' : 'Cancelled');
+      final labels = lang == 'ar'
+          ? ['تم التأكيد', 'جارٍ التحضير', 'جاهز', 'في الطريق', 'تم التسليم']
+          : ['Confirmed', 'Preparing', 'Ready', 'On the way', 'Delivered'];
       for (var code = 1; code <= 5; code++) {
-        expect(copy.statusLabel(code), '${lang == 'ar' ? 'الحالة' : 'Status'} ${copy.count(code)}');
+        expect(copy.statusLabel(code), labels[code - 1]);
       }
-      for (var code = 0; code <= 3; code++) {
-        final method = CheckoutMethod.values.where((m) => m.isConfirmed && m.code == code).firstOrNull;
-        expect(copy.methodCode(code), method == null
-            ? '${lang == 'ar' ? 'نوع الطلب' : 'Order type'} ${copy.count(code)}'
-            : copy.methodName(method));
-      }
+      expect(copy.methodCode(0), copy.methodName(CheckoutMethod.pickup));
+      expect(copy.methodCode(1), copy.methodName(CheckoutMethod.dineIn));
+      expect(copy.methodCode(2), copy.methodName(CheckoutMethod.delivery));
+      expect(copy.methodCode(3), '${lang == 'ar' ? 'نوع الطلب' : 'Order type'} ${copy.count(3)}');
     });
   }
 }

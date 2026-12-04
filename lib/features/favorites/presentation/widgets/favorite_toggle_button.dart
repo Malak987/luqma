@@ -41,6 +41,21 @@ class _FavoriteToggleButtonState extends State<FavoriteToggleButton> {
     final cubit = _findFavoritesCubit(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (cubit == null || messenger == null) return;
+    final id = widget.menuItemId;
+    if (cubit.state.isFavorite(id)) {
+      final l = AppLocalizations.of(context);
+      final confirmed = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
+        icon: const CircleAvatar(radius: 30, child: Icon(Icons.favorite)),
+        title: Text(l.orders.ar ? 'هل تريد إزالة هذا العنصر من المفضلة؟' :
+            'Remove this item from your favourites?', textAlign: TextAlign.center),
+        actions: [
+          OutlinedButton(onPressed: () => Navigator.pop(dialog, false), child: Text(l.common.cancel)),
+          FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(l.favorites.remove)),
+        ],
+      ));
+      if (!mounted || confirmed != true || cubit.isClosed ||
+          widget.menuItemId != id || !cubit.state.isFavorite(id)) return;
+    }
     // Keep the messenger: an optimistic removal can dispose this heart before
     // its request settles, but rollback/error feedback must still be visible.
     final result = await cubit.toggle(widget.menuItemId);

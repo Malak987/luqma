@@ -56,7 +56,7 @@ def authenticated(authorization):
     return isinstance(profile, dict) and profile.get("isSucceeded") is True
 
 
-def driving_meters(stores, address, key):
+def driving_routes(stores, address, key):
     payload = {
         "origins": [waypoint(store) for store in stores],
         "destinations": [waypoint(address)],
@@ -66,13 +66,14 @@ def driving_meters(stores, address, key):
     request = Request(GOOGLE_URL, data=json.dumps(payload).encode(), headers={
         "Content-Type": "application/json",
         "X-Goog-Api-Key": key,
-        "X-Goog-FieldMask": "originIndex,destinationIndex,status,condition,distanceMeters",
+        "X-Goog-FieldMask": "originIndex,destinationIndex,status,condition,distanceMeters,duration",
     })
     with opener.open(request, timeout=10) as response:
         elements = json.load(response)
     if not isinstance(elements, list):
         raise ValueError("Invalid Google Routes response")
     result = [None] * len(stores)
+    seconds = [None] * len(stores)
     indices = set()
     for element in elements:
         index = element.get("originIndex", 0)
@@ -91,9 +92,14 @@ def driving_meters(stores, address, key):
         if type(meters) is not int or meters < 0:
             raise ValueError("Invalid Google Routes distance")
         result[index] = meters
+        duration = element.get("duration")
+        if isinstance(duration, str) and duration.endswith("s"):
+            value = float(duration[:-1])
+            if math.isfinite(value) and value >= 0:
+                seconds[index] = math.ceil(value)
     if len(indices) != len(stores):
         raise ValueError("Incomplete Google Routes response")
-    return result
+    return {"distanceMeters": result, "durationSeconds": seconds}
 
 
 def application(environ, start_response):
@@ -131,6 +137,6 @@ def application(environ, start_response):
     try:
         if not authenticated(authorization):
             return respond("401 Unauthorized", {"error": "invalid_session"})
-        return respond("200 OK", {"distanceMeters": driving_meters(stores, address, key)})
+        return respond("200 OK", driving_routes(stores, address, key))
     except (URLError, OSError, TypeError, AttributeError, ValueError):
         return respond("502 Bad Gateway", {"error": "routes_unavailable"})
