@@ -202,22 +202,21 @@ class _MapLocationPickerViewState extends State<_MapLocationPickerView> {
     }
   }
 
-  Future<void> _moveCamera(LocationCoordinates coords) async {
+  Future<void> _moveCamera(LocationCoordinates coords, {bool preserveZoom = false}) async {
     final controller = _liveController;
     if (controller == null) return;
     if (!mounted) return;
     _programmaticMoveTimer?.cancel();
+    _pendingCameraLatLng = null;
     _isProgrammaticMove = true;
     try {
       final zoom = coords.isDeviceDetected
           ? MapLibreConfig.gpsZoom
           : MapLibreConfig.fallbackZoom;
-      await controller.animateCamera(
-        CameraUpdate.newLatLngZoom(
-          LatLng(coords.latitude, coords.longitude),
-          zoom,
-        ),
-      );
+      final target = LatLng(coords.latitude, coords.longitude);
+      await controller.animateCamera(preserveZoom
+          ? CameraUpdate.newLatLng(target)
+          : CameraUpdate.newLatLngZoom(target, zoom));
     } catch (_) {
       // Controller may not be attached yet (e.g., in tests with fake builder)
     } finally {
@@ -225,6 +224,7 @@ class _MapLocationPickerViewState extends State<_MapLocationPickerView> {
       // cancelled in dispose, so it can never fire into a dead state.
       _programmaticMoveTimer = Timer(_programmaticMoveWindow, () {
         if (!mounted) return;
+        _pendingCameraLatLng = null;
         _isProgrammaticMove = false;
       });
     }
@@ -513,7 +513,7 @@ class _MapLocationPickerViewState extends State<_MapLocationPickerView> {
                               ? l10n.mapPickerIsApproximateLabel
                               : state.selected.isDeviceDetected
                                   ? l10n.mapPickerIsDeviceLabel
-                                  : l10n.mapPickerConfirm,
+                                  : l10n.mapPickerIsManualLabel,
                           key: const Key('map_picker_source_label'),
                           style:
                               Theme.of(context).textTheme.labelSmall?.copyWith(
@@ -531,13 +531,14 @@ class _MapLocationPickerViewState extends State<_MapLocationPickerView> {
                             onPressed: state.isLoading || state.isLocating
                                 ? null
                                 : () {
-                                    context
-                                        .read<MapPickerCubit>()
-                                        .confirmSelection();
-                                    final coords = context
-                                        .read<MapPickerCubit>()
-                                        .state
-                                        .selected;
+                                    final picker = context.read<MapPickerCubit>();
+                                    final pending = _pendingCameraLatLng;
+                                    if (!_isProgrammaticMove && pending != null) {
+                                      picker.onMapMoved(pending);
+                                    }
+                                    picker.confirmSelection();
+                                    final coords = picker.state.confirmed;
+                                    if (coords == null) return;
                                     if (widget.onConfirmed != null) {
                                       widget.onConfirmed!(coords);
                                     } else {
@@ -660,16 +661,19 @@ class _MapLocationPickerViewState extends State<_MapLocationPickerView> {
             // Style loaded, ready for interaction
           },
           onMapClick: (point, latLng) {
-            // Optional: allow tap to select? Currently we use camera idle.
+            final picker = context.read<MapPickerCubit>();
+            if (picker.state.isLocating) return;
+            picker.onMapMoved(latLng, explicit: true);
+            unawaited(_moveCamera(picker.state.selected, preserveZoom: true));
           },
           onCameraMove: (position) {
             // Track pending position; don't emit continuously.
             _pendingCameraLatLng = position.target;
           },
           onCameraIdle: () {
-            if (!mounted || _isProgrammaticMove) return;
             final pending = _pendingCameraLatLng;
-            if (pending == null) return;
+            _pendingCameraLatLng = null;
+            if (!mounted || _isProgrammaticMove || pending == null) return;
             context.read<MapPickerCubit>().onMapMoved(pending);
           },
           minMaxZoomPreference: MinMaxZoomPreference(
@@ -738,48 +742,21 @@ class _RecenterButton extends StatelessWidget {
     final colors = Theme.of(context).extension<AppSemanticColors>() ??
         AppSemanticColors.light;
     final l10n = AppLocalizations.of(context).address;
-    return Material(
-      color: Colors.transparent,
-      elevation: 3,
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: isLocating ? null : onPressed,
-        child: Container(
-          key: const Key('map_picker_recenter_button'),
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: colors.primary,
-            border: Border.all(color: colors.primary.withValues(alpha: 0.9)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.18),
-                blurRadius: 6,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Center(
-            child: isLocating
-                ? SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: colors.onPrimary,
-                    ),
-                  )
-                : Icon(
-                    Icons.my_location_rounded,
-                    color: colors.onPrimary,
-                    size: 22,
-                    semanticLabel: l10n.mapPickerRecenterSemanticLabel,
-                  ),
-          ),
-        ),
+    return FilledButton.icon(
+      key: const Key('map_picker_recenter_button'),
+      style: FilledButton.styleFrom(
+        elevation: 3,
+        backgroundColor: colors.primary,
+        foregroundColor: colors.onPrimary,
       ),
+      onPressed: isLocating ? null : onPressed,
+      icon: isLocating
+          ? const SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.my_location_rounded),
+      label: Text(l10n.mapPickerRecenter),
     );
   }
 }
