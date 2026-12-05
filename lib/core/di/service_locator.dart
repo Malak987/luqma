@@ -1,3 +1,6 @@
+import '../notifications/fcm_token_remote_data_source.dart';
+import '../notifications/notification_tap_router.dart';
+import '../notifications/push_notifications_service.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
@@ -327,10 +330,34 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
   // Authentication - Session bootstrap
   // ------------------------------------------------------------
 
+  if (!sl.isRegistered<NotificationTapRouter>()) {
+    sl.registerLazySingleton(NotificationTapRouter.new);
+  }
+  if (!sl.isRegistered<FcmTokenRemoteDataSource>()) {
+    sl.registerLazySingleton(() => FcmTokenRemoteDataSource(sl<DioClient>()));
+  }
+  if (!sl.isRegistered<PushNotificationsService>()) {
+    sl.registerLazySingleton(
+      () => PushNotificationsService(
+        auth: sl<AuthSessionCubit>(),
+        storage: sl<SecureStorageService>(),
+        preferences: sl<SharedPreferences>(),
+        tokens: sl<FcmTokenRemoteDataSource>(),
+        router: sl<NotificationTapRouter>(),
+      ),
+      dispose: (service) => service.dispose(),
+    );
+  }
+
   if (!sl.isRegistered<AuthSessionCubit>()) {
     sl.registerLazySingleton<AuthSessionCubit>(
       () => AuthSessionCubit(
         secureStorageService: sl<SecureStorageService>(),
+        onSessionEnding: () {
+          if (sl.isRegistered<PushNotificationsService>()) {
+            sl<PushNotificationsService>().sessionEnding();
+          }
+        },
         onSessionCleared: () async {
           await sl<AddressSnapshotCache>().clear();
           // Per-account state that these singletons outlive: without this the

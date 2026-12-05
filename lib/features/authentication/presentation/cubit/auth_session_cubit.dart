@@ -7,8 +7,10 @@ class AuthSessionCubit extends Cubit<AuthSessionState> {
   AuthSessionCubit({
     required SecureStorageService secureStorageService,
     Future<void> Function()? onSessionCleared,
+    void Function()? onSessionEnding,
   })  : _secureStorageService = secureStorageService,
         _onSessionCleared = onSessionCleared,
+        _onSessionEnding = onSessionEnding,
         super(const AuthSessionState.initial());
 
   final SecureStorageService _secureStorageService;
@@ -16,6 +18,7 @@ class AuthSessionCubit extends Cubit<AuthSessionState> {
   /// Runs whenever stored credentials are removed (logout or expired session),
   /// so per-customer caches such as the address snapshot cannot outlive them.
   final Future<void> Function()? _onSessionCleared;
+  final void Function()? _onSessionEnding;
 
   Future<void> _clearPrivateCaches() async {
     try {
@@ -59,6 +62,7 @@ class AuthSessionCubit extends Cubit<AuthSessionState> {
   }
 
   Future<void> logout() async {
+    try { _onSessionEnding?.call(); } catch (_) {}
     await _secureStorageService.clearAuthData();
     await _clearPrivateCaches();
 
@@ -68,6 +72,7 @@ class AuthSessionCubit extends Cubit<AuthSessionState> {
   }
 
   Future<void> _clearInvalidSession() async {
+    try { _onSessionEnding?.call(); } catch (_) {}
     await _secureStorageService.clearAuthData();
     await _clearPrivateCaches();
 

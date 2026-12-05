@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'app/app.dart';
 import 'core/di/service_locator.dart';
+import 'core/notifications/push_notifications_service.dart';
 import 'core/network/api_constants.dart';
 import 'core/network/dio_client.dart';
 import 'core/network/retry_interceptor.dart';
@@ -39,6 +40,9 @@ Future<void> main() async {
       child: const LuqmaApp(),
     ),
   );
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(sl<PushNotificationsService>().start());
+  });
 }
 
 Future<void> _warmUpBackend() async {
