@@ -83,6 +83,7 @@ class _MenuItemDetailsSheetState extends State<MenuItemDetailsSheet> {
     final name = arabic ? item.nameAr : item.nameEn;
     final altName = arabic ? item.nameEn : item.nameAr;
     final description = arabic ? item.descriptionAr : item.descriptionEn;
+    final hint = _choiceIcon(name);
     final sheetHeight = MediaQuery.sizeOf(context).height * .94;
 
     return SizedBox(
@@ -165,6 +166,10 @@ class _MenuItemDetailsSheetState extends State<MenuItemDetailsSheet> {
                             )),
                           ],
                         ),
+                        if (hint != null)
+                          Align(alignment: AlignmentDirectional.centerStart,
+                            child: Padding(padding: const EdgeInsets.only(top: 4),
+                              child: Icon(hint, size: 20, color: colors.link))),
                         if (description.isNotEmpty) ...[
                           const SizedBox(height: AppSpacing.xs),
                           _ExpandableText(text: description),
@@ -439,6 +444,17 @@ class _Pill extends StatelessWidget {
 }
 
 /// A tappable card with a radio (single choice) or checkbox (multiple).
+IconData? _choiceIcon(String label) {
+  final name = label.toLowerCase().replaceAll(RegExp(r'[\u064b-\u065f\u0670]'), '');
+  final spicy = name.trim() == 'hot' ||
+      RegExp(r'\bspicy\b|\bhot (sauce|wings)\b|حار|سبايسي|شطة').hasMatch(name);
+  final mild = RegExp(r'غير حار|بدون شطة|مش حار|not spicy|non.spicy|mild').hasMatch(name);
+  if (spicy && !mild) return Icons.local_fire_department_rounded;
+  if (RegExp(r'\b(sweet|chocolate)\b|حلو|شوكولات').hasMatch(name)) return Icons.cookie_outlined;
+  if (RegExp(r'\b(cold|iced)\b|مثلج|بارد').hasMatch(name)) return Icons.ac_unit;
+  return null;
+}
+
 class _ChoiceCard extends StatelessWidget {
   const _ChoiceCard({
     required this.label,
@@ -465,6 +481,7 @@ class _ChoiceCard extends StatelessWidget {
     final colors =
         theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
     const green = Color(0xFF1E9E63);
+    final hint = _choiceIcon(label);
 
     final indicator = multi
         ? AnimatedContainer(
@@ -550,6 +567,10 @@ class _ChoiceCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: AppSpacing.sm),
+                  ],
+                  if (imageUrl == null && hint != null) ...[
+                    Icon(hint, size: 19, color: colors.link),
+                    const SizedBox(width: AppSpacing.xs),
                   ],
                   Expanded(
                     child: Text(

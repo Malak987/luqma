@@ -6,6 +6,7 @@ import '../../../../core/error/failures.dart';
 import '../../domain/entities/address.dart';
 import '../../domain/repositories/address_snapshot_cache.dart';
 import '../../domain/usecases/get_my_addresses_use_case.dart';
+import '../../domain/usecases/delete_address_use_case.dart';
 import 'address_setup_state.dart';
 
 /// Owns the signed-in user's address list and which one Home displays.
@@ -18,18 +19,24 @@ class AddressSetupCubit extends Cubit<AddressSetupState> {
   AddressSetupCubit({
     required GetMyAddressesUseCase getMyAddressesUseCase,
     AddressSnapshotCache? snapshotCache,
+    DeleteAddressUseCase? deleteAddressUseCase,
   })  : _getMyAddressesUseCase = getMyAddressesUseCase,
         _snapshotCache = snapshotCache,
+        _deleteAddressUseCase = deleteAddressUseCase,
         super(const AddressSetupState.initial());
 
   final GetMyAddressesUseCase _getMyAddressesUseCase;
   final AddressSnapshotCache? _snapshotCache;
 
+  final DeleteAddressUseCase? _deleteAddressUseCase;
   bool _isLoading = false;
+  String? _deletingId;
+
+  bool get canDelete => _deleteAddressUseCase != null;
 
   Future<void> load() async {
     if (isClosed) return;
-    if (_isLoading || state.isLoading) {
+    if (_isLoading || _deletingId != null || state.isLoading) {
       return;
     }
     _isLoading = true;
@@ -113,7 +120,7 @@ class AddressSetupCubit extends Cubit<AddressSetupState> {
   void selectAddress(String id) {
     if (isClosed) return;
     final trimmed = id.trim();
-    if (trimmed.isEmpty) return;
+    if (trimmed.isEmpty || trimmed == _deletingId) return;
     final exists = state.addresses.any((address) => address.id == trimmed);
     if (!exists) return;
     if (state.selectedAddressId == trimmed) return;
@@ -153,6 +160,32 @@ class AddressSetupCubit extends Cubit<AddressSetupState> {
       selectedAddressId: address.id,
     ));
     unawaited(_snapshotCache?.write(snapshot, address.id));
+  }
+
+  Future<bool> deleteAddress(String id) async {
+    final delete = _deleteAddressUseCase;
+    if (delete == null || isClosed || _isLoading || _deletingId != null ||
+        !state.addresses.any((address) => address.id == id)) return false;
+    _deletingId = id;
+    try {
+      await delete(id);
+      if (isClosed) return true;
+      final remaining = List<Address>.unmodifiable(
+        state.addresses.where((address) => address.id != id),
+      );
+      if (remaining.isEmpty) {
+        emit(const AddressSetupState(status: AddressSetupStatus.empty));
+        unawaited(_snapshotCache?.clear());
+      } else {
+        final selection = _resolveSelection(remaining, state.selectedAddressId) ?? remaining.first.id;
+        emit(AddressSetupState(status: AddressSetupStatus.populated,
+          addresses: remaining, selectedAddressId: selection));
+        unawaited(_snapshotCache?.write(remaining, selection));
+      }
+      return true;
+    } finally {
+      _deletingId = null;
+    }
   }
 
   String? _resolveSelection(List<Address> addresses, String? previousSelection) {

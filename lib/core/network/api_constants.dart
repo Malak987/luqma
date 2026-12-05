@@ -21,6 +21,8 @@ abstract final class ApiConstants {
 
   /// `PUT /api/Address/Update/{id}` — replaces one address of the signed-in
   /// user. The identifier is always the persisted address the user selected.
+  static String deleteAddress(String id) => '$address/Delete/${Uri.encodeComponent(id)}';
+
   static String updateAddress(String id) => '$address/Update/${Uri.encodeComponent(id)}';
 
   static const String storeTables = '/api/Tables/GetAll';

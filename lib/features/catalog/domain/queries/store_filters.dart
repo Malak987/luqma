@@ -1,7 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 /// How the list of stores is ordered. [recommended] is the server's own order.
-enum StoreSort { recommended, popular, nearest }
+enum StoreSort { recommended, popular, nearest, highestRated }
 
 /// Delivery or pickup. Kept as UI state until the backend exposes it
 /// (see BACKEND_MISSING_DATA.md).

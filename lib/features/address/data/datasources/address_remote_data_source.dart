@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/network/api_constants.dart';
 import '../../../../core/network/dio_client.dart';
+import '../../../../core/network/retry_interceptor.dart';
 import '../models/address_model.dart';
 import '../models/address_response_envelope_model.dart';
 import '../models/create_address_request_model.dart';
@@ -12,6 +13,7 @@ abstract interface class AddressRemoteDataSource {
   Future<List<AddressModel>> getMyAddresses();
 
   Future<void> createAddress(CreateAddressRequestModel request);
+  Future<void> deleteAddress(String id);
 
   /// Replaces the address with [id] and returns the updated record.
   ///
@@ -133,6 +135,30 @@ class AddressRemoteDataSourceImpl implements AddressRemoteDataSource {
         code: FailureCode.unknown,
         message: 'Invalid Update address response',
       );
+    }
+  }
+
+  @override
+  Future<void> deleteAddress(String id) async {
+    try {
+      final result = await _dioClient.dio.delete<Object?>(
+        ApiConstants.deleteAddress(id),
+        options: Options(extra: {
+          DioClient.requiresAuthenticationExtraKey: true,
+          RetryInterceptor.disableKey: true,
+        }),
+      );
+      if (result.statusCode == 204) return;
+      final data = result.data;
+      if (data is Map && data['isSucceeded'] == true) return;
+      if ((data == null || data == '') && result.statusCode == 200) {
+        final addresses = await getMyAddresses();
+        if (!addresses.any((address) => address.id.toLowerCase() == id.toLowerCase())) return;
+      }
+      throw RemoteException(code: FailureCode.validation,
+        message: _responseMessage(data) ?? 'Could not verify address deletion');
+    } on DioException catch (error) {
+      throw _mapDioException(error);
     }
   }
 

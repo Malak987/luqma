@@ -11,3 +11,7 @@ abstract interface class AddressRepository {
   /// Updates the address [id] and returns the stored record.
   Future<Address> updateAddress({required String id, required AddressDraft address});
 }
+
+abstract interface class AddressDeletionRepository {
+  Future<void> deleteAddress(String id);
+}

@@ -16,6 +16,7 @@ import '../../features/address/domain/repositories/address_snapshot_cache.dart';
 import '../../features/address/domain/usecases/create_address_use_case.dart';
 import '../../features/address/domain/usecases/get_my_addresses_use_case.dart';
 import '../../features/address/domain/usecases/update_address_use_case.dart';
+import '../../features/address/domain/usecases/delete_address_use_case.dart';
 import '../../features/account/data/datasources/profile_remote_data_source.dart';
 import '../../features/account/data/repositories/profile_repository_impl.dart';
 import '../../features/account/domain/repositories/profile_repository.dart';
@@ -772,6 +773,12 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
     );
   }
 
+  if (!sl.isRegistered<DeleteAddressUseCase>()) {
+    sl.registerLazySingleton(() => DeleteAddressUseCase(
+      AddressRepositoryImpl(sl<AddressRemoteDataSource>()),
+    ));
+  }
+
   if (!sl.isRegistered<GetMyAddressesUseCase>()) {
     sl.registerLazySingleton<GetMyAddressesUseCase>(
       () => GetMyAddressesUseCase(sl<AddressRepository>()),
@@ -829,6 +836,7 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
     sl.registerFactory<AddressSetupCubit>(
       () => AddressSetupCubit(
         getMyAddressesUseCase: sl<GetMyAddressesUseCase>(),
+        deleteAddressUseCase: sl<DeleteAddressUseCase>(),
         snapshotCache: sl<AddressSnapshotCache>(),
       ),
     );

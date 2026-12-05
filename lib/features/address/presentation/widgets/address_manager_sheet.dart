@@ -8,6 +8,7 @@ import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/branded_feedback_dialog.dart';
 import '../../../location/domain/entities/location_coordinates.dart';
 import '../../domain/entities/address.dart';
 import '../cubit/address_setup_cubit.dart';
@@ -175,9 +176,38 @@ class _AddressManagerSheet extends StatelessWidget {
             Navigator.of(context).pop<Address>(address);
           },
           onEdit: (address) => _editAddress(context, address),
+          onDelete: cubit.canDelete ? (address) => _deleteAddress(context, address) : null,
           onAddAddress: () => _addAddress(context),
         );
     }
+  }
+
+  Future<void> _deleteAddress(BuildContext context, Address address) async {
+    final cubit = context.read<AddressSetupCubit>();
+    final copy = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => BrandedFeedbackDialog(
+        icon: Icons.delete_outline,
+        title: copy.address.deleteAddress,
+        message: '${copy.address.deleteAddressPrompt}\n${address.title}',
+        action: copy.address.deleteAddress,
+        cancel: copy.common.cancel,
+        onAction: () => Navigator.pop(dialog, true),
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    var deleted = false;
+    try {
+      deleted = await cubit.deleteAddress(address.id);
+    } catch (_) {
+      // The list keeps the address when the server did not confirm deletion.
+    }
+    if (messenger?.mounted != true) return;
+    messenger!.showSnackBar(SnackBar(content: Text(
+      deleted ? copy.address.addressDeleted : copy.address.addressDeleteFailed,
+    )));
   }
 
   Future<void> _editAddress(BuildContext context, Address address) async {

@@ -12,10 +12,10 @@ import '../cubit/store_discovery_cubit.dart';
 import '../cubit/store_discovery_state.dart';
 import 'catalog_choice_selector.dart';
 import 'price_range_sheet.dart';
+import 'catalog_price_filter_row.dart';
 
 /// Filter row under the search field: the filter sheet button and the quick
-/// "open now" toggle. Sort and price filters are missing on purpose: the API
-/// exposes neither a rating nor a price level (see BACKEND_MISSING_DATA.md).
+/// "open now" toggle. The sheet includes price and store sorting.
 class DiscoveryFilterBar extends StatelessWidget {
   const DiscoveryFilterBar({super.key});
 
@@ -79,7 +79,6 @@ class _DiscoveryFilterSheetState extends State<DiscoveryFilterSheet> {
   late bool _openNow;
   late StorePriceRange? _price;
   late StoreSort _sort;
-  late StoreOrderMode _mode;
 
 
   @override
@@ -90,7 +89,6 @@ class _DiscoveryFilterSheetState extends State<DiscoveryFilterSheet> {
     _openNow = state.openNowOnly;
     _price = state.priceRange;
     _sort = state.sort;
-    _mode = state.orderMode;
   }
 
   bool _loadingPrices = false;
@@ -120,7 +118,7 @@ class _DiscoveryFilterSheetState extends State<DiscoveryFilterSheet> {
           openNowOnly: _openNow,
           priceRange: _price,
           sort: _sort,
-          orderMode: _mode,
+          orderMode: StoreOrderMode.delivery,
         );
     Navigator.of(context).maybePop();
   }
@@ -197,20 +195,12 @@ class _DiscoveryFilterSheetState extends State<DiscoveryFilterSheet> {
                     AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.md),
                 shrinkWrap: true,
                 children: [
-                  _SectionLabel(copy.diningOption),
-                  _OrderModeSwitch(
-                    mode: _mode,
-                    deliveryLabel: copy.delivery,
-                    pickupLabel: copy.pickup,
-                    onChanged: (value) => setState(() => _mode = value),
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
                   _SectionLabel(copy.priceRange),
                   if (_loadingPrices) const LinearProgressIndicator(),
-                  _PriceRow(
+                  CatalogPriceFilterRow(
                     key: const Key('filters_price_row'),
                     range: _price,
-                    onTap: _pickPrice,
+                    onTap: _loadingPrices ? null : _pickPrice,
                     onClear: () => setState(() => _price = null),
                   ),
                   const SizedBox(height: AppSpacing.sm),
@@ -231,6 +221,8 @@ class _DiscoveryFilterSheetState extends State<DiscoveryFilterSheet> {
                         copy.sortRecommended),
                     (StoreSort.popular, Icons.star_border_rounded,
                         copy.sortPopular),
+                    (StoreSort.highestRated, Icons.star_rounded,
+                        AppLocalizations.of(context).orders.ar ? 'الأعلى تقييمًا' : 'Highest rated'),
                     (StoreSort.nearest, Icons.location_on_outlined,
                         copy.sortNearest),
                   ])
@@ -305,153 +297,6 @@ class _SectionLabel extends StatelessWidget {
         child: Text(text,
             style: theme.textTheme.titleMedium?.copyWith(
                 color: colors.headingText, fontWeight: FontWeight.w800)),
-      ),
-    );
-  }
-}
-
-class _OrderModeSwitch extends StatelessWidget {
-  const _OrderModeSwitch({
-    required this.mode,
-    required this.deliveryLabel,
-    required this.pickupLabel,
-    required this.onChanged,
-  });
-
-  final StoreOrderMode mode;
-  final String deliveryLabel;
-  final String pickupLabel;
-  final ValueChanged<StoreOrderMode> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors =
-        theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
-    Widget segment(StoreOrderMode value, IconData icon, String label) {
-      final selected = mode == value;
-      return Expanded(
-        child: Semantics(
-          button: true,
-          selected: selected,
-          label: label,
-          excludeSemantics: true,
-          child: GestureDetector(
-            onTap: () => onChanged(value),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              height: 44,
-              decoration: BoxDecoration(
-                color: selected ? colors.primary : Colors.transparent,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              alignment: Alignment.center,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon,
-                      size: 18,
-                      color: selected ? colors.onPrimary : colors.mutedText),
-                  const SizedBox(width: AppSpacing.xs),
-                  Text(label,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                          color:
-                              selected ? colors.onPrimary : colors.mutedText,
-                          fontWeight: FontWeight.w800)),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: theme.brightness == Brightness.dark
-            ? colors.background
-            : colors.background.withValues(alpha: .8),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: colors.border),
-      ),
-      child: Row(children: [
-        segment(StoreOrderMode.delivery, Icons.local_shipping_outlined,
-            deliveryLabel),
-        segment(StoreOrderMode.pickup, Icons.directions_walk_rounded,
-            pickupLabel),
-      ]),
-    );
-  }
-}
-
-class _PriceRow extends StatelessWidget {
-  const _PriceRow({
-    required this.range,
-    required this.onTap,
-    required this.onClear,
-    super.key,
-  });
-
-  final StorePriceRange? range;
-  final VoidCallback onTap;
-  final VoidCallback onClear;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors =
-        theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
-    final copy = AppLocalizations.of(context).catalog;
-    final active = range != null;
-    return Material(
-      color: active
-          ? colors.primary.withValues(alpha: .07)
-          : theme.brightness == Brightness.dark
-              ? colors.elevatedSurface
-              : colors.background.withValues(alpha: .6),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: active ? colors.primary : colors.border),
-      ),
-      child: InkWell(
-        customBorder:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md, vertical: 14),
-          child: Row(
-            children: [
-              Icon(Icons.payments_outlined, color: colors.accent),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  active
-                      ? copy.priceRangeText(range!.min, range!.max)
-                      : copy.anyPrice,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                      color: active ? colors.link : colors.bodyText,
-                      fontWeight: FontWeight.w700),
-                ),
-              ),
-              if (active)
-                IconButton(
-                  key: const Key('filters_price_clear'),
-                  tooltip: copy.clearFilters,
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(Icons.close_rounded,
-                      size: 18, color: colors.mutedText),
-                  onPressed: onClear,
-                )
-              else
-                Icon(
-                  Icons.chevron_right_rounded,
-                  color: colors.mutedText,
-                ),
-            ],
-          ),
-        ),
       ),
     );
   }

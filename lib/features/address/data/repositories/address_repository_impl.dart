@@ -6,7 +6,7 @@ import '../datasources/address_remote_data_source.dart';
 import '../models/create_address_request_model.dart';
 import '../models/update_address_request_model.dart';
 
-class AddressRepositoryImpl implements AddressRepository {
+class AddressRepositoryImpl implements AddressRepository, AddressDeletionRepository {
   const AddressRepositoryImpl(this._remoteDataSource);
 
   final AddressRemoteDataSource _remoteDataSource;
@@ -72,6 +72,15 @@ class AddressRepositoryImpl implements AddressRepository {
           debugMessage: 'Update address could not be completed',
         ),
       );
+    }
+  }
+
+  @override
+  Future<void> deleteAddress(String id) async {
+    try {
+      await _remoteDataSource.deleteAddress(id);
+    } on RemoteException catch (error) {
+      throw _toFailureException(error);
     }
   }
 

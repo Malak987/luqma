@@ -7,6 +7,11 @@ class AddressTranslations {
 
   bool get _isArabic => locale.languageCode == 'ar';
 
+  String get deleteAddress => _isArabic ? 'حذف العنوان' : 'Delete address';
+  String get deleteAddressPrompt => _isArabic ? 'تحب تحذف العنوان ده من عناوينك؟' : 'Remove this saved address?';
+  String get addressDeleted => _isArabic ? 'تم حذف العنوان' : 'Address deleted';
+  String get addressDeleteFailed => _isArabic ? 'تعذّر حذف العنوان. جرّب مرة تانية.' : 'Could not delete the address. Try again.';
+
   String get setupTitle =>
       _isArabic ? 'إعداد عنوان التوصيل' : 'Set up your delivery address';
 

@@ -177,6 +177,9 @@ AddressDraft _draft({bool isDefault = false}) => AddressDraft(
     );
 
 class _FakeAddressRemoteDataSource implements AddressRemoteDataSource {
+  @override
+  Future<void> deleteAddress(String id) async => throw UnimplementedError();
+
   _FakeAddressRemoteDataSource({
     required this.addresses,
     this.remoteException,

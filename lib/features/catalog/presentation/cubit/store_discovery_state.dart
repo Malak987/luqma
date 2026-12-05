@@ -164,6 +164,11 @@ class StoreDiscoveryState extends Equatable {
           final rating =
               _validAverageRating(b.$2).compareTo(_validAverageRating(a.$2));
           return rating != 0 ? rating : byIndex(a, b);
+        case StoreSort.highestRated:
+          final rating = _validAverageRating(b.$2).compareTo(_validAverageRating(a.$2));
+          if (rating != 0) return rating;
+          final count = _validRatingsCount(b.$2).compareTo(_validRatingsCount(a.$2));
+          return count != 0 ? count : byIndex(a, b);
         case StoreSort.nearest:
           final da = _validDistance(a.$2), db = _validDistance(b.$2);
           if (da == null && db == null) return byIndex(a, b);

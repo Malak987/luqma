@@ -21,6 +21,7 @@ class AddressListView extends StatelessWidget {
     this.onAddAddress,
     this.onSelect,
     this.onEdit,
+    this.onDelete,
     this.selectedId,
     this.header,
   });
@@ -29,6 +30,7 @@ class AddressListView extends StatelessWidget {
   final VoidCallback? onAddAddress;
   final ValueChanged<Address>? onSelect;
   final ValueChanged<Address>? onEdit;
+  final ValueChanged<Address>? onDelete;
 
   /// The address currently used for delivery, highlighted in the list.
   final String? selectedId;
@@ -77,6 +79,7 @@ class AddressListView extends StatelessWidget {
                 selected: address.id == selectedId,
                 onTap: onSelect == null ? null : () => onSelect!(address),
                 onEdit: onEdit == null ? null : () => onEdit!(address),
+                onDelete: onDelete == null ? null : () => onDelete!(address),
               );
             },
           ),
@@ -103,12 +106,14 @@ class _AddressTile extends StatelessWidget {
     required this.selected,
     this.onTap,
     this.onEdit,
+    this.onDelete,
   });
 
   final Address address;
   final bool selected;
   final VoidCallback? onTap;
   final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -209,6 +214,14 @@ class _AddressTile extends StatelessWidget {
             address.details,
             style: theme.textTheme.bodySmall,
           ),
+          if (onDelete != null)
+            Align(alignment: AlignmentDirectional.centerEnd, child: TextButton.icon(
+              key: Key('address_delete_${address.id}'),
+              onPressed: onDelete,
+              icon: const Icon(Icons.delete_outline, size: 18),
+              label: Text(l10n.deleteAddress),
+              style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
+            )),
         ],
       ),
     );
