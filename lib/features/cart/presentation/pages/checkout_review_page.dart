@@ -62,13 +62,20 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
         !state.isSynchronizationFailure && !state.hasError;
     return BlocListener<CheckoutCubit, CheckoutState>(
       listenWhen: (previous, next) => previous.order == null && next.order != null,
-      listener: (context, next) => Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(builder: (_) => OrderDetailsPage(
-          next.order!, confirmed: true, requestedAddress: _submittedAddress,
-          selectedTable: _table,
-          reviewedCart: _submittedCart,
-        )),
-      ),
+      listener: (context, next) {
+        final order = next.order!;
+        final addressAtSubmit = _submittedAddress;
+        final tableAtSubmit = _table;
+        final cartAtSubmit = _submittedCart;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l.orders.success)),
+        );
+        Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+          builder: (_) => OrderDetailsPage(order, confirmed: true,
+            requestedAddress: addressAtSubmit, selectedTable: tableAtSubmit,
+            reviewedCart: cartAtSubmit),
+        ));
+      },
       child: PopScope(canPop: !checkout.busy, child: Scaffold(
         appBar: AppBar(centerTitle: true, title: Text(l.cart.checkout)),
         bottomNavigationBar: cart == null || cart.isEmpty || checkout.checkHistory ? null :

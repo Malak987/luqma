@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/services.dart';
+import 'package:maplibre_gl/maplibre_gl.dart';
+import '../../../core/map/maplibre_config.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/network/api_constants.dart';
 import '../../../core/widgets/app_network_image.dart';
@@ -23,6 +25,7 @@ import 'restaurant_review.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../address/domain/entities/address.dart';
+import '../../address/domain/usecases/get_my_addresses_use_case.dart';
 import '../domain/customer_order.dart';
 
 class OrderDetailsPage extends StatefulWidget {
@@ -160,8 +163,7 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
               Text(ar ? 'تتبّع الطلب' : 'Track order',
                   style: theme.textTheme.headlineSmall?.copyWith(
                     color: Colors.white, fontWeight: FontWeight.w800)),
-              Text(widget.confirmed ? l.orders.success :
-                  (ar ? 'تابع حالة طلبك خطوة بخطوة' : 'Follow your order step by step'),
+              Text(ar ? 'تابع حالة طلبك خطوة بخطوة' : 'Follow your order step by step',
                 style: theme.textTheme.bodyMedium?.copyWith(color: const Color(0xfff6e6d2))),
             ]),
           ))),
@@ -242,10 +244,25 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
     );
   }
 
+  Future<Address?> _receiptAddress(CustomerOrder receipt) async {
+    final id = receipt.addressId;
+    if (id == null) return null;
+    if (widget.requestedAddress?.id.toLowerCase() == id.toLowerCase()) {
+      return widget.requestedAddress;
+    }
+    try {
+      final addresses = await sl<GetMyAddressesUseCase>()();
+      return addresses.where((address) => address.id.toLowerCase() == id.toLowerCase()).firstOrNull;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _openReceipt() async {
     if (_receiptOpen) return;
     _receiptOpen = true;
     final receipt = order;
+    final address = _receiptAddress(receipt);
     try {
       await showModalBottomSheet<void>(
         context: context,
@@ -258,6 +275,7 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
           child: _OrderReceipt(
             order: receipt,
             requestedAddress: widget.requestedAddress,
+            resolvedAddress: address,
             images: _catalogImages,
             imageFor: _imageFor,
           ),
@@ -273,12 +291,14 @@ class _OrderReceipt extends StatelessWidget {
   const _OrderReceipt({
     required this.order,
     required this.requestedAddress,
+    required this.resolvedAddress,
     required this.images,
     required this.imageFor,
   });
 
   final CustomerOrder order;
   final Address? requestedAddress;
+  final Future<Address?> resolvedAddress;
   final ValueNotifier<Map<String, String>> images;
   final String? Function(OrderLine item) imageFor;
 
@@ -324,8 +344,39 @@ class _OrderReceipt extends StatelessWidget {
                 ),
                 if (order.addressId != address.id) Text(l.orders.unconfirmedAddress),
               ],
-              if (order.addressId != null && order.addressId != address?.id)
-                _ReceiptText(label: l.orders.address, value: order.addressId!),
+              if (order.addressId != null)
+                FutureBuilder<Address?>(
+                  future: resolvedAddress,
+                  builder: (context, snapshot) {
+                    final saved = snapshot.data;
+                    if (saved == null) {
+                      return snapshot.connectionState == ConnectionState.done
+                          ? _ReceiptText(label: l.orders.address, value: l.orders.unknown)
+                          : const LinearProgressIndicator();
+                    }
+                    final mapUri = Uri.https('www.google.com', '/maps/search/', {
+                      'api': '1', 'query': '${saved.latitude},${saved.longitude}',
+                    });
+                    final valid = saved.latitude.abs() <= 90 &&
+                        saved.longitude.abs() <= 180 &&
+                        (saved.latitude != 0 || saved.longitude != 0);
+                    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.map_outlined),
+                        title: Text(l.orders.address),
+                        subtitle: Text([saved.title, saved.city, saved.district, saved.details]
+                            .where((value) => value.isNotEmpty).join(' · ')),
+                        onTap: valid
+                            ? () => launchUrl(mapUri, mode: LaunchMode.externalApplication)
+                            : null,
+                      ),
+                      if (valid) _ReceiptMap(address: saved),
+                    ]);
+                  },
+                ),
+              if (order.tableName?.trim().isNotEmpty == true)
+                _ReceiptText(label: l.orders.methodCode(order.orderType), value: order.tableName!),
               if (order.notes?.isNotEmpty == true)
                 _ReceiptText(label: l.cart.additionalDetails, value: order.notes!),
               for (final item in order.items)
@@ -453,6 +504,51 @@ class _StoreBanner extends StatelessWidget {
           ),
         ]),
       );
+    });
+  }
+}
+
+class _ReceiptMap extends StatefulWidget {
+  const _ReceiptMap({required this.address});
+  final Address address;
+
+  @override
+  State<_ReceiptMap> createState() => _ReceiptMapState();
+}
+
+class _ReceiptMapState extends State<_ReceiptMap> {
+  late final Future<String> _style =
+      MapLibreConfig.loadStyleString(Theme.of(context).brightness);
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return FutureBuilder<String>(future: _style, builder: (context, snapshot) {
+      final style = snapshot.data;
+      if (style == null) return const SizedBox.shrink();
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: SizedBox(height: 136, child: Stack(fit: StackFit.expand, children: [
+            IgnorePointer(child: MapLibreMap(
+              styleString: style,
+              initialCameraPosition: MapLibreConfig.cameraFor(
+                LatLng(widget.address.latitude, widget.address.longitude), zoom: 16,
+              ),
+              compassEnabled: false,
+              scrollGesturesEnabled: false,
+              zoomGesturesEnabled: false,
+              rotateGesturesEnabled: false,
+              tiltGesturesEnabled: false,
+            )),
+            Align(child: Transform.translate(
+              offset: const Offset(0, -14),
+              child: Icon(Icons.location_on, size: 32, color: scheme.primary),
+            )),
+          ])),
+        ),
+        Text(MapLibreConfig.attribution, style: Theme.of(context).textTheme.labelSmall),
+      ]);
     });
   }
 }

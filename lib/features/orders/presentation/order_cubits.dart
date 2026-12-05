@@ -63,11 +63,38 @@ class MyOrdersCubit extends Cubit<MyOrdersState> {
   MyOrdersCubit(this._getOrders) : super(const MyOrdersState());
   final GetMyOrdersUseCase _getOrders;
   int _generation = 0;
+  bool _refreshing = false;
 
   Future<void> reload(int? status) {
     _generation++;
     emit(MyOrdersState(status: status));
     return loadNext();
+  }
+
+  Future<void> refreshSilently() async {
+    if (_refreshing || isClosed || state.busy || state.page == 0) return;
+    final current = state;
+    final generation = _generation;
+    _refreshing = true;
+    try {
+      final items = <String, CustomerOrder>{};
+      var hasNext = true;
+      var pageNumber = 0;
+      while (hasNext && pageNumber < current.page) {
+        final page = await _getOrders(++pageNumber, current.status);
+        if (isClosed || generation != _generation || !identical(state, current)) return;
+        for (final order in page.items) {
+          items[order.id] = order;
+        }
+        hasNext = page.hasNextPage;
+      }
+      emit(MyOrdersState(items: List.unmodifiable(items.values),
+          status: current.status, page: pageNumber, hasNext: hasNext));
+    } catch (_) {
+      // Keep the existing list on a transient background refresh failure.
+    } finally {
+      _refreshing = false;
+    }
   }
 
   Future<void> loadNext() async {

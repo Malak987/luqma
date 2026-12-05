@@ -10,13 +10,13 @@ class FindMenuItemUseCase {
   const FindMenuItemUseCase(this._repository);
   final StoreMenuRepository _repository;
 
-  Future<MenuItem?> call(String id) async {
-    if (!isCatalogId(id)) {
+  Future<MenuItem?> call(String id, {String? storeId}) async {
+    if (!isCatalogId(id) || (storeId != null && !isCatalogId(storeId))) {
       throw const FailureException(Failure(FailureCode.validation));
     }
     for (var pageNumber = 1; pageNumber <= 200; pageNumber++) {
       final page = await _repository.getItems(MenuItemQuery(
-        storeId: '',
+        storeId: storeId ?? '',
         pageNumber: pageNumber,
         pageSize: 20,
       ));

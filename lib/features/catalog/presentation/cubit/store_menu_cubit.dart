@@ -123,6 +123,7 @@ class StoreMenuCubit extends Cubit<StoreMenuState> {
     MenuItemFilters filters,
     bool Function() isCurrent,
   ) async {
+    final offers = <MenuItem>[];
     var pageNumber = _paging.firstPage;
     while (!isClosed && state.storeId == storeId && isCurrent()) {
       final page = await _getItems(MenuItemQuery(
@@ -131,8 +132,10 @@ class StoreMenuCubit extends Cubit<StoreMenuState> {
         pageSize: _paging.pageSize,
         filters: filters.withCategory(null).withSaleOnly(true),
       ));
-      final offers = _deduplicate(page.items.where((item) => item.hasSale).toList());
-      if (offers.isNotEmpty || !page.hasNextPage) return offers;
+      offers.addAll(page.items.where((item) => item.hasSale));
+      if (!page.hasNextPage || page.pageNumber != pageNumber) {
+        return _deduplicate(offers);
+      }
       pageNumber++;
     }
     return const [];

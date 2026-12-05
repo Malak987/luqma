@@ -42,7 +42,7 @@ class StoreDetailsHeader extends StatelessWidget {
           child: _StoreInfoCard(store: store),
         ),
         PositionedDirectional(
-          end: _cardInset + _cardPadding,
+          start: _cardInset + _cardPadding,
           top: cardTop - _logoOverhang,
           child: IgnorePointer(
             child: _StoreLogo(store: store, size: _logoSize),
@@ -131,19 +131,23 @@ class _StoreLogo extends StatelessWidget {
         AppSemanticColors.light;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: colors.accent, width: 1.5),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [colors.elevatedSurface, colors.surface],
+        ),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: colors.accent.withValues(alpha: .75)),
         boxShadow: const [
-          BoxShadow(color: Colors.black26, blurRadius: 14, offset: Offset(0, 5)),
+          BoxShadow(color: Colors.black26, blurRadius: 16, offset: Offset(0, 6)),
         ],
       ),
       child: Padding(
-        padding: const EdgeInsets.all(5),
+        padding: const EdgeInsets.all(6),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(17),
+          borderRadius: BorderRadius.circular(18),
           child: SizedBox.square(
-            dimension: size - 10,
+            dimension: size - 12,
             child: AppNetworkImage(
               url: store.iconUrl,
               fit: BoxFit.contain,
@@ -248,6 +252,11 @@ class _StoreInfoCard extends StatelessWidget {
               ),
               child: Column(children: [
                 Row(children: [
+                  const SizedBox(
+                    width: StoreDetailsHeader._logoSize + AppSpacing.sm,
+                    height: StoreDetailsHeader._logoSize -
+                        StoreDetailsHeader._logoOverhang,
+                  ),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -278,11 +287,6 @@ class _StoreInfoCard extends StatelessWidget {
                     textDirection: Directionality.of(context),
                     size: 18,
                     color: Colors.white,
-                  ),
-                  const SizedBox(
-                    width: StoreDetailsHeader._logoSize + AppSpacing.xs,
-                    height: StoreDetailsHeader._logoSize -
-                        StoreDetailsHeader._logoOverhang,
                   ),
                 ]),
                 const Divider(height: 32, color: Colors.white24),

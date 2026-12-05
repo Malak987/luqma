@@ -21,6 +21,7 @@ class TablePicker extends StatefulWidget {
 
 class _TablePickerState extends State<TablePicker> {
   late Future<List<RestaurantTable>> _request;
+  int? _capacity;
 
   @override
   void initState() {
@@ -39,21 +40,39 @@ class _TablePickerState extends State<TablePicker> {
     return FutureBuilder<List<RestaurantTable>>(future: _request, builder: (context, result) {
       if (result.connectionState != ConnectionState.done) return const LinearProgressIndicator();
       final tables = result.data ?? const <RestaurantTable>[];
+      final capacities = {
+        for (final table in tables)
+          if ((table.capacity ?? 0) > 0) table.capacity!,
+      }.toList()..sort();
+      final capacity = capacities.contains(_capacity) ? _capacity : null;
+      final visible = tables.where((table) => capacity == null || table.capacity == capacity);
       final error = result.error;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (result.hasError) Text(l.orders.failure(
           error is FailureException ? error.failure : const Failure(FailureCode.unknown),
         )) else if (tables.isEmpty) Text(l.orders.noTables)
-        else LayoutBuilder(builder: (context, constraints) {
+        else ...[
+          if (capacities.isNotEmpty)
+            Wrap(spacing: 8, runSpacing: 4, children: [
+              for (final value in <int?>[null, ...capacities])
+                ChoiceChip(
+                  label: Text(value == null ? l.orders.all : l.orders.seats(value)),
+                  selected: capacity == value,
+                  onSelected: (_) => setState(() => _capacity = value),
+                ),
+            ]),
+          const SizedBox(height: 8),
+          LayoutBuilder(builder: (context, constraints) {
           final columns = constraints.maxWidth >= 320 ? 2 : 1;
           final width = (constraints.maxWidth - 10 * (columns - 1)) / columns;
           return Wrap(spacing: 10, runSpacing: 10, children: [
-            for (final table in tables)
+            for (final table in visible)
               SizedBox(width: width, child: _TableCard(table: table,
                 selected: table.id == widget.selected?.id,
                 onTap: () => widget.onSelected(table))),
           ]);
-        }),
+          }),
+        ],
         Align(alignment: AlignmentDirectional.centerEnd, child: IconButton(
           tooltip: MaterialLocalizations.of(context).refreshIndicatorSemanticLabel,
           onPressed: _refresh, icon: const Icon(Icons.refresh),
