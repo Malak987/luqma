@@ -1,16 +1,15 @@
 import 'package:flutter/material.dart';
-import '../pages/store_info_page.dart';
 
 import '../../../../core/localization/app_localizations.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_network_image.dart';
 import '../../../../core/widgets/brand_header_surface.dart';
-import '../../../../core/theme/app_colors.dart';
 import '../../domain/entities/store.dart';
+import '../pages/store_info_page.dart';
 import 'store_card.dart';
 
-/// Store page header: the cover runs edge to edge up under the status bar, and
-/// the info card below it uses the same burgundy surface as the Home header.
+/// The cover fades behind the burgundy information card and its floating logo.
 class StoreDetailsHeader extends StatelessWidget {
   const StoreDetailsHeader({
     required this.store,
@@ -20,8 +19,11 @@ class StoreDetailsHeader extends StatelessWidget {
   final Store store;
 
   static const double _coverBody = 236;
-  static const double _cardOverlap = 64;
-  static const double _logoSize = 92;
+  static const double _cardOverlap = 96;
+  static const double _logoSize = 76;
+  static const double _logoOverhang = 24;
+  static const double _cardInset = 14;
+  static const double _cardPadding = 16;
 
   @override
   Widget build(BuildContext context) {
@@ -29,19 +31,22 @@ class StoreDetailsHeader extends StatelessWidget {
     // height so the image reaches the very top of the screen.
     final topInset = MediaQuery.paddingOf(context).top;
     final coverHeight = _coverBody + topInset;
+    final cardTop = coverHeight - _cardOverlap;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
-      child: Stack(children: [
+      child: Stack(clipBehavior: Clip.none, children: [
         _StoreCover(store: store, height: coverHeight),
         Padding(
-          padding: EdgeInsets.fromLTRB(14, coverHeight - _cardOverlap, 14, 0),
+          padding: EdgeInsets.fromLTRB(_cardInset, cardTop, _cardInset, 0),
           child: _StoreInfoCard(store: store),
         ),
         PositionedDirectional(
-          start: 28,
-          top: coverHeight - _cardOverlap - _logoSize / 2 + 4,
-          child: IgnorePointer(child: _StoreLogo(store: store, size: _logoSize)),
+          end: _cardInset + _cardPadding,
+          top: cardTop - _logoOverhang,
+          child: IgnorePointer(
+            child: _StoreLogo(store: store, size: _logoSize),
+          ),
         ),
         _CoverActions(topInset: topInset),
       ]),
@@ -56,6 +61,8 @@ class _StoreCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final gradient = homeHeaderGradient(theme.brightness);
     return SizedBox(
       height: height,
       width: double.infinity,
@@ -64,16 +71,18 @@ class _StoreCover extends StatelessWidget {
           url: store.coverImageUrl,
           placeholder: const StoreArtworkPlaceholder(),
         ),
-        // Keeps the status bar icons readable over bright covers.
-        const IgnorePointer(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                stops: <double>[0, .45],
-                colors: <Color>[Color(0x8C000000), Color(0x00000000)],
-              ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: const [0, .34, .74, 1],
+              colors: [
+                const Color(0x99000000),
+                Colors.transparent,
+                gradient.last.withValues(alpha: .42),
+                theme.scaffoldBackgroundColor,
+              ],
             ),
           ),
         ),
@@ -120,17 +129,21 @@ class _StoreLogo extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).extension<AppSemanticColors>() ??
         AppSemanticColors.light;
-    return Material(
-      color: colors.surface,
-      elevation: 3,
-      shadowColor: Colors.black38,
-      borderRadius: BorderRadius.circular(22),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: colors.accent, width: 1.5),
+        boxShadow: const [
+          BoxShadow(color: Colors.black26, blurRadius: 14, offset: Offset(0, 5)),
+        ],
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(4),
+        padding: const EdgeInsets.all(5),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(17),
           child: SizedBox.square(
-            dimension: size - 8,
+            dimension: size - 10,
             child: AppNetworkImage(
               url: store.iconUrl,
               fit: BoxFit.contain,
@@ -193,9 +206,10 @@ class _StoreInfoCard extends StatelessWidget {
         .map((c) => c.localizedName(arabic))
         .whereType<String>()
         .join(' · ');
-    final description = cuisines.isNotEmpty
-        ? cuisines
-        : (arabic ? store.descriptionAr : store.descriptionEn);
+    final localizedDescription =
+        (arabic ? store.descriptionAr : store.descriptionEn)?.trim() ?? '';
+    final description =
+        localizedDescription.isNotEmpty ? localizedDescription : cuisines;
 
     void openInfo() => Navigator.of(context).push(MaterialPageRoute<void>(
           builder: (_) => StoreInfoPage(store: store),
@@ -203,53 +217,58 @@ class _StoreInfoCard extends StatelessWidget {
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: gradient.last.withValues(alpha: .38),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
+            color: gradient.last.withValues(alpha: .22),
+            blurRadius: 16,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
       child: Material(
         type: MaterialType.transparency,
         clipBehavior: Clip.antiAlias,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
         child: Ink(
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: AlignmentDirectional.topStart,
               end: AlignmentDirectional.bottomEnd,
-              colors: gradient,
+              stops: const [0, .6, 1],
+              colors: [gradient.first.withValues(alpha: .76), ...gradient],
             ),
           ),
           child: InkWell(
             onTap: openInfo,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+              padding: const EdgeInsets.symmetric(
+                horizontal: StoreDetailsHeader._cardPadding,
+                vertical: 15,
+              ),
               child: Column(children: [
                 Row(children: [
-                  const SizedBox(width: 100, height: 56),
                   Expanded(
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           arabic ? store.nameAr : store.nameEn,
-                          textAlign: TextAlign.center,
+                          textAlign: TextAlign.start,
                           style: theme.textTheme.headlineSmall?.copyWith(
                               color: Colors.white, fontWeight: FontWeight.w800),
                         ),
-                        if (description?.isNotEmpty == true)
+                        if (description.isNotEmpty) ...[
+                          const SizedBox(height: AppSpacing.xxs),
                           Text(
-                            description!,
-                            textAlign: TextAlign.center,
+                            description,
+                            textAlign: TextAlign.start,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall
                                 ?.copyWith(color: Colors.white70),
                           ),
+                        ],
                       ],
                     ),
                   ),
@@ -259,6 +278,11 @@ class _StoreInfoCard extends StatelessWidget {
                     textDirection: Directionality.of(context),
                     size: 18,
                     color: Colors.white,
+                  ),
+                  const SizedBox(
+                    width: StoreDetailsHeader._logoSize + AppSpacing.xs,
+                    height: StoreDetailsHeader._logoSize -
+                        StoreDetailsHeader._logoOverhang,
                   ),
                 ]),
                 const Divider(height: 32, color: Colors.white24),
