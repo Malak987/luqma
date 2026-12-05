@@ -171,8 +171,7 @@ class _StoreInfoCard extends StatelessWidget {
     final facts = <Widget>[
       _Fact(
         icon: rated ? Icons.star_rounded : Icons.star_outline_rounded,
-        label: rated ? copy.ratingWithCount(rating, count) : copy.noRatingsYet,
-        alignment: CrossAxisAlignment.start,
+        label: rated ? copy.number(double.parse(rating!.toStringAsFixed(1))) : copy.noRatingsYet,
         iconColor: colors.accent,
       ),
       _Fact(
@@ -180,7 +179,6 @@ class _StoreInfoCard extends StatelessWidget {
         label: store.deliveryFee != null && store.deliveryFee! >= 0
             ? copy.deliveryFee(store.deliveryFee!)
             : '—',
-        alignment: CrossAxisAlignment.center,
       ),
       _Fact(
         icon: Icons.schedule_outlined,
@@ -188,7 +186,6 @@ class _StoreInfoCard extends StatelessWidget {
             store.deliveryTimeMinutes != null && store.deliveryTimeMinutes! > 0
                 ? copy.deliveryMinutes(store.deliveryTimeMinutes!)
                 : '—',
-        alignment: CrossAxisAlignment.end,
       ),
     ];
 
@@ -236,16 +233,18 @@ class _StoreInfoCard extends StatelessWidget {
                   const SizedBox(width: 100, height: 56),
                   Expanded(
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Text(
                           arabic ? store.nameAr : store.nameEn,
+                          textAlign: TextAlign.center,
                           style: theme.textTheme.headlineSmall?.copyWith(
                               color: Colors.white, fontWeight: FontWeight.w800),
                         ),
                         if (description?.isNotEmpty == true)
                           Text(
                             description!,
+                            textAlign: TextAlign.center,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall
@@ -256,9 +255,8 @@ class _StoreInfoCard extends StatelessWidget {
                   ),
                   // Mirrors in RTL so it always points into the page.
                   Icon(
-                    arabic
-                        ? Icons.arrow_back_ios_new_rounded
-                        : Icons.arrow_forward_ios_rounded,
+                    Icons.chevron_right,
+                    textDirection: Directionality.of(context),
                     size: 18,
                     color: Colors.white,
                   ),
@@ -280,28 +278,21 @@ class _Fact extends StatelessWidget {
   const _Fact({
     required this.icon,
     required this.label,
-    required this.alignment,
     this.iconColor,
   });
   final IconData icon;
   final String label;
-  final CrossAxisAlignment alignment;
   final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
-    final textAlign = alignment == CrossAxisAlignment.center
-        ? TextAlign.center
-        : alignment == CrossAxisAlignment.end
-            ? TextAlign.end
-            : TextAlign.start;
     return Column(
-      crossAxisAlignment: alignment,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Icon(icon, size: 22, color: iconColor ?? Colors.white),
         const SizedBox(height: AppSpacing.xxs),
         Text(label,
-            textAlign: textAlign,
+            textAlign: TextAlign.center,
             style: Theme.of(context)
                 .textTheme
                 .labelLarge

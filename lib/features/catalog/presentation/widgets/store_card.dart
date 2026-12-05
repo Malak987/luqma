@@ -208,10 +208,8 @@ class StoreCard extends StatelessWidget {
         ),
       if (hasRating)
         _StarRating(
-          rating: rating!,
           color: colors.accent,
-          semanticsLabel: copy.ratingWithCount(rating, ratingsCount!),
-          label: copy.number(double.parse(rating.toStringAsFixed(1))),
+          label: copy.number(double.parse(rating!.toStringAsFixed(1))),
         ),
     ];
   }
@@ -241,18 +239,14 @@ class StoreCard extends StatelessWidget {
 
 }
 
-/// Five stars (full, half or empty) followed by the numeric rating.
+/// A single star followed by the numeric rating.
 class _StarRating extends StatelessWidget {
   const _StarRating({
-    required this.rating,
     required this.color,
-    required this.semanticsLabel,
     required this.label,
   });
 
-  final double rating;
   final Color color;
-  final String semanticsLabel;
   final String label;
 
   @override
@@ -261,19 +255,10 @@ class _StarRating extends StatelessWidget {
     final colors =
         theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
     return Semantics(
-      label: semanticsLabel,
+      label: label,
       child: ExcludeSemantics(
         child: Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
-          for (var i = 0; i < 5; i++)
-            Icon(
-              rating >= i + 1
-                  ? Icons.star_rounded
-                  : rating >= i + .5
-                      ? Icons.star_half_rounded
-                      : Icons.star_outline_rounded,
-              size: 16,
-              color: color,
-            ),
+          Icon(Icons.star_rounded, size: 16, color: color),
           const SizedBox(width: AppSpacing.xxs),
           Text(label,
               style: theme.textTheme.labelMedium?.copyWith(

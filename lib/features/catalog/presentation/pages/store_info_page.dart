@@ -39,7 +39,7 @@ class StoreInfoPage extends StatelessWidget {
     final rows = <(IconData, String, String, VoidCallback?)>[
       (Icons.star_rounded, arabic ? 'التقييم' : 'Rating',
         rating != null && rating >= 0 && rating <= 5 && count != null && count > 0
-            ? copy.ratingWithCount(rating, count) : copy.noRatingsYet, null),
+            ? copy.number(double.parse(rating.toStringAsFixed(1))) : copy.noRatingsYet, null),
       if (store.isOpenNow != null)
         (Icons.storefront, copy.openStatusLabel, store.isOpenNow! ? copy.open : copy.closed, null),
       if (copy.openingWindow(store.openTime, store.closeTime) case final hours?)

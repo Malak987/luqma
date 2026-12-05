@@ -55,6 +55,7 @@ class _MenuItemResultsSliverState extends State<MenuItemResultsSliver> {
         before.products.status != after.products.status ||
         !identical(before.products.items, after.products.items) ||
         before.products.failure != after.products.failure ||
+        before.categories != after.categories ||
         before.filters.menuCategoryId != after.filters.menuCategoryId,
     builder: (context, state) {
       final products = state.products;
@@ -105,6 +106,8 @@ class _MenuItemResultsSliverState extends State<MenuItemResultsSliver> {
       // keys and layout offsets of existing rows, even within one category.
       final items = products.items;
       final showHeaders = state.filters.menuCategoryId == null;
+      final categories = {for (final category in state.categories.items)
+        category.id.toLowerCase(): category};
       final indices = <String, int>{
         for (final (index, item) in items.indexed) item.id.toLowerCase(): index,
       };
@@ -120,8 +123,9 @@ class _MenuItemResultsSliverState extends State<MenuItemResultsSliver> {
               final category = item.menuCategoryId.toLowerCase();
               final startsSection = index == 0 ||
                   items[index - 1].menuCategoryId.toLowerCase() != category;
-              final showHeader = showHeaders && !isOfferCategoryLabel(
-                  item.menuCategoryNameAr, item.menuCategoryNameEn);
+              final nameAr = categories[category]?.nameAr ?? item.menuCategoryNameAr;
+              final nameEn = categories[category]?.nameEn ?? item.menuCategoryNameEn;
+              final showHeader = showHeaders && !isOfferCategoryLabel(nameAr, nameEn);
               return Column(
                 key: ValueKey(id),
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -140,7 +144,7 @@ class _MenuItemResultsSliverState extends State<MenuItemResultsSliver> {
                                 child: Semantics(
                                   header: true,
                                   child: Text(
-                                    arabic ? item.menuCategoryNameAr : item.menuCategoryNameEn,
+                                    arabic ? nameAr : nameEn,
                                     style: theme.textTheme.headlineSmall?.copyWith(
                                         color: colors.bodyText, fontWeight: FontWeight.w800),
                                   ),

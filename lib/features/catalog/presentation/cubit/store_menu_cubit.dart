@@ -304,7 +304,7 @@ class StoreMenuCubit extends Cubit<StoreMenuState> {
 
   MenuItemListingState _listing(CatalogPage<MenuItem> page,
       {bool stale = false}) {
-    final items = _deduplicate(page.items);
+    final items = _orderedPage(_deduplicate(page.items));
     return MenuItemListingState(
         status: items.isEmpty && !page.hasNextPage
             ? MenuStatus.empty
@@ -333,7 +333,7 @@ class StoreMenuCubit extends Cubit<StoreMenuState> {
       final page = await _getItems(query);
       if (isClosed || generation != _productGeneration) return;
       final itemsById = <String, MenuItem>{...current.byId};
-      for (final item in page.items) {
+      for (final item in _orderedPage(page.items)) {
         // An overlapping page must not change a row already above the footer.
         itemsById.putIfAbsent(item.id.toLowerCase(), () => item);
       }
@@ -362,6 +362,24 @@ class StoreMenuCubit extends Cubit<StoreMenuState> {
     if (isClosed || generation != _productGeneration) return;
     emit(state.copyWith(
         products: state.products.withPagination(error: failure)));
+  }
+
+  List<MenuItem> _orderedPage(List<MenuItem> items) {
+    if (state.filters.menuCategoryId != null || state.categories.items.isEmpty) {
+      return items;
+    }
+    final ranks = {
+      for (final category in state.categories.items)
+        category.id.toLowerCase(): category.displayOrder,
+    };
+    final indexed = items.indexed.toList();
+    indexed.sort((a, b) {
+      final rankA = ranks[a.$2.menuCategoryId.toLowerCase()] ?? 0x7fffffff;
+      final rankB = ranks[b.$2.menuCategoryId.toLowerCase()] ?? 0x7fffffff;
+      final order = rankA.compareTo(rankB);
+      return order != 0 ? order : a.$1.compareTo(b.$1);
+    });
+    return indexed.map((entry) => entry.$2).toList(growable: false);
   }
 
   List<MenuItem> _deduplicate(List<MenuItem> items) => <String, MenuItem>{

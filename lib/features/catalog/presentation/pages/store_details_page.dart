@@ -117,19 +117,10 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
   /// latest laid-out rows once per frame.
   void _onScroll() => _scheduleNextPageCheck();
 
-  /// Tab tap: scroll to that section when it is already on the page, else ask
-  /// the menu for that category alone (the section may not be loaded yet).
-  Future<void> _selectCategory(String id) async {
+  /// Load the selected category across all its pages, including items that
+  /// have not arrived through the unfiltered menu yet.
+  void _selectCategory(String id) {
     final menu = context.read<StoreMenuCubit>();
-    if (menu.state.filters.menuCategoryId == null) {
-      final scrolled = await _sections.scrollTo(id, _scrollController,
-          pinnedBottom: _pinnedBottom, animate: !_reduceMotion);
-      if (scrolled) {
-        unawaited(menu.refreshCategoriesSilently());
-        return;
-      }
-    }
-    if (!mounted) return;
     final before = menu.state.filters.menuCategoryId;
     unawaited(menu.selectCategory(id));
     if (menu.state.filters.menuCategoryId != before) _revealProducts();

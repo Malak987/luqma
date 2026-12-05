@@ -29,21 +29,32 @@ class CartCheckoutPanel extends StatelessWidget {
 
 class CartPriceBreakdown extends StatelessWidget {
   const CartPriceBreakdown({required this.subTotal, required this.stale,
-      this.deliveryRequested = true, super.key});
+      this.deliveryRequested = true, this.estimatedFee, super.key});
   final bool deliveryRequested;
   final num subTotal;
+  final num? estimatedFee;
   final bool stale;
 
   @override
   Widget build(BuildContext context) {
-    final copy = AppLocalizations.of(context).cart;
+    final l = AppLocalizations.of(context);
+    final copy = l.cart;
+    final fee = stale ? null : estimatedFee;
+    final estimatedTotal = deliveryRequested && fee != null;
     return Column(children: [
       _SummaryRow(label: copy.subTotal, value: stale ? copy.pricesPending : copy.amount(subTotal),
           valueKey: const Key('cart_subtotal')),
       if (deliveryRequested)
-        _SummaryRow(label: copy.deliveryShipping, value: copy.deliveryAtCheckout, muted: true),
+        _SummaryRow(label: copy.deliveryShipping,
+          value: fee == null ? copy.deliveryAtCheckout : copy.amount(fee), muted: true),
       const Divider(),
-      _SummaryRow(label: copy.total, value: copy.deliveryAtCheckout, strong: true),
+      _SummaryRow(
+        label: estimatedTotal ? (l.orders.ar ? 'الإجمالي التقديري' : 'Estimated total') : copy.total,
+        value: stale ? copy.pricesPending
+            : !deliveryRequested ? copy.amount(subTotal)
+            : fee != null ? copy.amount(subTotal + fee) : copy.deliveryAtCheckout,
+        strong: true,
+      ),
     ]);
   }
 }

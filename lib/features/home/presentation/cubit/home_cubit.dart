@@ -235,7 +235,7 @@ class HomeCubit extends Cubit<HomeState> {
 
   Future<void> retryCategories() => loadCategories(forceRefresh: true);
 
-  /// Requests only the first bounded preview page. It never guesses a category
+  /// Loads a bounded display preview from nearby inventory. It never guesses a category
   /// ID and can be retried independently from profile/category loading.
   Future<void> loadRestaurants({bool forceRefresh = false}) {
     if (isClosed) return Future<void>.value();
@@ -288,10 +288,23 @@ class HomeCubit extends Cubit<HomeState> {
         for (final store in page.items) {
           nearby[store.id.toLowerCase()] = store;
         }
-        if (origin == null || !page.hasNextPage || nearby.length >= _restaurantPreviewLimit) break;
+        if (origin == null || !page.hasNextPage) break;
         number++;
       }
-      final stores = List<Store>.unmodifiable(nearby.values.take(_restaurantPreviewLimit));
+      final candidates = nearby.values.toList();
+      num distance(Store store) => store.distanceKm ?? double.infinity;
+      final nearest = origin == null || candidates.isEmpty
+          ? null
+          : candidates.reduce((a, b) => distance(a) <= distance(b) ? a : b);
+      candidates.sort((a, b) {
+        final popularity = (b.ratingsCount ?? 0).compareTo(a.ratingsCount ?? 0);
+        if (popularity != 0) return popularity;
+        final rating = (b.averageRating ?? 0).compareTo(a.averageRating ?? 0);
+        return rating != 0 ? rating : distance(a).compareTo(distance(b));
+      });
+      final picked = candidates.take(_restaurantPreviewLimit).toList();
+      if (nearest != null && !picked.contains(nearest)) picked[picked.length - 1] = nearest;
+      final stores = List<Store>.unmodifiable(picked);
       emit(state.copyWith(
         restaurants: stores,
         restaurantsStatus: stores.isEmpty

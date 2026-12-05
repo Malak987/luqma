@@ -12,7 +12,10 @@ import '../cubit/cart_cubit.dart';
 import '../../domain/entities/cart.dart';
 import '../../../orders/domain/customer_order.dart';
 import '../../../orders/presentation/table_picker.dart';
-import '../widgets/cart_checkout_panel.dart';
+import '../widgets/cart_store_banner.dart';
+import '../widgets/checkout_review_sections.dart';
+import '../widgets/checkout_delivery_quote.dart';
+import '../../../orders/presentation/tracking_surface.dart';
 import '../../../address/domain/entities/address.dart';
 import '../../../address/presentation/cubit/address_setup_cubit.dart';
 import '../../../address/presentation/cubit/address_setup_state.dart';
@@ -92,18 +95,12 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
             Text(l.cart.emptyTitle)
           else ...[
             Text(l.orders.method, style: Theme.of(context).textTheme.titleLarge),
-            Wrap(spacing: 8, runSpacing: 6, children: [
-              for (final method in CheckoutMethod.values)
-                ChoiceChip(avatar: Icon(switch (method) {
-                      CheckoutMethod.delivery => Icons.delivery_dining,
-                      CheckoutMethod.pickup => Icons.shopping_bag_outlined,
-                      CheckoutMethod.dineIn => Icons.table_restaurant_outlined,
-                    }, size: 18), label: Text(l.orders.methodName(method)), selected: _method == method,
-                    onSelected: checkout.busy ? null : (_) => setState(() {
-                      _method = method;
-                      _table = null;
-                    })),
-            ]),
+            const SizedBox(height: 8),
+            CheckoutMethodsRow(selected: _method,
+              onSelected: checkout.busy ? null : (method) => setState(() {
+                _method = method;
+                _table = null;
+              })),
             if (!_method.isConfirmed) Text(l.orders.pendingMethods),
             const SizedBox(height: AppSpacing.md),
             if (dineIn) Padding(padding: const EdgeInsets.only(bottom: 8),
@@ -119,46 +116,37 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
             ),
             if (delivery) IgnorePointer(ignoring: checkout.busy, child: const _CartAddressSection()),
             const SizedBox(height: AppSpacing.md),
-            Card(child: ExpansionTile(
-              leading: const Icon(Icons.shopping_bag_outlined),
-              title: Text(l.cart.orderSummary),
-              subtitle: Text(l.cart.itemsInCart(cart.totalQuantity)),
-              childrenPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-              children: [
-            for (final line in cart.items) ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(line.nameFor(l.orders.ar)),
-              subtitle: Text([
-                if (line.optionNameFor(l.orders.ar) case final option?) option,
-                ...line.addons.map((addon) => addon.nameFor(l.orders.ar)),
-                '${l.orders.count(line.quantity)} × ${l.cart.amount(line.unitPrice)}',
-                '${l.cart.lineTotal} · ${l.cart.amount(line.lineTotal)}',
-                if (line.isRemoved || !line.isAvailable) l.cart.unavailable,
-              ].join(' · ')),
-            ),
-            ])),
+            CartStoreBanner(storeId: storeId, cart: cart),
             const SizedBox(height: AppSpacing.sm),
-            TextField(controller: _notes, enabled: !checkout.busy, maxLines: 2,
-                decoration: InputDecoration(labelText: l.cart.additionalDetails,
-                    border: const OutlineInputBorder())),
-            const SizedBox(height: AppSpacing.md),
-            Card(child: ListTile(
-              leading: const Icon(Icons.payments_outlined),
-              title: Text(l.cart.payment),
-              subtitle: Text(l.orders.cash),
-              trailing: const Icon(Icons.check_circle_outline),
+            CheckoutOrderItems(cart: cart),
+            const SizedBox(height: AppSpacing.sm),
+            TrackingSurface(child: TextField(
+              controller: _notes, enabled: !checkout.busy, minLines: 2, maxLines: 4,
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.edit_note),
+                labelText: l.cart.additionalDetails,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
+              ),
             )),
-            ListTile(
-              leading: const Icon(Icons.confirmation_number_outlined),
-              title: Text(l.cart.promoCode),
-              subtitle: Text(l.cart.promoUnavailable),
-              enabled: false,
+            const SizedBox(height: AppSpacing.sm),
+            TrackingSurface(
+              color: (Theme.of(context).extension<AppSemanticColors>() ?? AppSemanticColors.light).iconSurface,
+              padding: EdgeInsets.zero,
+              child: ListTile(
+                leading: const Icon(Icons.payments_outlined),
+                title: Text(l.cart.payment),
+                subtitle: Text(l.orders.cash),
+                trailing: const Icon(Icons.check_circle_outline),
+              ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            Card(child: Padding(padding: const EdgeInsets.all(AppSpacing.md),
-              child: CartPriceBreakdown(subTotal: cart.subTotal, stale: state.pricesAreStale,
-                deliveryRequested: delivery))),
-
+            const CheckoutPromoTicket(),
+            const SizedBox(height: AppSpacing.sm),
+            TrackingSurface(child: CheckoutDeliveryQuote(
+              key: ValueKey((storeId, address, cart, delivery)),
+              storeId: storeId, address: address, cart: cart,
+              stale: state.pricesAreStale, delivery: delivery,
+            )),
             if (checkout.failure case final failure?) Text(l.orders.failure(failure)),
             if (state.isSynchronizationFailure || state.hasError)
               TextButton(onPressed: () => cartCubit.refresh(force: true), child: Text(l.cart.retry)),
@@ -200,7 +188,10 @@ class _CartAddressSection extends StatelessWidget {
               child: Padding(
                   padding: const EdgeInsets.all(AppSpacing.md),
                   child: Row(children: [
-                    Icon(Icons.location_on_outlined, color: colors.link),
+                    SizedBox(width: 42, height: 42, child: Stack(alignment: Alignment.center, children: [
+                      Icon(Icons.map_outlined, color: colors.accent, size: 39),
+                      Icon(Icons.location_on_rounded, color: colors.link, size: 23),
+                    ])),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                         child: Column(
