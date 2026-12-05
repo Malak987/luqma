@@ -4,6 +4,7 @@ import '../../../../core/di/service_locator.dart';
 import '../../../../core/localization/app_localizations.dart';
 import '../../../address/domain/entities/address.dart';
 import '../../../catalog/data/datasources/google_store_route_distance.dart';
+import '../../../catalog/domain/entities/store.dart';
 import '../../../catalog/domain/queries/store_query.dart';
 import '../../../catalog/domain/usecases/get_store_details_use_case.dart';
 import '../../../orders/domain/order_repository.dart';
@@ -27,7 +28,15 @@ class CheckoutDeliveryQuote extends StatefulWidget {
 }
 
 class _CheckoutDeliveryQuoteState extends State<CheckoutDeliveryQuote> {
+  late final Future<Store?> _store = _loadStore();
   late final Future<DeliveryQuote?> _quote = _load();
+
+  Future<Store?> _loadStore() async {
+    final id = widget.storeId;
+    if (!widget.delivery || id == null) return null;
+    await sl<GetStoreTablesUseCase>().verifyCartStore(id, widget.cart);
+    return (await sl<GetStoreDetailsUseCase>()(id)).store;
+  }
 
   Future<DeliveryQuote?> _load() async {
     final id = widget.storeId;
@@ -36,10 +45,8 @@ class _CheckoutDeliveryQuoteState extends State<CheckoutDeliveryQuote> {
         !sl.isRegistered<GoogleStoreRouteDistance>()) return null;
     final destination = (latitude: address.latitude, longitude: address.longitude);
     if (!isValidStoreOrigin(destination)) return null;
-    await sl<GetStoreTablesUseCase>().verifyCartStore(id, widget.cart);
-    if (!mounted) return null;
-    final store = (await sl<GetStoreDetailsUseCase>()(id)).store;
-    if (!mounted || !store.hasUsableCoordinates) return null;
+    final store = await _store;
+    if (!mounted || store == null || !store.hasUsableCoordinates) return null;
     final trip = await sl<GoogleStoreRouteDistance>().roadTrip(
       (latitude: store.latitude!, longitude: store.longitude!), destination,
     );
@@ -63,6 +70,20 @@ class _CheckoutDeliveryQuoteState extends State<CheckoutDeliveryQuote> {
             Text(l.catalog.distanceKm(quote.distanceMeters / 1000)),
             const SizedBox(height: 8),
           ],
+          if (widget.delivery)
+            FutureBuilder<Store?>(
+              future: _store,
+              builder: (context, snapshot) {
+                final fee = snapshot.data?.deliveryFee;
+                if (fee == null || !fee.isFinite || fee < 0) return const SizedBox.shrink();
+                final label = ar ? 'رسم المطعم الأساسي' : 'Store base delivery fee';
+                return Text('$label · ${l.cart.amount(fee)}');
+              },
+            ),
+          if (quote?.estimatedFee case final fee?)
+            if (quote!.baseFee case final base?)
+              if (fee > base)
+                Text('${ar ? 'زيادة المسافة' : 'Distance surcharge'} · ${l.cart.amount(fee - base)}'),
           CartPriceBreakdown(subTotal: widget.cart.subTotal, stale: widget.stale,
             deliveryRequested: widget.delivery, estimatedFee: quote?.estimatedFee),
           if (quote?.estimatedFee != null) Text(

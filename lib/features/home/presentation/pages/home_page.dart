@@ -6,6 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/localization/app_localizations.dart';
+import '../../../../core/di/service_locator.dart';
+import '../../../catalog/domain/usecases/get_store_details_use_case.dart';
+import '../../../catalog/domain/queries/catalog_identifiers.dart';
 import '../../../../core/routing/app_router.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/routing/catalog_route_arguments.dart';
@@ -152,6 +155,29 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  bool _openingAd = false;
+
+  Future<void> _openAd(HomeAdBanner ad) async {
+    final storeId = ad.storeId;
+    if (_openingAd || storeId == null || !isCatalogId(storeId)) return;
+    _openingAd = true;
+    try {
+      final store = (await sl<GetStoreDetailsUseCase>()(storeId)).store;
+      if (!mounted) return;
+      await Navigator.of(context).pushNamed<void>(
+        AppRoutes.storeDetails,
+        arguments: StoreDetailsArguments(store: store, promotionImageUrl: ad.imageUrl),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).cart.actionFailed)),
+      );
+    } finally {
+      _openingAd = false;
+    }
+  }
+
   Widget _buildContent(BuildContext context, HomeState state) {
     final home = AppLocalizations.of(context).home;
 
@@ -175,6 +201,7 @@ class _HomePageState extends State<HomePage> {
                       ctaLabel: home.promoCta,
                       onCtaPressed: widget.onBrowseRestaurants,
                       ads: widget.ads,
+                      onAdTap: (ad) => unawaited(_openAd(ad)),
                     ),
                     const SizedBox(height: AppSpacing.xl),
                     HomeCategories(

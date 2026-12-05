@@ -174,6 +174,8 @@ abstract final class AppRouter {
               ],
               child: StoreDetailsPage(
                 store: detailsArguments.store,
+                initialItem: detailsArguments.initialItem,
+                promotionImageUrl: detailsArguments.promotionImageUrl,
                 // The shell owns the tabs; refresh the shared authenticated cart
                 // before asking it to display the cart tab.
                 onOpenCart: () {

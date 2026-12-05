@@ -767,7 +767,9 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
   // Home keeps its default banner. Replacing this one registration connects a
   // real endpoint without touching the UI.
   if (!sl.isRegistered<HomeAdsDataSource>()) {
-    sl.registerLazySingleton<HomeAdsDataSource>(NoAdsDataSource.new);
+    sl.registerLazySingleton<HomeAdsDataSource>(
+      () => AdvertisementDataSource(sl<DioClient>()),
+    );
   }
 
   if (!sl.isRegistered<HomeAdsRepository>()) {

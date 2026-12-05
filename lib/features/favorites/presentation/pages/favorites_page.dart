@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/di/service_locator.dart';
+import '../../../../core/routing/app_routes.dart';
+import '../../../../core/routing/catalog_route_arguments.dart';
 import '../../../catalog/domain/entities/menu_item.dart';
 import '../../../catalog/domain/usecases/find_menu_item_use_case.dart';
 import '../../../catalog/presentation/widgets/menu_item_details_sheet.dart';
@@ -538,6 +542,25 @@ class _FavoriteSuggestionsState extends State<_FavoriteSuggestions> {
 
 Future<void> _openFavoriteItem(
     BuildContext context, String itemId, {String? storeId, MenuItem? product}) async {
+  if (storeId != null) {
+    try {
+      final (store, item) = await (
+        sl<GetStoreDetailsUseCase>()(storeId),
+        product == null
+            ? sl<FindMenuItemUseCase>()(itemId, storeId: storeId)
+            : Future<MenuItem?>.value(product),
+      ).wait;
+      if (!context.mounted) return;
+      if (item != null) {
+        await Navigator.of(context).pushNamed<void>(AppRoutes.storeDetails,
+          arguments: StoreDetailsArguments(store: store.store, initialItem: item));
+        return;
+      }
+    } catch (_) {
+      if (!context.mounted) return;
+    }
+  }
+  if (!context.mounted) return;
   final cart = context.read<CartCubit>();
   final selection = await showModalBottomSheet<MenuItemSelection>(
     context: context,
@@ -545,7 +568,7 @@ Future<void> _openFavoriteItem(
     useSafeArea: true,
     backgroundColor: Colors.transparent,
     constraints: const BoxConstraints(maxWidth: 760),
-    builder: (_) => product == null ? _FavoriteProductLoader(id: itemId) : MenuItemDetailsSheet(item: product),
+    builder: (_) => product == null ? _FavoriteProductLoader(id: itemId, storeId: storeId) : MenuItemDetailsSheet(item: product),
   );
   if (!context.mounted || selection == null) return;
   final result = await cart.add(
@@ -570,8 +593,9 @@ Future<void> _openFavoriteItem(
 }
 
 class _FavoriteProductLoader extends StatefulWidget {
-  const _FavoriteProductLoader({required this.id});
+  const _FavoriteProductLoader({required this.id, this.storeId});
   final String id;
+  final String? storeId;
   @override
   State<_FavoriteProductLoader> createState() => _FavoriteProductLoaderState();
 }
@@ -584,7 +608,7 @@ class _FavoriteProductLoaderState extends State<_FavoriteProductLoader> {
     _load();
   }
 
-  void _load() => _future = sl<FindMenuItemUseCase>()(widget.id);
+  void _load() => _future = sl<FindMenuItemUseCase>()(widget.id, storeId: widget.storeId);
 
   @override
   Widget build(BuildContext context) => FutureBuilder<MenuItem?>(

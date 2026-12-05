@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -8,8 +10,31 @@ import 'order_cubits.dart';
 import 'order_details_page.dart';
 import 'tracking_surface.dart';
 
-class MyOrdersPage extends StatelessWidget {
+class MyOrdersPage extends StatefulWidget {
   const MyOrdersPage({super.key});
+
+  @override
+  State<MyOrdersPage> createState() => _MyOrdersPageState();
+}
+
+class _MyOrdersPageState extends State<MyOrdersPage> {
+  Timer? _refreshTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (ModalRoute.of(context)?.isCurrent != true ||
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+      unawaited(context.read<MyOrdersCubit>().refreshSilently());
+    });
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +55,7 @@ class MyOrdersPage extends StatelessWidget {
         builder: (context, state) => Column(children: [
           _OrderStatusFilter(selected: state.status, onChanged: cubit.reload),
           Expanded(child: RefreshIndicator(
-            onRefresh: () => cubit.reload(state.status),
+            onRefresh: state.page == 0 ? () => cubit.reload(state.status) : cubit.refreshSilently,
             child: ListView.separated(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(14, 8, 14, 20),

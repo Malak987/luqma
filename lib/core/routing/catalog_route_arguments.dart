@@ -1,4 +1,5 @@
 import '../../features/catalog/domain/entities/store.dart';
+import '../../features/catalog/domain/entities/menu_item.dart';
 import '../../features/catalog/domain/queries/catalog_identifiers.dart';
 
 class StoreDiscoveryArguments {
@@ -18,8 +19,10 @@ class StoreDiscoveryArguments {
 }
 
 class StoreDetailsArguments {
-  const StoreDetailsArguments({required this.store});
+  const StoreDetailsArguments({required this.store, this.initialItem, this.promotionImageUrl});
   final Store store;
+  final MenuItem? initialItem;
+  final String? promotionImageUrl;
   String get storeId => store.id;
 
   bool get isValid =>

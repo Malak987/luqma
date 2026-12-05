@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -353,8 +354,26 @@ class _AdCarouselState extends State<_AdCarousel> {
   final PageController _controller = PageController();
   int _index = 0;
 
+  Timer? _rotation;
+
+  @override
+  void initState() {
+    super.initState();
+    _rotation = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (widget.ads.length < 2 || !_controller.hasClients ||
+          !TickerMode.of(context) || ModalRoute.of(context)?.isCurrent == false ||
+          MediaQuery.disableAnimationsOf(context) ||
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+          _controller.position.isScrollingNotifier.value) return;
+      final next = (_index + 1) % widget.ads.length;
+      unawaited(_controller.animateToPage(next,
+          duration: const Duration(milliseconds: 320), curve: Curves.easeInOut));
+    });
+  }
+
   @override
   void dispose() {
+    _rotation?.cancel();
     _controller.dispose();
     super.dispose();
   }
