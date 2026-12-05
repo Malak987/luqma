@@ -2,12 +2,12 @@
 class DeliveryQuote {
   const DeliveryQuote({
     required this.distanceMeters,
-    required this.duration,
+    this.duration,
     required this.baseFee,
   });
 
   final int distanceMeters;
-  final Duration duration;
+  final Duration? duration;
   final num? baseFee;
 
   static const includedMeters = 3000;

@@ -9,6 +9,8 @@ import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../catalog/domain/usecases/get_store_details_use_case.dart';
 import '../../../catalog/domain/queries/catalog_identifiers.dart';
+import '../../../catalog/domain/usecases/get_stores_use_case.dart';
+import '../../../address/presentation/cubit/address_setup_cubit.dart';
 import '../../../../core/routing/app_router.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/routing/catalog_route_arguments.dart';
@@ -163,7 +165,20 @@ class _HomePageState extends State<HomePage> {
     final storeId = ad.storeId;
     if (_openingAd || storeId == null || !isCatalogId(storeId)) return;
     _openingAd = true;
+    final addresses = context.read<AddressSetupCubit?>();
+    final address = addresses?.state.selectedAddress;
     try {
+      final details = await sl<GetStoreDetailsUseCase>()(storeId);
+      final distance = address == null ? null : await sl<GetStoresUseCase>().deliveryDistance(
+        details.store, (latitude: address.latitude, longitude: address.longitude),
+      );
+      if (!mounted || addresses?.state.selectedAddress != address) return;
+      if (distance == null || distance > GetStoresUseCase.maximumDeliveryMeters) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(AppLocalizations.of(context).catalog.storesOutsideDeliveryArea),
+        ));
+        return;
+      }
       final itemId = await sl<HomeAdsRepository>().getAdvertisedItemId(ad);
       if (!mounted) return;
       if (itemId == null || !isCatalogId(itemId)) {
@@ -173,11 +188,8 @@ class _HomePageState extends State<HomePage> {
         ));
         return;
       }
-      final (details, item) = await (
-        sl<GetStoreDetailsUseCase>()(storeId),
-        sl<FindMenuItemUseCase>()(itemId, storeId: storeId),
-      ).wait;
-      if (!mounted) return;
+      final item = await sl<FindMenuItemUseCase>()(itemId, storeId: storeId);
+      if (!mounted || addresses?.state.selectedAddress != address) return;
       if (item == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(AppLocalizations.of(context).cart.loadFailed)),

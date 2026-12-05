@@ -3,6 +3,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/error/failures.dart';
 import '../../cart/domain/entities/cart.dart';
+import '../../cart/domain/entities/delivery_quote.dart';
+import '../../address/domain/entities/address.dart';
+import '../../address/domain/usecases/get_my_addresses_use_case.dart';
+import '../../catalog/domain/usecases/get_store_details_use_case.dart';
+import '../../catalog/domain/usecases/get_stores_use_case.dart';
 import '../../cart/presentation/cubit/cart_cubit.dart';
 import '../domain/customer_order.dart';
 import '../domain/order_repository.dart';
@@ -16,18 +21,62 @@ class CheckoutState {
 }
 
 class CheckoutCubit extends Cubit<CheckoutState> {
-  CheckoutCubit(this._place, this.loadTables) : super(const CheckoutState());
+  CheckoutCubit(this._place, this.loadTables, {
+    GetStoreDetailsUseCase? getStore, GetStoresUseCase? getStores,
+    GetMyAddressesUseCase? getAddresses,
+  }) : _getStore = getStore, _getStores = getStores, _getAddresses = getAddresses,
+       super(const CheckoutState());
   final GetStoreTablesUseCase loadTables;
   final PlaceOrderUseCase _place;
+  final GetStoreDetailsUseCase? _getStore;
+  final GetStoresUseCase? _getStores;
+  final GetMyAddressesUseCase? _getAddresses;
+
+  Future<DeliveryQuote?> quoteDelivery(String storeId, Address address, {bool includeTiming = true}) async {
+    final getStore = _getStore;
+    final getStores = _getStores;
+    if (getStore == null || getStores == null) return null;
+    final store = (await getStore(storeId)).store;
+    final destination = (latitude: address.latitude, longitude: address.longitude);
+    final trip = includeTiming ? await getStores.deliveryTrip(store, destination) : null;
+    final meters = trip?.distanceMeters ?? await getStores.deliveryDistance(store, destination);
+    return meters == null ? null : DeliveryQuote(
+      distanceMeters: meters, duration: trip?.duration, baseFee: store.deliveryFee,
+    );
+  }
+
+  Future<void> _verifyDelivery(String? storeId, String? addressId, Cart reviewed, num? reviewedFee) async {
+    final getAddresses = _getAddresses;
+    if (getAddresses == null) return;
+    final addresses = await getAddresses();
+    final address = addresses.where((entry) => entry.id.toLowerCase() == addressId?.toLowerCase()).firstOrNull;
+    if (storeId == null || address == null) {
+      throw const FailureException(Failure(FailureCode.validation, backendCode: 'outside_delivery_area'));
+    }
+    await loadTables.verifyCartStore(storeId, reviewed);
+    final quote = await quoteDelivery(storeId, address, includeTiming: false);
+    if (quote == null || quote.distanceMeters > GetStoresUseCase.maximumDeliveryMeters) {
+      throw const FailureException(Failure(FailureCode.validation, backendCode: 'outside_delivery_area'));
+    }
+    if (quote.estimatedFee == null) {
+      throw const FailureException(Failure(FailureCode.validation, backendCode: 'delivery_quote_unavailable'));
+    }
+    if (reviewedFee != null && reviewedFee != quote.estimatedFee) {
+      throw const FailureException(Failure(FailureCode.validation, backendCode: 'delivery_quote_changed'));
+    }
+  }
 
   Future<void> submit(CartCubit cart, Cart reviewed, CheckoutMethod method,
-      {String? addressId, RestaurantTable? table, String? notes}) async {
+      {String? addressId, RestaurantTable? table, String? notes, num? reviewedDeliveryFee}) async {
     if (state.busy || state.order != null || state.checkHistory || !method.isConfirmed) return;
     emit(const CheckoutState(busy: true));
     var sent = false;
     try {
       final receipt = await cart.submitReviewedCart(reviewed, () async {
         final storeId = cart.storeHint;
+        if (method == CheckoutMethod.delivery) {
+          await _verifyDelivery(storeId, addressId, reviewed, reviewedDeliveryFee);
+        }
         if (method == CheckoutMethod.dineIn) {
           if (storeId == null || table == null || table.storeId != storeId ||
               !(await loadTables(storeId, reviewed)).any((t) => t.id == table.id)) {

@@ -118,7 +118,7 @@ class HomeRestaurantsSection extends StatelessWidget {
           return HomeSectionPlaceholder(
             key: const Key('home_restaurants_empty'),
             icon: Icons.restaurant_outlined,
-            message: copy.restaurantsEmpty,
+            message: AppLocalizations.of(context).catalog.storesOutsideDeliveryArea,
           );
         }
 

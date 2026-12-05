@@ -10,6 +10,12 @@ abstract interface class StoreRouteDistance {
   );
 }
 
+abstract interface class StoreRouteTiming implements StoreRouteDistance {
+  Future<({int distanceMeters, Duration duration})?> roadTrip(
+    StoreOrigin store, StoreOrigin deliveryAddress,
+  );
+}
+
 /// The store loaded, but its road distance could not be verified.
 class StoreRouteFailure extends Failure {
   const StoreRouteFailure({super.debugMessage}) : super(FailureCode.network);
