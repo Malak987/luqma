@@ -38,6 +38,9 @@ class DioClient {
   /// Requests without the flag are public and do not receive a stored token.
   static const String requiresAuthenticationExtraKey = 'requiresAuthentication';
 
+  /// A user-scoped background job is valid only for this credential.
+  static const String expectedAuthTokenExtraKey = 'expectedAuthToken';
+
   final SecureStorageService _secureStorageService;
   final Dio _dio;
 
@@ -59,6 +62,11 @@ class DioClient {
     }
 
     final token = await _secureStorageService.getToken();
+    final expected = options.extra.remove(expectedAuthTokenExtraKey);
+    if (expected != null && (expected != token || options.cancelToken?.isCancelled == true)) {
+      handler.reject(DioException(requestOptions: options, type: DioExceptionType.cancel));
+      return;
+    }
     if (token != null && token.isNotEmpty) {
       options.headers['Authorization'] = 'Bearer $token';
     }

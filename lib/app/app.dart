@@ -6,6 +6,7 @@ import '../core/localization/app_localizations.dart';
 import '../core/presentation/cubit/app_settings_cubit.dart';
 import '../core/presentation/cubit/app_settings_state.dart';
 import '../core/routing/app_router.dart';
+import '../core/notifications/notification_tap_router.dart';
 import '../core/theme/app_theme.dart';
 import '../features/authentication/login/presentation/cubit/login_cubit.dart';
 import '../features/authentication/login/presentation/pages/login_page.dart';
@@ -98,6 +99,9 @@ class _LuqmaAppState extends State<LuqmaApp> with WidgetsBindingObserver {
           // Routing
           // ------------------------------------------------------------
 
+          navigatorKey: sl.isRegistered<NotificationTapRouter>()
+              ? sl<NotificationTapRouter>().navigatorKey
+              : null,
           onGenerateRoute: AppRouter.onGenerateRoute,
 
           // ------------------------------------------------------------
