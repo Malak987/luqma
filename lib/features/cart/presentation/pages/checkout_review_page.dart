@@ -10,6 +10,8 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../cubit/cart_cubit.dart';
 import '../../domain/entities/cart.dart';
+import '../../domain/entities/delivery_quote.dart';
+import '../../../catalog/domain/usecases/get_stores_use_case.dart';
 import '../../../orders/domain/customer_order.dart';
 import '../../../orders/presentation/table_picker.dart';
 import '../widgets/cart_store_banner.dart';
@@ -34,6 +36,8 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
   Cart? _tableCart;
   Address? _submittedAddress;
   Cart? _submittedCart;
+  (String, Address)? _quoteTarget;
+  Future<DeliveryQuote?>? _quote;
 
   @override
   void dispose() {
@@ -55,6 +59,11 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
     final available = cart != null && cart.items.isNotEmpty &&
         cart.items.every((line) => line.isAvailable && !line.isRemoved && line.quantity > 0);
     final storeId = cartCubit.storeHint;
+    final target = storeId == null || address == null ? null : (storeId, address);
+    if (_quoteTarget != target) {
+      _quoteTarget = target;
+      _quote = target == null ? null : cubit.quoteDelivery(target.$1, target.$2);
+    }
     final dineIn = _method == CheckoutMethod.dineIn;
     final ready = available && _method.isConfirmed && (!delivery || address != null) &&
         (!dineIn || (_table != null && _table!.storeId == storeId && _tableCart == cart)) &&
@@ -79,7 +88,12 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
       child: PopScope(canPop: !checkout.busy, child: Scaffold(
         appBar: AppBar(centerTitle: true, title: Text(l.cart.checkout)),
         bottomNavigationBar: cart == null || cart.isEmpty || checkout.checkHistory ? null :
-          SafeArea(top: false, child: Padding(
+          FutureBuilder<DeliveryQuote?>(future: _quote, builder: (context, snapshot) {
+            final quote = snapshot.data;
+            if (delivery && (snapshot.connectionState != ConnectionState.done ||
+                quote == null || quote.distanceMeters > GetStoresUseCase.maximumDeliveryMeters ||
+                quote.estimatedFee == null)) return const SizedBox.shrink();
+            return SafeArea(top: false, child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
             child: FilledButton.icon(
               icon: const Icon(Icons.check_circle_outline),
@@ -88,10 +102,12 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
                 _submittedAddress = address;
                 _submittedCart = cart;
                 cubit.submit(cartCubit, cart, _method, addressId: address?.id,
-                    table: dineIn ? _table : null, notes: _notes.text);
+                    table: dineIn ? _table : null, notes: _notes.text,
+                    reviewedDeliveryFee: quote?.estimatedFee);
               },
             ),
-          )),
+          ));
+          }),
         body: SafeArea(child: ListView(padding: const EdgeInsets.all(AppSpacing.md), children: [
           if (checkout.busy) const LinearProgressIndicator(),
           if (checkout.checkHistory) ...[
@@ -150,11 +166,21 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
             const CheckoutPromoTicket(),
             const SizedBox(height: AppSpacing.sm),
             TrackingSurface(child: CheckoutDeliveryQuote(
-              key: ValueKey((storeId, address, cart, delivery)),
-              storeId: storeId, address: address, cart: cart,
+              key: ValueKey(target),
+              quote: _quote, cart: cart,
               stale: state.pricesAreStale, delivery: delivery,
             )),
-            if (checkout.failure case final failure?) Text(l.orders.failure(failure)),
+            if (checkout.failure case final failure?)
+              Text(failure.backendCode == 'outside_delivery_area'
+                  ? l.catalog.storesOutsideDeliveryArea
+                  : failure.backendCode == 'delivery_quote_changed'
+                    ? (l.orders.ar ? 'رسوم التوصيل اتغيّرت. حدّث السعر قبل التأكيد.'
+                        : 'Delivery fees changed. Refresh the quote before confirming.')
+                    : l.orders.failure(failure)),
+            if (delivery && target != null && !checkout.busy)
+              TextButton(onPressed: () => setState(() {
+                _quote = cubit.quoteDelivery(target.$1, target.$2);
+              }), child: Text(l.cart.retry)),
             if (state.isSynchronizationFailure || state.hasError)
               TextButton(onPressed: () => cartCubit.refresh(force: true), child: Text(l.cart.retry)),
           ],

@@ -34,6 +34,10 @@ class CatalogTranslations {
       : 'Delivery distance verification is currently unavailable.';
   String get storesFailed =>
       _ar ? 'تعذر تحميل المتاجر' : 'We could not load the stores';
+  String get storesOutsideDeliveryArea => _isArabic
+      ? 'المطاعم غير متاحة في منطقتك'
+      : 'Restaurants are unavailable in your area';
+
   String get storesEmpty =>
       _ar ? 'لا توجد متاجر تطابق اختياراتك' : 'No stores match your selection';
   String get loadingMore => _ar ? 'جارٍ تحميل المزيد' : 'Loading more';

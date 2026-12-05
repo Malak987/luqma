@@ -7,7 +7,7 @@ import '../../domain/repositories/store_route_distance.dart';
 typedef StoreRoadTrip = ({int distanceMeters, Duration duration});
 
 /// Calls Luqma's HTTPS adapter for Google Routes. The Google key stays server-side.
-class GoogleStoreRouteDistance implements StoreRouteDistance {
+class GoogleStoreRouteDistance implements StoreRouteTiming {
   GoogleStoreRouteDistance(this._dio, {required this.endpoint, required this.getToken});
 
   final Dio _dio;

@@ -16,6 +16,38 @@ class GetStoresUseCase {
 
   static const int maximumDeliveryMeters = 5000;
 
+  Future<({int distanceMeters, Duration duration})?> deliveryTrip(Store store, StoreOrigin address) async {
+    final routes = _routeDistance;
+    if (routes is! StoreRouteTiming || !store.isActive ||
+        !store.hasUsableCoordinates || !isValidStoreOrigin(address)) return null;
+    try {
+      return await routes.roadTrip(
+        (latitude: store.latitude!, longitude: store.longitude!), address,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<int?> deliveryDistance(Store store, StoreOrigin address) async {
+    if (!store.isActive || !store.hasUsableCoordinates || !isValidStoreOrigin(address)) return null;
+    final origin = (latitude: store.latitude!, longitude: store.longitude!);
+    final measured = await _measure([origin], address);
+    return measured == null ? _radiusMeters(origin, address).ceil() : measured[origin];
+  }
+
+  Future<Map<StoreOrigin, int>?> _measure(List<StoreOrigin> origins, StoreOrigin address) async {
+    final routes = _routeDistance;
+    if (routes == null || origins.isEmpty) return null;
+    try {
+      return await routes.measure(origins, address);
+    } on FailureException catch (error) {
+      if (error.failure is! StoreRouteFailure &&
+          error.failure.code != FailureCode.invalidCredentials) rethrow;
+      return null;
+    }
+  }
+
   Future<CatalogPage<Store>> call(StoreQuery query) async {
     final origin = query.origin;
     if ((origin != null && !isValidStoreOrigin(origin)) || !isCatalogId(query.mainCategoryId) ||
@@ -46,20 +78,7 @@ class GetStoresUseCase {
         if (store.hasUsableCoordinates)
           store: (latitude: store.latitude!, longitude: store.longitude!),
     };
-    final routes = _routeDistance;
-    Map<StoreOrigin, int>? roadMeters;
-    if (routes != null && candidates.isNotEmpty) {
-      try {
-        roadMeters = await routes.measure(
-          candidates.values.toSet().toList(growable: false), origin,
-        );
-      } on FailureException catch (error) {
-        // Catalog failures propagate above. An unavailable routing adapter
-        // can fall back to the same radius used by the default build.
-        if (error.failure is! StoreRouteFailure &&
-            error.failure.code != FailureCode.invalidCredentials) rethrow;
-      }
-    }
+    final roadMeters = await _measure(candidates.values.toSet().toList(), origin);
     final qualified = <Store>[];
     for (final entry in candidates.entries) {
       final meters = roadMeters == null

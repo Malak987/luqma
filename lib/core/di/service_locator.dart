@@ -514,7 +514,10 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
     ));
   }
   if (!sl.isRegistered<CheckoutCubit>()) {
-    sl.registerFactory(() => CheckoutCubit(sl<PlaceOrderUseCase>(), sl<GetStoreTablesUseCase>()));
+    sl.registerFactory(() => CheckoutCubit(sl<PlaceOrderUseCase>(), sl<GetStoreTablesUseCase>(),
+      getStore: sl<GetStoreDetailsUseCase>(), getStores: sl<GetStoresUseCase>(),
+      getAddresses: sl<GetMyAddressesUseCase>(),
+    ));
   }
   if (!sl.isRegistered<MyOrdersCubit>()) {
     sl.registerFactory(() => MyOrdersCubit(sl<GetMyOrdersUseCase>()));
