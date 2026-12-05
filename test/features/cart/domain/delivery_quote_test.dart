@@ -2,8 +2,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:luqma_app/features/cart/domain/entities/delivery_quote.dart';
 
 void main() {
-  test('base fee covers 3 km and each started extra kilometre adds EGP 10', () {
-    const fees = {0: 30, 2999: 30, 3000: 30, 3001: 40, 4000: 40, 4001: 50};
+  test('adds the distance tier to the store base fee', () {
+    const fees = {
+      0: 30,
+      2999: 30,
+      3000: 30,
+      3001: 35,
+      4000: 35,
+      4001: 40,
+      4500: 40,
+      5000: 40,
+    };
     for (final entry in fees.entries) {
       final quote = DeliveryQuote(
         distanceMeters: entry.key,

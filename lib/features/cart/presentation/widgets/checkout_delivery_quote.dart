@@ -42,9 +42,6 @@ class CheckoutDeliveryQuote extends StatelessWidget {
             Text(l.catalog.distanceKm(result.distanceMeters / 1000)),
           CartPriceBreakdown(subTotal: cart.subTotal, stale: stale,
             deliveryRequested: delivery, estimatedFee: fee),
-          if (fee != null && fee != result?.baseFee)
-            Text(ar ? 'يشمل ١٠ ج.م لكل كيلومتر إضافي بدأ بعد ٣ كم'
-                : 'Includes EGP 10 per started kilometre beyond 3 km'),
         ]);
       },
     );
