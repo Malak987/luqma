@@ -15,6 +15,8 @@ import '../../../../core/routing/catalog_route_arguments.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../domain/entities/home_ad_banner.dart';
+import '../../domain/repositories/home_ads_repository.dart';
+import '../../../catalog/domain/usecases/find_menu_item_use_case.dart';
 import '../cubit/home_cubit.dart';
 import '../cubit/home_state.dart';
 import '../utils/home_layout.dart';
@@ -162,11 +164,29 @@ class _HomePageState extends State<HomePage> {
     if (_openingAd || storeId == null || !isCatalogId(storeId)) return;
     _openingAd = true;
     try {
-      final store = (await sl<GetStoreDetailsUseCase>()(storeId)).store;
+      final itemId = await sl<HomeAdsRepository>().getAdvertisedItemId(ad);
       if (!mounted) return;
+      if (itemId == null || !isCatalogId(itemId)) {
+        final ar = AppLocalizations.of(context).locale.languageCode == 'ar';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(ar ? 'الصنف المرتبط بالإعلان غير متاح' : 'The advertised item is unavailable'),
+        ));
+        return;
+      }
+      final (details, item) = await (
+        sl<GetStoreDetailsUseCase>()(storeId),
+        sl<FindMenuItemUseCase>()(itemId, storeId: storeId),
+      ).wait;
+      if (!mounted) return;
+      if (item == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context).cart.loadFailed)),
+        );
+        return;
+      }
       await Navigator.of(context).pushNamed<void>(
         AppRoutes.storeDetails,
-        arguments: StoreDetailsArguments(store: store, promotionImageUrl: ad.imageUrl),
+        arguments: StoreDetailsArguments(store: details.store, initialItem: item),
       );
     } catch (_) {
       if (!mounted) return;

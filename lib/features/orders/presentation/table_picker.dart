@@ -53,14 +53,20 @@ class _TablePickerState extends State<TablePicker> {
         )) else if (tables.isEmpty) Text(l.orders.noTables)
         else ...[
           if (capacities.isNotEmpty)
-            Wrap(spacing: 8, runSpacing: 4, children: [
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
               for (final value in <int?>[null, ...capacities])
-                ChoiceChip(
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 8),
+                  child: ChoiceChip(
                   label: Text(value == null ? l.orders.all : l.orders.seats(value)),
                   selected: capacity == value,
                   onSelected: (_) => setState(() => _capacity = value),
+                  ),
                 ),
-            ]),
+              ]),
+            ),
           const SizedBox(height: 8),
           LayoutBuilder(builder: (context, constraints) {
           final columns = constraints.maxWidth >= 320 ? 2 : 1;

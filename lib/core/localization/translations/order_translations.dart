@@ -38,7 +38,7 @@ class OrderTranslations {
     0 => newOrder,
     1 => ar ? 'تم التأكيد' : 'Confirmed',
     2 => ar ? 'جارٍ التحضير' : 'Preparing',
-    3 => ar ? 'جاهز' : 'Ready',
+    3 => ar ? 'تم التحضير' : 'Ready',
     4 => ar ? 'في الطريق' : 'On the way',
     5 => ar ? 'تم التسليم' : 'Delivered',
     6 => ar ? 'ملغي' : 'Cancelled',

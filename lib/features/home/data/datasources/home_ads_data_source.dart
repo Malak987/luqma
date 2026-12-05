@@ -44,6 +44,20 @@ final class AdvertisementDataSource implements HomeAdsDataSource {
     ];
   }
 
+  Future<String?> fetchAdvertisedItemId(HomeAdBanner ad) async {
+    final response = await _client.dio.get<Object?>(
+      '/api/Advertisement/GetById/${Uri.encodeComponent(ad.id)}',
+    );
+    final body = response.data;
+    if (body is! Map || body['isSucceeded'] == false) return null;
+    final data = body['data'];
+    if (data is! Map || data['isActive'] == false) return null;
+    final storeId = data['storeId'];
+    if (storeId is String && storeId.toLowerCase() != ad.storeId?.toLowerCase()) return null;
+    final itemId = data['menuItemId'];
+    return itemId is String ? itemId : null;
+  }
+
   HomeAdBanner? _readBanner(Object? value) {
     if (value is! Map || value['isActive'] == false) return null;
     final id = value['id'];
@@ -51,6 +65,8 @@ final class AdvertisementDataSource implements HomeAdsDataSource {
     final image = value['imageUrl'];
     if (id is! String || storeId is! String || image is! String ||
         id.trim().isEmpty || storeId.trim().isEmpty || image.trim().isEmpty) return null;
-    return HomeAdBanner(id: id, imageUrl: image.trim(), storeId: storeId);
+    final itemId = value['menuItemId'];
+    return HomeAdBanner(id: id, imageUrl: image.trim(), storeId: storeId,
+      menuItemId: itemId is String ? itemId : null);
   }
 }

@@ -18,6 +18,7 @@ import 'order_tracking_cubit.dart';
 import 'tracking_surface.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/di/service_locator.dart';
+import '../../../core/notifications/push_notifications_service.dart';
 import '../domain/order_repository.dart';
 import 'order_tracking.dart';
 import 'restaurant_review.dart';
@@ -47,6 +48,7 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
   final _catalogImages = ValueNotifier<Map<String, String>>(const {});
   Set<String> _requestedImages = const {};
   Timer? _timer;
+  StreamSubscription<void>? _pushUpdates;
   bool _receiptOpen = false;
 
   Future<Store?> _loadStore() async {
@@ -104,18 +106,25 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
     super.initState();
     unawaited(_loadImages());
     if (order.status != 5 && order.status != 6) {
-      _timer = Timer.periodic(const Duration(minutes: 1), (_) {
-        final lifecycle = WidgetsBinding.instance.lifecycleState;
-        if (ModalRoute.of(context)?.isCurrent == true && TickerMode.of(context) &&
-            (lifecycle == null || lifecycle == AppLifecycleState.resumed)) {
-          unawaited(_refresh(silent: true));
-        }
-      });
+      _timer = Timer.periodic(const Duration(seconds: 10), (_) => _refreshIfVisible());
+      if (sl.isRegistered<PushNotificationsService>()) {
+        _pushUpdates = sl<PushNotificationsService>().foregroundUpdates.listen(
+          (_) => _refreshIfVisible(),
+        );
+      }
+    }
+  }
+
+  void _refreshIfVisible() {
+    if (mounted && ModalRoute.of(context)?.isCurrent == true && TickerMode.of(context) &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+      unawaited(_refresh(silent: true));
     }
   }
 
   @override
   void dispose() {
+    unawaited(_pushUpdates?.cancel());
     _timer?.cancel();
     _catalogImages.dispose();
     unawaited(_tracking.close());
@@ -133,7 +142,10 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
       }
       return;
     }
-    if (order.status == 5 || order.status == 6) _timer?.cancel();
+    if (order.status == 5 || order.status == 6) {
+      _timer?.cancel();
+      unawaited(_pushUpdates?.cancel());
+    }
     unawaited(_loadImages());
   }
 

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/error/failures.dart';
@@ -88,7 +89,10 @@ class MyOrdersCubit extends Cubit<MyOrdersState> {
         }
         hasNext = page.hasNextPage;
       }
-      emit(MyOrdersState(items: List.unmodifiable(items.values),
+      final refreshed = items.values.toList(growable: false);
+      if (current.page == pageNumber && current.hasNext == hasNext &&
+          current.failure == null && listEquals(current.items, refreshed)) return;
+      emit(MyOrdersState(items: List.unmodifiable(refreshed),
           status: current.status, page: pageNumber, hasNext: hasNext));
     } catch (_) {
       // Keep the existing list on a transient background refresh failure.

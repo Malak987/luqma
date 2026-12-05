@@ -14,6 +14,7 @@ class HomeAdBanner extends Equatable {
     this.ctaLabel,
     this.targetUrl,
     this.storeId,
+    this.menuItemId,
   });
 
   final String id;
@@ -27,8 +28,9 @@ class HomeAdBanner extends Equatable {
   final String? ctaLabel;
   final String? targetUrl;
   final String? storeId;
+  final String? menuItemId;
 
   @override
   List<Object?> get props =>
-      <Object?>[id, imageUrl, title, subtitle, ctaLabel, targetUrl, storeId];
+      <Object?>[id, imageUrl, title, subtitle, ctaLabel, targetUrl, storeId, menuItemId];
 }

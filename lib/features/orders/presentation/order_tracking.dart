@@ -44,7 +44,7 @@ class OrderTracking extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
     final String title = switch ((orderType, status)) {
-      (2, 3) => copy.ar ? 'طلبك جاهز للتوصيل' : 'Ready for delivery',
+      (2, 3) => copy.ar ? 'تم التحضير' : 'Ready for delivery',
       (2, 4) => copy.ar ? 'جاري توصيل طلبك' : 'Your order is on the way',
       _ => copy.statusLabel(status),
     };
@@ -96,7 +96,7 @@ class OrderProgressPanel extends StatelessWidget {
     final colors = theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
     final stages = delivery ? [0, 1, 2, 3, 4, 5] : [status == 0 ? 0 : 1, 2, 3, 5];
     final labels = copy.ar
-        ? ['استلام الطلب', 'التأكيد', 'التحضير', 'جاهز', 'في الطريق', 'التسليم']
+        ? ['استلام الطلب', 'التأكيد', 'التحضير', 'تم التحضير', 'في الطريق', 'التسليم']
         : ['Received', 'Confirmed', 'Preparing', 'Ready', 'On the way', 'Delivered'];
     final update = switch (status) {
       0 => copy.ar ? 'في انتظار تأكيد المطعم' : 'Waiting for the restaurant to confirm',
@@ -188,6 +188,7 @@ class _DeliveryEstimateState extends State<_DeliveryEstimate> {
   Store? _store;
   int? _storeMinutes;
   DateTime? _updatedAt;
+  DateTime? _lastRouteAttempt;
   (StoreOrigin, StoreOrigin)? _points;
   bool _loading = false;
 
@@ -208,8 +209,12 @@ class _DeliveryEstimateState extends State<_DeliveryEstimate> {
     return ((latitude: store.latitude!, longitude: store.longitude!), destination);
   }
 
-  Future<void> _refresh() async {
+  Future<void> _refresh({bool force = false}) async {
     if (_loading || widget.storeId == null || !sl.isRegistered<GetStoreDetailsUseCase>()) return;
+    final now = DateTime.now();
+    final lastAttempt = _lastRouteAttempt;
+    if (!force && lastAttempt != null && now.difference(lastAttempt) < const Duration(minutes: 1)) return;
+    _lastRouteAttempt = now;
     _loading = true;
     try {
       final store = _store ??= (await sl<GetStoreDetailsUseCase>()(widget.storeId!)).store;
@@ -262,7 +267,7 @@ class _DeliveryEstimateState extends State<_DeliveryEstimate> {
             : (l.orders.ar ? 'وقت الوصول غير متاح حاليًا' : 'Arrival time is currently unavailable');
     return BlocListener<OrderTrackingCubit, OrderTrackingSnapshot>(
       listenWhen: (before, after) => before.refreshCount != after.refreshCount,
-      listener: (_, __) => unawaited(_refresh()),
+      listener: (context, next) => unawaited(_refresh(force: _trip == null && next.refreshCount == 1)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(label, style: theme.textTheme.bodySmall?.copyWith(color: colors.mutedText)),
         if (minutes != null) ...[
