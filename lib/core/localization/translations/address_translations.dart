@@ -103,14 +103,16 @@ class AddressTranslations {
   // --- Map Location Picker (Step 3) ---
   String get mapPickerTitle => _isArabic ? 'اختر الموقع' : 'Select location';
   String get mapPickerInstructions => _isArabic
-      ? 'حرك الخريطة حتى يشير الدبوس إلى موقعك بدقة'
-      : 'Move the map so the pin points to your exact location';
+      ? 'اضغط على المكان المطلوب أو حرّك الخريطة لحد ما الدبوس يشير إليه'
+      : 'Tap a place or move the map until the pin points to it';
 
   String get mapPickerFallbackNotice => _isArabic
       ? 'موقع تقريبي (سوهاج) — حرك الخريطة أو اضغط إعادة التمركز'
       : 'Approximate location (Sohag) — move map or tap recenter';
 
-  String get mapPickerRecenter => _isArabic ? 'إعادة التمركز' : 'Recenter';
+  String get mapPickerRecenter => _isArabic ? 'موقعي الحالي' : 'My current location';
+  String get mapPickerIsManualLabel =>
+      _isArabic ? 'موقع محدد على الخريطة' : 'Location selected on the map';
   String get mapPickerRecenterSemanticLabel => _isArabic
       ? 'إعادة التمركز إلى موقعي الحالي'
       : 'Recenter to my current location';

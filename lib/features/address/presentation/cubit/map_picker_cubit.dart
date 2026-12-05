@@ -73,10 +73,11 @@ class MapPickerCubit extends Cubit<MapPickerState> {
   /// Deduplicates with epsilon 1e-6° (≈0.11 m at equator; 0.0000004°≈4.4 cm).
   /// Identical or tiny movements below threshold are ignored to avoid
   /// unnecessary emissions; legitimate moves above threshold emit.
-  void onMapMoved(LatLng center) {
-    if (isClosed) return;
+  void onMapMoved(LatLng center, {bool explicit = false}) {
+    if (isClosed || state.isLocating) return;
     const double epsilon = 0.000001; // ~11 cm, avoids 44 m miscalc
-    if ((state.selected.latitude - center.latitude).abs() < epsilon &&
+    if ((!explicit || (!state.isFallback && !state.selected.isDeviceDetected)) &&
+        (state.selected.latitude - center.latitude).abs() < epsilon &&
         (state.selected.longitude - center.longitude).abs() < epsilon) {
       return;
     }
