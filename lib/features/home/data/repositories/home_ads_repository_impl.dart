@@ -15,6 +15,14 @@ class HomeAdsRepositoryImpl implements HomeAdsRepository {
     return List<HomeAdBanner>.unmodifiable(ads.where((ad) => _hasImage(ad)));
   }
 
+  @override
+  Future<String?> getAdvertisedItemId(HomeAdBanner ad) async {
+    final source = _dataSource;
+    return ad.menuItemId ?? (source is AdvertisementDataSource
+        ? await source.fetchAdvertisedItemId(ad)
+        : null);
+  }
+
   static bool _hasImage(HomeAdBanner ad) {
     final url = ad.imageUrl.trim();
     if (url.isEmpty) return false;

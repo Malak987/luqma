@@ -55,6 +55,8 @@ class PushNotificationsService with WidgetsBindingObserver {
   final _subscriptions = <StreamSubscription<dynamic>>[];
   final _messages = <String>{};
   final _taps = <String>{};
+  final _foregroundUpdates = StreamController<void>.broadcast();
+  Stream<void> get foregroundUpdates => _foregroundUpdates.stream;
 
   FirebaseMessaging? _messaging;
   ({String user, String token})? _synced;
@@ -318,6 +320,7 @@ class PushNotificationsService with WidgetsBindingObserver {
       final session = await _session(epoch);
       if (session?.userId != binding.user || !_isCurrent(epoch) ||
           !_remember(_messages, message.messageId)) return;
+      _foregroundUpdates.add(null);
       await _local.show(
         id: id,
         title: notice.title,
@@ -395,5 +398,6 @@ class PushNotificationsService with WidgetsBindingObserver {
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }
+    await _foregroundUpdates.close();
   }
 }

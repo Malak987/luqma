@@ -19,10 +19,9 @@ class StoreDiscoveryArguments {
 }
 
 class StoreDetailsArguments {
-  const StoreDetailsArguments({required this.store, this.initialItem, this.promotionImageUrl});
+  const StoreDetailsArguments({required this.store, this.initialItem});
   final Store store;
   final MenuItem? initialItem;
-  final String? promotionImageUrl;
   String get storeId => store.id;
 
   bool get isValid =>

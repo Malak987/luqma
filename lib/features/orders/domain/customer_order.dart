@@ -1,6 +1,6 @@
 import 'package:equatable/equatable.dart';
 
-class CustomerOrder {
+class CustomerOrder extends Equatable {
   const CustomerOrder({
     required this.id, this.userId, this.storeId, this.storeNameAr,
     this.storeNameEn, this.orderType, this.status, this.addressId,
@@ -19,6 +19,14 @@ class CustomerOrder {
   final List<OrderLine> items;
   final OrderDriver? driver;
   final int? tableCapacity;
+
+  @override
+  List<Object?> get props => [
+    id, userId, storeId, storeNameAr, storeNameEn, orderType, status, addressId,
+    tableId, tableName, subTotal, deliveryFee, totalAmount, commissionRate,
+    commissionAmount, isCommissionCollected, notes, createdDateTime, driver,
+    tableCapacity, items,
+  ];
 }
 
 class OrderLine extends Equatable {

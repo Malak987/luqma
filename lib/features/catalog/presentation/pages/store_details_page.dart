@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import '../../../../core/widgets/share_text.dart';
-import '../../../../core/widgets/app_network_image.dart';
 import '../widgets/store_offers.dart';
 
 import 'package:flutter/material.dart';
@@ -30,10 +29,9 @@ import '../widgets/store_details_header.dart';
 /// Store page: hero + info card, pinned category chips, the menu, and the cart
 /// bar above the persistent navigation bar.
 class StoreDetailsPage extends StatefulWidget {
-  const StoreDetailsPage({required this.store, this.onOpenCart, this.initialItem, this.promotionImageUrl, super.key});
+  const StoreDetailsPage({required this.store, this.onOpenCart, this.initialItem, super.key});
   final Store store;
   final MenuItem? initialItem;
-  final String? promotionImageUrl;
 
   /// Opens the cart destination. Provided by the router so this page never
   /// reaches into the app shell.
@@ -61,27 +59,6 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
-    if (widget.promotionImageUrl case final image?) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        unawaited(showDialog<void>(
-          context: context,
-          builder: (context) => Dialog(
-            clipBehavior: Clip.antiAlias,
-            child: Stack(children: [
-              AspectRatio(aspectRatio: 1.65, child: AppNetworkImage(
-                url: image, fit: BoxFit.contain, placeholder: const SizedBox.expand(),
-              )),
-              PositionedDirectional(top: 4, end: 4, child: IconButton.filledTonal(
-                tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close),
-              )),
-            ]),
-          ),
-        ));
-      });
-    }
     if (widget.initialItem case final item?) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_openItem(item));

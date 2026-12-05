@@ -68,3 +68,22 @@ switching accounts while offline, and reopening from a push produce the
 expected session ownership. Verify foreground, background and terminated
 delivery on Android and iOS, including denied permission and APNs not yet
 available.
+
+### Opening the destination on tap
+
+The backend and Flutter need to agree on a small, versioned `data` payload.
+For an order notification, the required information is the destination type,
+the order ID, and the recipient account ID. For a product notification, the
+required information is the destination type, the store ID, the menu item ID,
+and the recipient account ID. FCM data values are strings. Keep customer-facing
+copy in the FCM `notification` object and use the authenticated API to load
+details after launch.
+
+Ask the backend team for one redacted example emitted by the current sender
+for each destination. If the sender does not include these fields yet, agree
+on their names before implementing the app resolver. The resolver must verify
+the recipient against the current session and use only supported destinations.
+
+Foreground notification delivery now also signals the visible Orders screen
+to refresh via the authenticated Orders API. The API response stays the source
+of order status.

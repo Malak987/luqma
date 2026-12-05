@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/di/service_locator.dart';
+import '../../../core/notifications/push_notifications_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../domain/customer_order.dart';
 import 'order_cubits.dart';
@@ -19,20 +21,29 @@ class MyOrdersPage extends StatefulWidget {
 
 class _MyOrdersPageState extends State<MyOrdersPage> {
   Timer? _refreshTimer;
+  StreamSubscription<void>? _pushUpdates;
 
   @override
   void initState() {
     super.initState();
-    _refreshTimer = Timer.periodic(const Duration(minutes: 1), (_) {
-      if (ModalRoute.of(context)?.isCurrent != true ||
-          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
-      unawaited(context.read<MyOrdersCubit>().refreshSilently());
-    });
+    _refreshTimer = Timer.periodic(const Duration(seconds: 10), (_) => _refreshIfVisible());
+    if (sl.isRegistered<PushNotificationsService>()) {
+      _pushUpdates = sl<PushNotificationsService>().foregroundUpdates.listen(
+        (_) => _refreshIfVisible(),
+      );
+    }
+  }
+
+  void _refreshIfVisible() {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true || !TickerMode.of(context) ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+    unawaited(context.read<MyOrdersCubit>().refreshSilently());
   }
 
   @override
   void dispose() {
     _refreshTimer?.cancel();
+    unawaited(_pushUpdates?.cancel());
     super.dispose();
   }
 
