@@ -8,6 +8,7 @@ class SecureStorageService {
   final FlutterSecureStorage _storage;
 
   static const String _authDataKey = 'auth_session_v1';
+  static const String _pushBindingKey = 'android_push_binding_v1';
 
   // Read legacy keys for sessions written by the previous app version.
   static const String _tokenKey = 'auth_token';
@@ -65,6 +66,26 @@ class SecureStorageService {
       _allKeys.map((key) => _storage.delete(key: key)),
     );
   }
+
+  Future<({String user, String token})?> readAndroidPushBinding() async {
+    final value = await _storage.read(key: _pushBindingKey);
+    if (value == null) return null;
+    try {
+      final fields = jsonDecode(value);
+      if (fields is Map && fields['user'] is String && fields['token'] is String) {
+        return (user: fields['user'] as String, token: fields['token'] as String);
+      }
+    } on FormatException {
+      return null;
+    }
+    return null;
+  }
+
+  Future<void> saveAndroidPushBinding(String user, String token) => _storage.write(
+    key: _pushBindingKey, value: jsonEncode({'user': user, 'token': token}),
+  );
+
+  Future<void> clearAndroidPushBinding() => _storage.delete(key: _pushBindingKey);
 
   Future<bool> hasToken() async {
     final token = await getToken();

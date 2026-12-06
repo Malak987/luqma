@@ -1,0 +1,343 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:luqma_app/core/error/failures.dart';
+import 'package:luqma_app/core/network/dio_client.dart';
+import 'package:luqma_app/core/notifications/fcm_token_remote_data_source.dart';
+import 'package:luqma_app/core/notifications/notification_tap_router.dart';
+import 'package:luqma_app/core/notifications/push_notification_platform.dart';
+import 'package:luqma_app/core/notifications/push_notifications_service.dart';
+import 'package:luqma_app/core/storage/secure_storage_service.dart';
+import 'package:luqma_app/features/authentication/presentation/cubit/auth_session_cubit.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  testWidgets('initialization reports a safe category without the error text', (tester) async {
+    final setup = await _Setup.create(tester);
+    setup.platform.initializationError = StateError('sensitive initialization detail');
+    await setup.service.start();
+
+    expect(setup.logs, contains(contains('firebase_initialization_failed')));
+    expect(setup.logs.join(), isNot(contains('sensitive initialization detail')));
+    expect(setup.platform.presentationStarted, isFalse);
+    expect(setup.upload.calls, isEmpty);
+  });
+
+  testWidgets('missing Firebase resources have a distinct diagnostic', (tester) async {
+    final setup = await _Setup.create(tester);
+    setup.platform.initializationError =
+        FirebaseException(plugin: 'core', code: 'not-initialized');
+    await setup.service.start();
+
+    expect(setup.logs, contains(contains('firebase_configuration_missing')));
+    expect(setup.upload.calls, isEmpty);
+  });
+
+  testWidgets('permission denial never retrieves or uploads a token', (tester) async {
+    final setup = await _Setup.create(tester);
+    setup.platform.authorization = AuthorizationStatus.denied;
+    await setup.signIn('account-a');
+    await setup.start();
+
+    expect(setup.platform.permissionRequests, 1);
+    expect(setup.platform.tokenReads, 0);
+    expect(setup.upload.calls, isEmpty);
+    expect(setup.logs, contains(contains('notification_permission_denied')));
+    setup.service.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(setup.platform.permissionRequests, 1);
+  });
+
+  testWidgets('missing token is diagnosed and retries after the first delay', (tester) async {
+    final setup = await _Setup.create(tester);
+    setup.platform.token = null;
+    await setup.signIn('account-a');
+    await setup.start();
+
+    expect(setup.logs, contains(contains('token_generation_failed')));
+    expect(setup.upload.calls, isEmpty);
+    setup.platform.token = 'device-a';
+    await tester.pump(const Duration(seconds: 4));
+    expect(setup.upload.calls, [(token: 'device-a', credential: 'auth-account-a')]);
+  });
+
+  testWidgets('first upload failure suppresses unverified pushes and backs off', (tester) async {
+    final setup = await _Setup.create(tester);
+    setup.upload.failure = const Failure(FailureCode.network, debugMessage: 'sensitive network detail');
+    await setup.signIn('account-a');
+    await setup.start();
+    setup.platform.send('before');
+    await tester.pump();
+
+    expect(setup.upload.calls, hasLength(1));
+    expect(setup.platform.shown, isEmpty);
+    expect(setup.logs, contains(contains('backend_token_sync_network_failed')));
+    expect(setup.logs.join(), isNot(contains('sensitive network detail')));
+    await tester.pump(const Duration(seconds: 3));
+    expect(setup.upload.calls, hasLength(1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(setup.upload.calls, hasLength(2));
+    setup.upload.failure = null;
+    await tester.pump(const Duration(seconds: 7));
+    expect(setup.upload.calls, hasLength(2));
+    await tester.pump(const Duration(seconds: 1));
+    setup.platform.send('after');
+    await tester.pump();
+    expect(setup.upload.calls, hasLength(3));
+    expect(setup.platform.shown, hasLength(1));
+  });
+
+  testWidgets('restored binding shows one local message and one refresh during a sync outage', (tester) async {
+    final setup = await _Setup.create(tester, previousOwner: 'account-a');
+    await setup.storage.saveAndroidPushBinding('account-a', 'device-a');
+    setup.upload.failure = const Failure(FailureCode.network);
+    await setup.signIn('account-a');
+    var refreshes = 0;
+    final subscription = setup.service.foregroundUpdates.listen((_) => refreshes++);
+    addTearDown(subscription.cancel);
+    await setup.start();
+
+    setup.platform.send('same-message');
+    setup.platform.send('same-message');
+    await tester.pump();
+    expect(setup.platform.shown, hasLength(1));
+    expect(refreshes, 1);
+    expect(setup.logs, contains(contains('backend_token_sync_network_failed')));
+    expect(setup.logs.join(), isNot(contains('device-a')));
+  });
+
+  testWidgets('login, token refresh and resume upload only new bindings', (tester) async {
+    final setup = await _Setup.create(tester);
+    await setup.start();
+    expect(setup.upload.calls, isEmpty);
+
+    await setup.signIn('account-a');
+    expect(setup.upload.calls, hasLength(1));
+    setup.platform.changeToken('device-a');
+    await tester.pump();
+    expect(setup.upload.calls, hasLength(1));
+
+    setup.platform.changeToken('device-b');
+    await tester.pump();
+    setup.service.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(setup.upload.calls.map((call) => call.token), ['device-a', 'device-b']);
+  });
+
+  testWidgets('logout revokes presentation, cancels an in-flight save and deletes the token', (tester) async {
+    final setup = await _Setup.create(tester);
+    await setup.signIn('account-a');
+    await setup.start();
+    final pending = Completer<void>();
+    setup.upload.pending = pending;
+    setup.platform.changeToken('device-b');
+    await tester.pump();
+    final cancellation = setup.upload.cancellation!;
+
+    await setup.auth.logout();
+    setup.platform.send('old-account');
+    await tester.pump();
+    expect(cancellation.isCancelled, isTrue);
+    expect(setup.platform.shown, isEmpty);
+    pending.complete();
+    await tester.pump();
+
+    expect(setup.platform.tokenDeletions, 1);
+    expect(await setup.storage.readAndroidPushBinding(), isNull);
+    expect(setup.platform.clearCalls, greaterThanOrEqualTo(1));
+  });
+
+  testWidgets('account switching rotates first and suppresses pushes without a verified recipient', (tester) async {
+    final setup = await _Setup.create(tester, previousOwner: 'account-a');
+    await setup.storage.saveAndroidPushBinding('account-a', 'device-a');
+    await setup.signIn('account-b');
+    await setup.start();
+    setup.platform.send('old-account-after-switch');
+    await tester.pump();
+
+    expect(setup.platform.tokenDeletions, 1);
+    expect(setup.upload.calls.single,
+      (token: 'rotated-token', credential: 'auth-account-b'));
+    expect(setup.platform.shown, isEmpty);
+    expect(setup.preferences.getBool('push_android_account_changed'), isTrue);
+  });
+}
+
+class _Setup {
+  _Setup(this.auth, this.storage, this.platform, this.upload, this.preferences,
+      this.service, this.logs, this.tester);
+
+  final AuthSessionCubit auth;
+  final _Storage storage;
+  final _Platform platform;
+  final _Upload upload;
+  final SharedPreferences preferences;
+  final PushNotificationsService service;
+  final List<String> logs;
+  final WidgetTester tester;
+
+  static Future<_Setup> create(WidgetTester tester, {String? previousOwner}) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final logs = <String>[];
+    final originalPrint = debugPrint;
+    debugPrint = (message, {wrapWidth}) {
+      if (message != null) logs.add(message);
+    };
+    addTearDown(() => debugPrint = originalPrint);
+    SharedPreferences.setMockInitialValues({
+      if (previousOwner != null) 'push_installation_owner': previousOwner,
+    });
+    final preferences = await SharedPreferences.getInstance();
+    final storage = _Storage();
+    final platform = _Platform();
+    final upload = _Upload(storage);
+    late final PushNotificationsService service;
+    final auth = AuthSessionCubit(secureStorageService: storage,
+      onSessionEnding: () => service.sessionEnding());
+    service = PushNotificationsService(auth: auth, storage: storage,
+      preferences: preferences, tokens: upload, router: NotificationTapRouter(),
+      platform: platform);
+    addTearDown(() async {
+      await service.dispose();
+      await auth.close();
+      await platform.dispose();
+    });
+    return _Setup(auth, storage, platform, upload, preferences, service, logs, tester);
+  }
+
+  Future<void> signIn(String account) async {
+    storage.account = account;
+    await auth.checkSession();
+    await tester.pump();
+  }
+
+  Future<void> start() async {
+    await service.start();
+    await tester.pump();
+  }
+}
+
+class _Storage extends SecureStorageService {
+  _Storage() : super(const FlutterSecureStorage());
+  String? account;
+  ({String user, String token})? binding;
+
+  @override
+  Future<String?> getUserId() async => account;
+  @override
+  Future<String?> getToken() async => account == null ? null : 'auth-$account';
+  @override
+  Future<String?> getExpiresAt() async => '2100-01-01T00:00:00Z';
+  @override
+  Future<void> clearAuthData() async { account = null; }
+  @override
+  Future<({String user, String token})?> readAndroidPushBinding() async => binding;
+  @override
+  Future<void> saveAndroidPushBinding(String user, String token) async {
+    binding = (user: user, token: token);
+  }
+  @override
+  Future<void> clearAndroidPushBinding() async { binding = null; }
+}
+
+class _Upload extends FcmTokenRemoteDataSource {
+  _Upload(_Storage storage) : super(DioClient(storage, dio: Dio()));
+  final calls = <({String token, String credential})>[];
+  Failure? failure;
+  Completer<void>? pending;
+  CancelToken? cancellation;
+
+  @override
+  Future<void> save(String token, String sessionToken, CancelToken cancellation) async {
+    calls.add((token: token, credential: sessionToken));
+    this.cancellation = cancellation;
+    if (failure case final failure?) throw FailureException(failure);
+    await pending?.future;
+  }
+}
+
+class _Platform extends PushNotificationPlatform {
+  final _tokens = StreamController<String>.broadcast();
+  final _messages = StreamController<RemoteMessage>.broadcast();
+  final shown = <int>[];
+  Object? initializationError;
+  bool presentationStarted = false;
+  AuthorizationStatus authorization = AuthorizationStatus.authorized;
+  String? token = 'device-a';
+  int permissionRequests = 0;
+  int tokenReads = 0;
+  int tokenDeletions = 0;
+  int clearCalls = 0;
+
+  @override
+  Future<PushProject> initializeFirebase() async {
+    if (initializationError case final failure?) throw failure;
+    return (projectId: 'luqma-c3766', messagingSenderId: '587240620921');
+  }
+  @override
+  Future<void> initializePresentation({
+    required Future<void> Function(RemoteMessage) onBackground,
+    required void Function(String?) onLocalTap,
+    required bool ios,
+  }) async { presentationStarted = true; }
+  @override
+  Stream<String> get tokenChanges => _tokens.stream;
+  @override
+  Stream<RemoteMessage> get messages => _messages.stream;
+  @override
+  Stream<RemoteMessage> get openedMessages => const Stream.empty();
+  @override
+  Future<RemoteMessage?> initialMessage() async => null;
+  @override
+  Future<String?> localLaunchPayload() async => null;
+  @override
+  Future<AuthorizationStatus> permission() async => authorization;
+  @override
+  Future<AuthorizationStatus> requestPermission() async {
+    permissionRequests++;
+    return authorization;
+  }
+  @override
+  Future<void> setAutoInitEnabled(bool value) async {}
+  @override
+  Future<String?> getToken() async {
+    tokenReads++;
+    return token;
+  }
+  @override
+  Future<void> deleteToken() async {
+    tokenDeletions++;
+    token = 'rotated-token';
+  }
+  @override
+  Future<void> show(int id, RemoteNotification notice, String payload) async {
+    shown.add(id);
+  }
+  @override
+  Future<void> cancel(int id) async { shown.remove(id); }
+  @override
+  Future<void> cancelAll() async {
+    clearCalls++;
+    shown.clear();
+  }
+
+  void send(String id) => _messages.add(RemoteMessage(
+    messageId: id, notification: const RemoteNotification(title: 'Test'),
+  ));
+  void changeToken(String value) {
+    token = value;
+    _tokens.add(value);
+  }
+  Future<void> dispose() async {
+    await _tokens.close();
+    await _messages.close();
+  }
+}
