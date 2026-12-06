@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -10,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:luqma_app/core/error/failures.dart';
 import 'package:luqma_app/core/network/dio_client.dart';
 import 'package:luqma_app/core/notifications/fcm_token_remote_data_source.dart';
+import 'package:luqma_app/core/notifications/notification_destination_resolver.dart';
 import 'package:luqma_app/core/notifications/notification_tap_router.dart';
 import 'package:luqma_app/core/notifications/push_notification_platform.dart';
 import 'package:luqma_app/core/notifications/push_notifications_service.dart';
@@ -167,6 +169,112 @@ void main() {
     expect(setup.platform.shown, isEmpty);
     expect(setup.preferences.getBool('push_android_account_changed'), isTrue);
   });
+  testWidgets('debug token is available during a sync outage and cleared on logout',
+      (tester) async {
+    final setup = await _Setup.create(tester);
+    setup.upload.failure = const Failure(FailureCode.network);
+    await setup.start();
+    expect(setup.service.debugAndroidRegistrationToken, isNull);
+
+    await setup.signIn('account-a');
+    expect(setup.service.debugAndroidRegistrationToken, 'device-a');
+    expect(setup.upload.calls, hasLength(1));
+
+    await setup.auth.logout();
+    await tester.pump();
+    expect(setup.service.debugAndroidRegistrationToken, isNull);
+  });
+
+  testWidgets('local foreground notification resolves its target only on tap', (tester) async {
+    const owner = '10000000-0000-4000-8000-000000000001';
+    const order = '20000000-0000-4000-8000-000000000001';
+    final resolved = <NotificationDestination>[];
+    final router = NotificationTapRouter(resolve: (destination, _, _) async {
+      resolved.add(destination);
+      return null;
+    });
+    final routes = <RouteSettings?>[];
+    addTearDown(router.attach(routes.add));
+    final setup = await _Setup.create(tester, router: router);
+    await setup.signIn(owner);
+    await setup.start();
+
+    setup.platform.send('foreground', data: const {
+      'version': '1',
+      'type': 'order_status',
+      'recipientUserId': owner,
+      'orderId': order,
+    });
+    await tester.pump();
+    expect(resolved, isEmpty);
+    expect(routes, isEmpty);
+    expect(setup.platform.lastShownPayload, isNotNull);
+    setup.platform.onLocalTap!(setup.platform.lastShownPayload);
+    setup.platform.onLocalTap!(setup.platform.lastShownPayload);
+    await tester.pump();
+    expect(resolved.single.orderId, order);
+    expect(routes, hasLength(1));
+  });
+
+  testWidgets('Android background tap opens using a trusted binding during an upload failure',
+      (tester) async {
+    final router = NotificationTapRouter();
+    final routes = <RouteSettings?>[];
+    addTearDown(router.attach(routes.add));
+    final setup = await _Setup.create(tester, router: router, previousOwner: 'account-a');
+    await setup.storage.saveAndroidPushBinding('account-a', 'device-a');
+    setup.upload.failure = const Failure(FailureCode.network);
+    await setup.signIn('account-a');
+    await setup.start();
+    setup.platform.opened.add(const RemoteMessage(messageId: 'background'));
+    await tester.pump();
+
+    expect(setup.upload.calls, hasLength(1));
+    expect(routes, [null]);
+  });
+
+  for (final local in [false, true]) {
+    testWidgets('cold ${local ? 'local' : 'remote'} tap waits for session and shell',
+        (tester) async {
+      final router = NotificationTapRouter();
+      final setup = await _Setup.create(tester, router: router, previousOwner: 'account-a');
+      await setup.storage.saveAndroidPushBinding('account-a', 'device-a');
+      setup.upload.failure = const Failure(FailureCode.network);
+      if (local) {
+        setup.platform.coldLocal = jsonEncode({'owner': 'account-a', 'data': {}, 'id': 'cold'});
+      } else {
+        setup.platform.coldRemote = const RemoteMessage(messageId: 'cold');
+      }
+      await setup.start();
+      expect(setup.upload.calls, isEmpty);
+
+      await setup.signIn('account-a');
+      final routes = <RouteSettings?>[];
+      addTearDown(router.attach(routes.add));
+      await tester.pump();
+      expect(routes, [null]);
+    });
+  }
+
+  testWidgets('a previous account local tap cannot open the new account shell', (tester) async {
+    final router = NotificationTapRouter();
+    final setup = await _Setup.create(tester, router: router, previousOwner: 'account-a');
+    await setup.signIn('account-a');
+    await setup.start();
+    setup.platform.send('old');
+    await tester.pump();
+    final oldPayload = setup.platform.lastShownPayload;
+    await setup.auth.logout();
+    await tester.pump();
+    await setup.signIn('account-b');
+
+    final routes = <RouteSettings?>[];
+    addTearDown(router.attach(routes.add));
+    setup.platform.onLocalTap!(oldPayload);
+    await tester.pump();
+    expect(routes, isEmpty);
+  });
+
 }
 
 class _Setup {
@@ -182,7 +290,10 @@ class _Setup {
   final List<String> logs;
   final WidgetTester tester;
 
-  static Future<_Setup> create(WidgetTester tester, {String? previousOwner}) async {
+  static Future<_Setup> create(WidgetTester tester, {
+    String? previousOwner,
+    NotificationTapRouter? router,
+  }) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -203,7 +314,7 @@ class _Setup {
     final auth = AuthSessionCubit(secureStorageService: storage,
       onSessionEnding: () => service.sessionEnding());
     service = PushNotificationsService(auth: auth, storage: storage,
-      preferences: preferences, tokens: upload, router: NotificationTapRouter(),
+      preferences: preferences, tokens: upload, router: router ?? NotificationTapRouter(),
       platform: platform);
     addTearDown(() async {
       await service.dispose();
@@ -267,6 +378,11 @@ class _Upload extends FcmTokenRemoteDataSource {
 class _Platform extends PushNotificationPlatform {
   final _tokens = StreamController<String>.broadcast();
   final _messages = StreamController<RemoteMessage>.broadcast();
+  final opened = StreamController<RemoteMessage>.broadcast();
+  String? lastShownPayload;
+  void Function(String?)? onLocalTap;
+  RemoteMessage? coldRemote;
+  String? coldLocal;
   final shown = <int>[];
   Object? initializationError;
   bool presentationStarted = false;
@@ -287,17 +403,20 @@ class _Platform extends PushNotificationPlatform {
     required Future<void> Function(RemoteMessage) onBackground,
     required void Function(String?) onLocalTap,
     required bool ios,
-  }) async { presentationStarted = true; }
+  }) async {
+    presentationStarted = true;
+    this.onLocalTap = onLocalTap;
+  }
   @override
   Stream<String> get tokenChanges => _tokens.stream;
   @override
   Stream<RemoteMessage> get messages => _messages.stream;
   @override
-  Stream<RemoteMessage> get openedMessages => const Stream.empty();
+  Stream<RemoteMessage> get openedMessages => opened.stream;
   @override
-  Future<RemoteMessage?> initialMessage() async => null;
+  Future<RemoteMessage?> initialMessage() async => coldRemote;
   @override
-  Future<String?> localLaunchPayload() async => null;
+  Future<String?> localLaunchPayload() async => coldLocal;
   @override
   Future<AuthorizationStatus> permission() async => authorization;
   @override
@@ -319,6 +438,7 @@ class _Platform extends PushNotificationPlatform {
   }
   @override
   Future<void> show(int id, RemoteNotification notice, String payload) async {
+    lastShownPayload = payload;
     shown.add(id);
   }
   @override
@@ -329,9 +449,10 @@ class _Platform extends PushNotificationPlatform {
     shown.clear();
   }
 
-  void send(String id) => _messages.add(RemoteMessage(
-    messageId: id, notification: const RemoteNotification(title: 'Test'),
-  ));
+  void send(String id, {Map<String, dynamic> data = const {}}) =>
+      _messages.add(RemoteMessage(
+        messageId: id, data: data, notification: const RemoteNotification(title: 'Test'),
+      ));
   void changeToken(String value) {
     token = value;
     _tokens.add(value);
@@ -339,5 +460,6 @@ class _Platform extends PushNotificationPlatform {
   Future<void> dispose() async {
     await _tokens.close();
     await _messages.close();
+    await opened.close();
   }
 }

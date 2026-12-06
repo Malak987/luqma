@@ -57,11 +57,9 @@ local rotation cancels visible notifications and delays new binding until any
 previous installation token is deleted. This cleanup may have to wait for
 connectivity.
 
-Provide the payload fields for destination routing and an authoritative
-recipient identifier before enabling sensitive content or deep links.
-Register a `NotificationTapRouter` resolver to map the agreed payload to
-existing Luqma routes. Taps currently keep the customer in the normal
-application flow.
+Use the Android destination contract below for targeted taps. Keep visible
+content generic until recipient handling and backend token reassignment are
+verified end to end.
 
 Verify on two test accounts that restoring a session, refreshing a token,
 switching accounts while offline, and reopening from a push produce the
@@ -69,24 +67,52 @@ expected session ownership. Verify foreground, background and terminated
 delivery on Android and iOS, including denied permission and APNs not yet
 available.
 
-### Opening the destination on tap
+### Android notification destination contract
 
-The backend and Flutter need to agree on a small, versioned `data` payload.
-For an order notification, the required information is the destination type,
-the order ID, and the recipient account ID. For a product notification, the
-required information is the destination type, the store ID, the menu item ID,
-and the recipient account ID. FCM data values are strings. Keep customer-facing
-copy in the FCM `notification` object and use the authenticated API to load
-details after launch.
+The Android client now accepts the following FCM custom data. Confirm that
+the backend sender emits this contract before relying on targeted navigation
+in production. All data values are strings. Titles and bodies belong in
+FCM's `notification` object.
 
-Ask the backend team for one redacted example emitted by the current sender
-for each destination. If the sender does not include these fields yet, agree
-on their names before implementing the app resolver. The resolver must verify
-the recipient against the current session and use only supported destinations.
+| Key | Accepted value |
+| --- | --- |
+| `version` | `1` |
+| `type` | `order_status`, `order_accepted`, `order_preparing`, `order_delivering`, `order_delivered`, `restaurant_offer`, `restaurant_new`, `product_offer`, or `general` |
+| `recipientUserId` | UUID of the authenticated Luqma customer. Required for targeted navigation. The sender must derive it from the authorized recipient, not from the message text or a supplied route. |
+| `orderId` | Order UUID. Required for the five order types. |
+| `restaurantId` | Store UUID. Required for restaurant and product types. |
+| `productId` | Menu item UUID belonging to the given store. Required for product offers. |
 
-Foreground notification delivery now also signals the visible Orders screen
-to refresh via the authenticated Orders API. The API response stays the source
-of order status.
+On a signed-in Android debug build, open **Account → FCM token (Debug) →
+Copy**. This reads the last token obtained by the existing service. It does
+not trigger a new registration or send the token anywhere. Paste it only in
+Firebase Console's test message dialog.
+
+For a Firebase Console test, add these custom data pairs to a test notification
+for a signed-in Android test device:
+
+```text
+version         1
+type            order_status
+recipientUserId <signed-in test customer UUID>
+orderId         <UUID of an order owned by that customer>
+```
+
+For a restaurant offer, use `type=restaurant_offer`, replace `orderId` with
+`restaurantId`, and keep the recipient. For a product offer, use
+`type=product_offer` and add `productId` alongside `restaurantId`. Use
+`type=general` with no destination IDs to open Home. The Firebase Console may
+place these fields under **Additional options → Custom data**. Send generic
+visible test content. Repeat with Luqma open, in the background, and after
+dismissing it from Recents. The app should route only after the user taps.
+
+Unsupported or incomplete data falls back to Home. A mismatched explicit
+recipient is ignored. Order lookup uses the authenticated GetMyOrders pages
+and falls back to My Orders if the order is missing. No order-by-ID endpoint
+is present in the verified client contract. Store and product lookups use
+the existing repositories, with products scoped to the selected store.
+Unavailable catalog targets return to Home. The app ignores URLs and named
+routes supplied by FCM.
 
 ## Android reliability and account ownership
 

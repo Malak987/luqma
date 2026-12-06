@@ -8,6 +8,7 @@ abstract final class AppRoutes {
   static const String verification = '/verification';
   static const String home = '/home';
   static const String myOrders = '/orders';
+  static const String orderDetails = '/order-details';
   static const String storeDiscovery = '/stores';
   static const String storeDetails = '/store-details';
   static const String addressSetup = '/address-setup';

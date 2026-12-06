@@ -6,6 +6,8 @@ import '../storage/preferences_storage_service.dart';
 import 'app_routes.dart';
 import '../../features/orders/presentation/order_cubits.dart';
 import '../../features/orders/presentation/my_orders_page.dart';
+import '../../features/orders/presentation/order_details_page.dart';
+import '../../features/orders/domain/customer_order.dart';
 import 'catalog_route_arguments.dart';
 import '../../features/shell/presentation/cubit/main_shell_cubit.dart';
 import '../../features/shell/presentation/cubit/main_shell_state.dart';
@@ -121,6 +123,13 @@ abstract final class AppRouter {
             create: (_) => sl<MyOrdersCubit>()..loadNext(),
             child: const MyOrdersPage(),
           ),
+        );
+      case AppRoutes.orderDetails:
+        final order = settings.arguments;
+        if (order is! CustomerOrder) return _invalidCatalogRoute(settings);
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => OrderDetailsPage(order),
         );
       case AppRoutes.home:
         // Post-login route now also gates on address existence, mirroring the

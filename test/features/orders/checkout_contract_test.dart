@@ -150,7 +150,7 @@ void main() {
       expect(copy.statusLabel(0), lang == 'ar' ? 'طلب جديد' : 'New order');
       expect(copy.statusLabel(6), lang == 'ar' ? 'ملغي' : 'Cancelled');
       final labels = lang == 'ar'
-          ? ['تم التأكيد', 'جارٍ التحضير', 'جاهز', 'في الطريق', 'تم التسليم']
+          ? ['تم التأكيد', 'جارٍ التحضير', 'تم التحضير', 'في الطريق', 'تم التسليم']
           : ['Confirmed', 'Preparing', 'Ready', 'On the way', 'Delivered'];
       for (var code = 1; code <= 5; code++) {
         expect(copy.statusLabel(code), labels[code - 1]);
