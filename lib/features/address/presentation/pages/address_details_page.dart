@@ -164,7 +164,12 @@ class _AddressDetailsViewState extends State<_AddressDetailsView> {
             builder: (context, state) {
               return SingleChildScrollView(
                 key: const Key('address_details_scroll'),
-                padding: const EdgeInsets.all(AppSpacing.lg),
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: EdgeInsets.symmetric(
+                  horizontal: MediaQuery.sizeOf(context).width < 360
+                      ? AppSpacing.md : AppSpacing.lg,
+                  vertical: AppSpacing.lg,
+                ),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 600),
@@ -348,73 +353,79 @@ class _LocationSummaryCard extends StatelessWidget {
         borderRadius: AppRadius.mediumRadius,
         border: Border.all(color: colors.border),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: colors.primary.withValues(alpha: 0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.place_outlined,
-              color: colors.primary,
-              semanticLabel: l10n.detailsLocationSectionTitle,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.detailsLocationSectionTitle,
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: colors.headingText,
-                        fontWeight: FontWeight.w600,
-                      ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: colors.primary.withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  l10n.detailsLocationCoordinates(
-                    coordinates.latitude,
-                    coordinates.longitude,
-                  ),
-                  key: const Key('address_details_coordinates'),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colors.mutedText,
-                      ),
+                child: Icon(
+                  Icons.place_outlined,
+                  color: colors.primary,
+                  semanticLabel: l10n.detailsLocationSectionTitle,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  l10n.detailsLocationHint,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: colors.mutedText,
-                        fontSize: 11,
-                      ),
-                ),
-                if (onChangeLocation != null)
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: TextButton.icon(
-                      key: const Key('address_details_change_location'),
-                      onPressed: onChangeLocation,
-                      icon: const Icon(Icons.map_outlined, size: 18),
-                      label: Text(l10n.changeLocationOnMap),
-                      style: TextButton.styleFrom(
-                        foregroundColor: colors.link,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 0,
-                          vertical: AppSpacing.xxs,
-                        ),
-                        minimumSize: const Size(0, 40),
-                      ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.detailsLocationSectionTitle,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            color: colors.headingText,
+                            fontWeight: FontWeight.w600,
+                          ),
                     ),
-                  ),
-              ],
-            ),
+                    const SizedBox(height: 2),
+                    Text(
+                      l10n.detailsLocationCoordinates(
+                        coordinates.latitude,
+                        coordinates.longitude,
+                      ),
+                      key: const Key('address_details_coordinates'),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: colors.mutedText,
+                          ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      l10n.detailsLocationHint,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: colors.mutedText,
+                            fontSize: 11,
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
+          if (onChangeLocation != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                key: const Key('address_details_change_location'),
+                onPressed: onChangeLocation,
+                icon: const Icon(Icons.map_outlined, size: 18),
+                label: Text(l10n.changeLocationOnMap),
+                style: TextButton.styleFrom(
+                  foregroundColor: colors.link,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 0,
+                    vertical: AppSpacing.xxs,
+                  ),
+                  minimumSize: const Size(0, 40),
+                ),
+              ),
+            ),
         ],
       ),
     );

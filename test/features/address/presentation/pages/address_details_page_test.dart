@@ -159,6 +159,52 @@ void main() {
       expect(find.byKey(const Key('address_details_page')), findsOneWidget);
     });
 
+    for (final locale in [const Locale('ar'), const Locale('en')]) {
+      testWidgets('edit remains scrollable at 320px, with large text and keyboard $locale',
+          (tester) async {
+        await configureWithFakeCreate();
+        await tester.binding.setSurfaceSize(const Size(320, 640));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.pumpWidget(MaterialApp(
+          locale: locale,
+          theme: AppTheme.dark,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(2),
+              viewInsets: const EdgeInsets.only(bottom: 240),
+            ),
+            child: child!,
+          ),
+          home: const AddressDetailsPage(initialAddress: Address(
+            id: 'test-address',
+            label: AddressLabel.home,
+            title: 'Existing home',
+            district: 'District',
+            city: 'Sohag',
+            details: 'Building 1',
+            latitude: 26.557,
+            longitude: 31.694,
+            isDefault: true,
+          )),
+        ));
+        await tester.pumpAndSettle();
+        expect(find.text('Existing home'), findsOneWidget);
+
+        final changeLocation = find.byKey(const Key('address_details_change_location'));
+        await tester.ensureVisible(changeLocation);
+        await tester.pumpAndSettle();
+        expect(changeLocation.hitTestable(), findsOneWidget);
+
+        final save = find.byKey(const Key('address_details_submit'));
+        await tester.ensureVisible(save);
+        await tester.pumpAndSettle();
+        expect(save.hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
     testWidgets('validation: empty fields show errors and prevent submission',
         (tester) async {
       await configureWithFakeCreate();
