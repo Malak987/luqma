@@ -7,7 +7,6 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../features/authentication/presentation/cubit/auth_session_cubit.dart';
@@ -16,6 +15,7 @@ import '../error/failures.dart';
 import '../storage/secure_storage_service.dart';
 import 'fcm_token_remote_data_source.dart';
 import 'notification_tap_router.dart';
+import 'push_notification_platform.dart';
 
 /// Notification messages are displayed by the OS in the background. Data-only
 /// messages need a verified payload/audience contract before they are displayed.
@@ -24,7 +24,9 @@ Future<void> luqmaBackgroundMessage(RemoteMessage message) async {
   try {
     if (Firebase.apps.isEmpty) await Firebase.initializeApp();
   } catch (_) {
-    // Optional native configuration or a transient platform failure.
+    if (kDebugMode && defaultTargetPlatform == TargetPlatform.android) {
+      debugPrint('[Luqma Android FCM] background_firebase_initialization_failed');
+    }
   }
 }
 
@@ -37,28 +39,32 @@ class PushNotificationsService with WidgetsBindingObserver {
     required SharedPreferences preferences,
     required FcmTokenRemoteDataSource tokens,
     required NotificationTapRouter router,
+    PushNotificationPlatform? platform,
   }) : _auth = auth, _storage = storage, _preferences = preferences,
-       _tokens = tokens, _router = router;
+       _tokens = tokens, _router = router,
+       _platform = platform ?? PushNotificationPlatform();
 
   static const _ownerKey = 'push_installation_owner';
   static const _rotateKey = 'push_rotation_pending';
   static const _askedKey = 'push_permission_requested';
-  static const _channelId = 'luqma_customer_updates';
-  static const _icon = 'ic_luqma_notification';
+  static const _firstAndroidOwnerKey = 'push_android_first_owner';
+  static const _androidAccountChangedKey = 'push_android_account_changed';
 
   final AuthSessionCubit _auth;
   final SecureStorageService _storage;
   final SharedPreferences _preferences;
   final FcmTokenRemoteDataSource _tokens;
   final NotificationTapRouter _router;
-  final _local = FlutterLocalNotificationsPlugin();
+  final PushNotificationPlatform _platform;
   final _subscriptions = <StreamSubscription<dynamic>>[];
   final _messages = <String>{};
   final _taps = <String>{};
   final _foregroundUpdates = StreamController<void>.broadcast();
   Stream<void> get foregroundUpdates => _foregroundUpdates.stream;
 
-  FirebaseMessaging? _messaging;
+  // A successful binding can be used for presentation while a repeated PUT
+  // is in flight or unavailable. It never authorizes a new token or account.
+  ({String user, String token})? _androidForegroundBinding;
   ({String user, String token})? _synced;
   ({String owner, Map<String, dynamic> data, String? id})? _launchTap;
   CancelToken? _pendingRequest;
@@ -66,6 +72,7 @@ class PushNotificationsService with WidgetsBindingObserver {
   int _attempt = 0;
   int _epoch = 0;
   int _accountEpoch = 0;
+  int _androidTokenEpoch = 0;
   int _notificationId = 0;
   bool _started = false;
   bool _ending = false;
@@ -76,6 +83,7 @@ class PushNotificationsService with WidgetsBindingObserver {
   bool _queued = false;
   bool _enabledForSession = false;
 
+  bool get _android => defaultTargetPlatform == TargetPlatform.android;
   bool get _iOS => defaultTargetPlatform == TargetPlatform.iOS;
   bool get _authenticated => _auth.state.status == AuthSessionStatus.authenticated;
   bool get _foreground {
@@ -90,28 +98,18 @@ class PushNotificationsService with WidgetsBindingObserver {
     final bootOwner = _preferences.getString(_ownerKey);
     final bootEpoch = _accountEpoch;
     try {
-      final app = await Firebase.initializeApp();
-      if (_disposed || app.options.projectId != 'luqma-c3766' ||
-          app.options.messagingSenderId != '587240620921') return;
-      final messaging = _messaging = FirebaseMessaging.instance;
-      FirebaseMessaging.onBackgroundMessage(luqmaBackgroundMessage);
-      await _local.initialize(
-        settings: const InitializationSettings(
-          android: AndroidInitializationSettings(_icon),
-          iOS: DarwinInitializationSettings(requestAlertPermission: false,
-            requestBadgePermission: false, requestSoundPermission: false),
-        ),
-        onDidReceiveNotificationResponse: (response) => _handleLocalTap(response.payload),
-      );
-      await _local.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-          ?.createNotificationChannel(const AndroidNotificationChannel(
-        _channelId, 'Luqma', importance: Importance.high,
-      ));
-      if (_iOS) {
-        await messaging.setForegroundNotificationPresentationOptions(
-          alert: false, badge: false, sound: false,
-        );
+      final project = await _platform.initializeFirebase();
+      if (_disposed) return;
+      if (project.projectId != 'luqma-c3766' ||
+          project.messagingSenderId != '587240620921') {
+        _diagnose('firebase_project_mismatch');
+        return;
       }
+      await _platform.initializePresentation(
+        onBackground: luqmaBackgroundMessage,
+        onLocalTap: _handleLocalTap,
+        ios: _iOS,
+      );
       if (_disposed) return;
       _subscriptions.addAll([
         _auth.stream.listen((state) {
@@ -119,29 +117,40 @@ class PushNotificationsService with WidgetsBindingObserver {
           _invalidateSession();
           _schedule();
         }),
-        messaging.onTokenRefresh.listen((_) => _schedule(), onError: (_) {}),
-        FirebaseMessaging.onMessage.listen((message) => unawaited(_show(message))),
-        FirebaseMessaging.onMessageOpenedApp.listen(_handleRemoteTap),
+        _platform.tokenChanges.listen((_) {
+          if (_android) _androidTokenEpoch++;
+          _androidForegroundBinding = null;
+          _schedule();
+        }, onError: (_) => _diagnose('token_refresh_failed')),
+        _platform.messages.listen((message) => unawaited(_show(message))),
+        _platform.openedMessages.listen(_handleRemoteTap),
       ]);
       WidgetsBinding.instance.addObserver(this);
       _ready = true;
       _schedule();
-      final initial = await messaging.getInitialMessage();
+      final initial = await _platform.initialMessage();
       if (_disposed || bootEpoch != _accountEpoch || bootOwner == null ||
           _rotating || _preferences.getBool(_rotateKey) == true) return;
       if (initial != null) {
         _launchTap = (owner: bootOwner, data: initial.data, id: initial.messageId);
       } else {
-        final launch = await _local.getNotificationAppLaunchDetails();
-        if (_disposed || bootEpoch != _accountEpoch) return;
-        if (launch?.didNotificationLaunchApp == true) {
-          _launchTap = _decodeLocalTap(launch?.notificationResponse?.payload);
-        }
+        final payload = await _platform.localLaunchPayload();
+        if (_disposed || bootEpoch != _accountEpoch || _rotating) return;
+        if (payload != null) _launchTap = _decodeLocalTap(payload);
       }
       _deliverLaunchTap();
-    } catch (_) {
-      // Firebase is optional until this app has native Firebase configuration.
+    } catch (error) {
+      final missingConfig = error is FirebaseException &&
+          error.plugin == 'core' &&
+          (error.code == 'not-initialized' ||
+              (error.message?.contains('Failed to load FirebaseOptions from resource') ?? false));
+      _diagnose(_ready ? 'notification_launch_read_failed' :
+          missingConfig ? 'firebase_configuration_missing' : 'firebase_initialization_failed');
     }
+  }
+
+  void _diagnose(String category) {
+    if (_android && kDebugMode) debugPrint('[Luqma Android FCM] $category');
   }
 
   /// Called synchronously before credentials are cleared. It never blocks logout.
@@ -169,6 +178,7 @@ class PushNotificationsService with WidgetsBindingObserver {
     _epoch++;
     _pendingRequest?.cancel();
     _synced = null;
+    _androidForegroundBinding = null;
     _attempt = 0;
   }
 
@@ -196,6 +206,7 @@ class PushNotificationsService with WidgetsBindingObserver {
         } on FailureException catch (error) {
           if (error.failure.code == FailureCode.network) _scheduleRetry();
         } catch (_) {
+          _diagnose('notification_sync_step_failed');
           _scheduleRetry();
         }
       }
@@ -223,76 +234,155 @@ class PushNotificationsService with WidgetsBindingObserver {
 
   bool _isCurrent(int epoch) => !_disposed && !_ending && epoch == _epoch && _authenticated;
 
+  Future<void> _rememberAndroidOwner(String? previous, String? current) async {
+    if (!_android) return;
+    final first = _preferences.getString(_firstAndroidOwnerKey) ?? previous ?? current;
+    if (first == null) return;
+    if (_preferences.getString(_firstAndroidOwnerKey) == null &&
+        !await _preferences.setString(_firstAndroidOwnerKey, first)) {
+      throw StateError('Could not persist Android notification account history');
+    }
+    if ((previous != null && previous != first || current != null && current != first) &&
+        _preferences.getBool(_androidAccountChangedKey) != true &&
+        !await _preferences.setBool(_androidAccountChangedKey, true)) {
+      throw StateError('Could not persist Android notification account switch');
+    }
+  }
+
   Future<void> _sync() async {
-    final messaging = _messaging!;
     final epoch = _epoch;
     final session = await _session(epoch);
     final owner = _preferences.getString(_ownerKey);
+    if (owner != null) await _rememberAndroidOwner(owner, session?.userId);
     final mustRotate = _rotating || _preferences.getBool(_rotateKey) == true ||
         (owner != null && (session != null && session.userId != owner ||
           _auth.state.status == AuthSessionStatus.unauthenticated));
     if (mustRotate) {
       _rotating = true;
       _synced = null;
+      _androidForegroundBinding = null;
       _launchTap = null;
       await _markRotation();
-      await messaging.setAutoInitEnabled(false);
+      if (_android) await _storage.clearAndroidPushBinding();
+      await _platform.setAutoInitEnabled(false);
       _enabledForSession = false;
       await _clearDelivered();
-      await messaging.deleteToken();
+      await _platform.deleteToken();
       await _preferences.remove(_ownerKey);
       await _preferences.remove(_rotateKey);
       _rotating = false;
     }
     if (session == null || !_isCurrent(epoch) || !_foreground) return;
 
-    var settings = await messaging.getNotificationSettings();
+    var permission = await _platform.permission();
     if (!_isCurrent(epoch)) return;
-    final canAsk = _iOS ? settings.authorizationStatus == AuthorizationStatus.notDetermined
-        : settings.authorizationStatus == AuthorizationStatus.denied ||
-          settings.authorizationStatus == AuthorizationStatus.notDetermined;
+    final canAsk = _iOS ? permission == AuthorizationStatus.notDetermined
+        : permission == AuthorizationStatus.denied ||
+          permission == AuthorizationStatus.notDetermined;
     if (canAsk && _preferences.getBool(_askedKey) != true) {
-      settings = await messaging.requestPermission();
+      permission = await _platform.requestPermission();
       await _preferences.setBool(_askedKey, true);
     }
     if (!_isCurrent(epoch)) return;
-    if (settings.authorizationStatus != AuthorizationStatus.authorized &&
-        settings.authorizationStatus != AuthorizationStatus.provisional) return;
+    if (permission != AuthorizationStatus.authorized &&
+        permission != AuthorizationStatus.provisional) {
+      _androidForegroundBinding = null;
+      _diagnose('notification_permission_denied');
+      return;
+    }
 
     if (!_enabledForSession) {
       _enabledForSession = true;
       try {
-        await messaging.setAutoInitEnabled(true);
+        await _platform.setAutoInitEnabled(true);
       } catch (_) {
         _enabledForSession = false;
         rethrow;
       }
     }
     if (!_isCurrent(epoch)) return;
-    if (_iOS && (await messaging.getAPNSToken()) == null) {
+    if (_iOS && (await _platform.getApnsToken()) == null) {
       _scheduleRetry();
       return;
     }
-    final token = await messaging.getToken();
-    if (!_isCurrent(epoch)) return;
+    final tokenEpoch = _androidTokenEpoch;
+    final String? token;
+    try {
+      token = await _platform.getToken();
+    } catch (_) {
+      if (_isCurrent(epoch)) {
+        _androidForegroundBinding = null;
+        _diagnose('token_generation_failed');
+        _scheduleRetry();
+      }
+      return;
+    }
+    if (!_isCurrent(epoch) || tokenEpoch != _androidTokenEpoch) return;
     if (token == null || token.trim().isEmpty) {
+      _androidForegroundBinding = null;
+      _diagnose('token_generation_failed');
       _scheduleRetry();
       return;
     }
     final binding = (user: session.userId, token: token);
-    if (_synced == binding) return;
+    if (_android) {
+      if (_androidForegroundBinding != binding && owner == session.userId &&
+          !_rotating && _preferences.getBool(_rotateKey) != true) {
+        try {
+          final stored = await _storage.readAndroidPushBinding();
+          if (!_isCurrent(epoch) || tokenEpoch != _androidTokenEpoch) return;
+          _androidForegroundBinding = stored == binding ? binding : null;
+        } catch (_) {
+          _diagnose('notification_binding_read_failed');
+        }
+      }
+      if (!_isCurrent(epoch)) return;
+      if (_androidForegroundBinding != binding) _androidForegroundBinding = null;
+    }
+    if (_synced == binding) {
+      if (_android && tokenEpoch == _androidTokenEpoch) _androidForegroundBinding = binding;
+      return;
+    }
+    await _rememberAndroidOwner(owner, session.userId);
+    if (!_isCurrent(epoch) || tokenEpoch != _androidTokenEpoch) return;
     // Write ownership before the request, since a lost HTTP response can still
     // mean the server accepted the token.
     if (!await _preferences.setString(_ownerKey, session.userId)) {
       throw StateError('Could not persist notification ownership');
     }
-    if (!_isCurrent(epoch)) return;
+    if (!_isCurrent(epoch) || tokenEpoch != _androidTokenEpoch) return;
     final cancellation = _pendingRequest = CancelToken();
     try {
       await _tokens.save(token, session.credential, cancellation);
       if (_isCurrent(epoch)) {
         _synced = binding;
-        _deliverLaunchTap();
+        if (_android && tokenEpoch == _androidTokenEpoch) {
+          _androidForegroundBinding = binding;
+          try {
+            await _storage.saveAndroidPushBinding(binding.user, binding.token);
+          } catch (_) {
+            _diagnose('notification_binding_write_failed');
+          }
+        }
+        if (_isCurrent(epoch)) _deliverLaunchTap();
+      }
+    } on FailureException catch (error) {
+      if (_isCurrent(epoch)) {
+        _diagnose(switch (error.failure.code) {
+          FailureCode.network => 'backend_token_sync_network_failed',
+          FailureCode.invalidCredentials => 'backend_token_sync_auth_failed',
+          FailureCode.validation => 'backend_token_sync_rejected',
+          _ => 'backend_token_sync_failed',
+        });
+        if (_android && error.failure.code == FailureCode.invalidCredentials) {
+          _androidForegroundBinding = null;
+          try {
+            await _storage.clearAndroidPushBinding();
+          } catch (_) {
+            _diagnose('notification_binding_clear_failed');
+          }
+        }
+        rethrow;
       }
     } finally {
       if (_pendingRequest == cancellation) _pendingRequest = null;
@@ -300,7 +390,7 @@ class PushNotificationsService with WidgetsBindingObserver {
   }
 
   Future<void> _clearDelivered() async {
-    try { await _local.cancelAll(); } catch (_) {}
+    try { await _platform.cancelAll(); } catch (_) {}
   }
 
   bool _remember(Set<String> set, String? id) {
@@ -311,7 +401,7 @@ class PushNotificationsService with WidgetsBindingObserver {
   }
 
   Future<void> _show(RemoteMessage message) async {
-    final binding = _synced;
+    final binding = _android ? _androidForegroundBinding : _synced;
     final notice = message.notification;
     if (binding == null || _rotating || notice == null) return;
     final epoch = _epoch;
@@ -319,21 +409,26 @@ class PushNotificationsService with WidgetsBindingObserver {
     try {
       final session = await _session(epoch);
       if (session?.userId != binding.user || !_isCurrent(epoch) ||
+          (_android && (_androidForegroundBinding != binding ||
+              _preferences.getString(_ownerKey) != binding.user ||
+              _preferences.getBool(_rotateKey) == true)) ||
           !_remember(_messages, message.messageId)) return;
       _foregroundUpdates.add(null);
-      await _local.show(
-        id: id,
-        title: notice.title,
-        body: notice.body,
-        notificationDetails: const NotificationDetails(
-          android: AndroidNotificationDetails(_channelId, 'Luqma',
-            icon: _icon, importance: Importance.high, priority: Priority.high),
-          iOS: DarwinNotificationDetails(),
-        ),
-        payload: jsonEncode({'owner': binding.user, 'data': message.data, 'id': message.messageId}),
-      );
-      if (_synced?.user != binding.user || _ending) await _local.cancel(id: id);
-    } catch (_) {}
+      // Without a verified recipient contract, a queued push can belong to the
+      // previous account even after the new token was accepted. A refresh hint
+      // fetches only the current customer's orders, so it remains safe.
+      if (_android && (_preferences.getString(_firstAndroidOwnerKey) != binding.user ||
+          _preferences.getBool(_androidAccountChangedKey) == true)) return;
+      await _platform.show(id, notice,
+        jsonEncode({'owner': binding.user, 'data': message.data, 'id': message.messageId}));
+      if (_android
+          ? !_isCurrent(epoch) || _rotating || _androidForegroundBinding != binding
+          : _synced?.user != binding.user || _ending) {
+        await _platform.cancel(id);
+      }
+    } catch (_) {
+      _diagnose('foreground_presentation_failed');
+    }
   }
 
   void _handleRemoteTap(RemoteMessage message) {
