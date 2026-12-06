@@ -436,9 +436,9 @@ void main() {
   test('decrement from two to one sends the updated positive quantity',
       () async {
     final line = cartLine(quantity: 2);
-    repository
-      ..currentCart = cart(items: <CartLine>[cartLine(quantity: 1)])
-      ..currentCount = cartCount(linesCount: 1, totalQuantity: 1);
+    repository.currentCart = cart(items: [line]);
+    await cubit.load();
+    repository.currentCart = cart(items: [cartLine(quantity: 1)]);
 
     expect(
       await cubit.updateLineQuantity(line, 1),
@@ -481,8 +481,9 @@ void main() {
       );
       repository
         ..currentUpdateResult = const CartUpdateResult(isRemoved: true)
-        ..currentCart = cart(items: <CartLine>[retainedLine])
-        ..currentCount = cartCount(linesCount: 1, totalQuantity: 2);
+        ..currentCart = cart(items: [removedLine, retainedLine]);
+      await cubit.load();
+      repository.currentCart = cart(items: [retainedLine]);
 
       expect(
         await cubit.updateLineQuantity(removedLine, 0),
@@ -494,8 +495,8 @@ void main() {
       expect(repository.lastUpdate?.quantity, 0);
       expect(repository.lastUpdate?.menuItemOptionId, cartOptionId);
       expect(repository.lastUpdate?.addonIds, <String>[cartAddonId]);
-      expect(repository.getMyCartCalls, 1);
-      // The badge and the line count both come from the one cart snapshot.
+      expect(repository.getMyCartCalls, 2);
+      // The badge and line count come from the reconciled snapshot.
       expect(repository.getCountCalls, 0);
       expect(cubit.state.items, <CartLine>[retainedLine]);
       expect(cubit.state.isPopulated, isTrue);
@@ -506,9 +507,10 @@ void main() {
   test('zero removal preserves null option and empty add-on identity', () async {
     final line = cartLine(menuItemOptionId: null, quantity: 1);
     repository
-      ..currentCart = cart()
-      ..currentCount = cartCount()
+      ..currentCart = cart(items: [line])
       ..currentUpdateResult = const CartUpdateResult(isRemoved: true);
+    await cubit.load();
+    repository.currentCart = cart();
 
     expect(
       await cubit.updateLineQuantity(line, 0),
@@ -547,12 +549,14 @@ void main() {
     final line = cartLine(quantity: 1);
     var updateCalls = 0;
     repository
-      ..currentCart = cart()
-      ..currentCount = cartCount()
+      ..currentCart = cart(items: [line])
       ..onUpdate = (_) {
         updateCalls++;
         return gate.future;
       };
+
+    await cubit.load();
+    repository.currentCart = cart();
 
     final first = cubit.updateLineQuantity(line, 0);
     final second = cubit.updateLineQuantity(line, 0);
@@ -568,6 +572,8 @@ void main() {
       () async {
     final oldCart = Completer<Cart>();
     var cartReads = 0;
+    repository.currentCart = cart(items: [cartLine(quantity: 1)]);
+    await cubit.load();
     repository
       ..currentCart = cart()
       ..currentCount = cartCount()
@@ -579,7 +585,7 @@ void main() {
             : Future<Cart>.value(repository.currentCart);
       };
 
-    final olderRefresh = cubit.refresh();
+    final olderRefresh = cubit.refresh(force: true);
     expect(
       await cubit.updateLineQuantity(cartLine(quantity: 1), 0),
       CartMutationResult.success,
@@ -667,6 +673,8 @@ void main() {
   test('older refresh cannot overwrite a newer add snapshot', () async {
     final oldCart = Completer<Cart>();
     var cartReads = 0;
+    repository.currentCart = cart();
+    await cubit.load();
     repository
       ..currentCart = cart(items: <CartLine>[cartLine(quantity: 4)])
       ..currentCount = cartCount(linesCount: 1, totalQuantity: 4)
@@ -677,8 +685,11 @@ void main() {
             : Future<Cart>.value(repository.currentCart);
       };
 
-    final olderRefresh = cubit.refresh();
-    repository.currentCart = cart(items: <CartLine>[cartLine(quantity: 5)]);
+    final olderRefresh = cubit.refresh(force: true);
+    final added = cartLine(menuItemOptionId: null, quantity: 5);
+    repository
+      ..currentLine = added
+      ..currentCart = cart(items: [added]);
     repository.currentCount = cartCount(linesCount: 1, totalQuantity: 5);
     expect(
       await cubit.add(menuItemId: cartMenuItemId, quantity: 5),
@@ -740,6 +751,8 @@ void main() {
   test('older refresh cannot overwrite a newer line update', () async {
     final oldCart = Completer<Cart>();
     var cartReads = 0;
+    repository.currentCart = cart(items: [cartLine(quantity: 6)]);
+    await cubit.load();
     repository
       ..currentCart = cart(items: <CartLine>[cartLine(quantity: 6)])
       ..currentCount = cartCount(linesCount: 1, totalQuantity: 6)
@@ -750,11 +763,11 @@ void main() {
             : Future<Cart>.value(repository.currentCart);
       };
 
-    final olderRefresh = cubit.refresh();
+    final olderRefresh = cubit.refresh(force: true);
     repository.currentCart = cart(items: <CartLine>[cartLine(quantity: 7)]);
     repository.currentCount = cartCount(linesCount: 1, totalQuantity: 7);
     expect(
-      await cubit.updateLineQuantity(cartLine(quantity: 7), 7),
+      await cubit.updateLineQuantity(cartLine(quantity: 6), 7),
       CartMutationResult.success,
     );
 
@@ -772,12 +785,17 @@ void main() {
     final pendingCart = Completer<Cart>();
     final pendingMutation = Completer<CartLine>();
     repository.onGetMyCart = () => pendingCart.future;
-    repository.onAdd = (_) => pendingMutation.future;
+    final mutationStarted = Completer<void>();
+    repository.onAdd = (_) {
+      mutationStarted.complete();
+      return pendingMutation.future;
+    };
 
     final refresh = cubit.refresh();
     final mutation = cubit.add(menuItemId: cartMenuItemId, quantity: 1);
     pendingCart.complete(cart(items: <CartLine>[cartLine(quantity: 3)]));
     await refresh;
+    await mutationStarted.future;
     expect(cubit.state.isMutating, isTrue);
 
     pendingMutation.completeError(
@@ -802,14 +820,19 @@ void main() {
     final refreshFailure = Completer<Cart>();
     final mutationResult = Completer<CartLine>();
     repository.onGetMyCart = () => refreshFailure.future;
-    repository.onAdd = (_) => mutationResult.future;
+    final mutationStarted = Completer<void>();
+    repository.onAdd = (_) {
+      mutationStarted.complete();
+      return mutationResult.future;
+    };
 
-    final refresh = cubit.refresh();
+    final refresh = cubit.refresh(force: true);
     final mutation = cubit.add(menuItemId: cartMenuItemId, quantity: 3);
     refreshFailure.completeError(
       const FailureException(Failure(FailureCode.network)),
     );
     await refresh;
+    await mutationStarted.future;
 
     expect(cubit.state.isLoading, isFalse);
     expect(cubit.state.items.single.quantity, 2);
@@ -973,25 +996,28 @@ void main() {
       () async {
     final line = cartLine(quantity: 98);
     final gate = Completer<CartUpdateResult>();
+    final updateStarted = Completer<void>();
     final sentQuantities = <int>[];
     repository
       ..currentCart = cart(items: <CartLine>[line])
       ..currentCount = cartCount(linesCount: 1, totalQuantity: 98)
       ..onUpdate = (mutation) {
         sentQuantities.add(mutation.quantity);
+        if (!updateStarted.isCompleted) updateStarted.complete();
         return gate.future;
       };
     await cubit.load();
 
     final first = cubit.changeLineQuantityBy(line, 1);
     final second = cubit.changeLineQuantityBy(line, 1);
+    await updateStarted.future;
     expect(sentQuantities, <int>[99]);
     expect(cubit.state.items.single.quantity, 99);
     repository.currentCart = cart(items: <CartLine>[cartLine(quantity: 99)]);
     repository.currentCount = cartCount(linesCount: 1, totalQuantity: 99);
     gate.complete(const CartUpdateResult(isRemoved: false));
     expect(await first, CartMutationResult.success);
-    expect(await second, CartMutationResult.success);
+    expect(await second, CartMutationResult.busy);
     await waitForBackgroundSynchronization();
 
     // Out-of-range absolute targets are rejected before a request.

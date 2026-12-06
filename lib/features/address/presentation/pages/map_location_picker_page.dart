@@ -161,9 +161,6 @@ class _MapLocationPickerViewState extends State<_MapLocationPickerView> {
 
   Future<void> _ensureStyleLoaded(bool isDark) async {
     if (_styleLoadingFailed) return;
-    final asset = MapLibreConfig.styleAssetForBrightness(
-      isDark ? Brightness.dark : Brightness.light,
-    );
     // If already loaded same brightness, skip
     if (_lastIsDark == isDark && _styleString != null) return;
     try {
