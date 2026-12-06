@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:luqma_app/core/localization/app_localizations.dart';
 import 'package:luqma_app/core/theme/app_theme.dart';
-import 'package:luqma_app/features/cart/presentation/cubit/cart_state.dart';
-import 'package:luqma_app/features/cart/presentation/pages/cart_page.dart';
+import 'package:luqma_app/features/cart/presentation/widgets/cart_checkout_panel.dart';
 import '../../support/cart_fixtures.dart';
 
 void main() {
@@ -20,18 +19,14 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
-              body: CartPageContent(
-            state: CartState(
-                status: CartStatus.populated,
-                cart: cart(items: [cartLine()]).copyWith(subTotal: 540)),
-            onRetry: () async {},
-          )),
+            body: CartPriceBreakdown(
+              subTotal: cart(items: [cartLine()]).copyWith(subTotal: 540).subTotal,
+              stale: false,
+            ),
+          ),
         ));
-        final total = find.byKey(const Key('cart_subtotal'));
-        await tester.scrollUntilVisible(total, 200,
-            scrollable: find.byType(Scrollable).first);
-        expect(find.text(copy.orderSummary), findsOneWidget);
-        expect(find.text(copy.amount(540)), findsWidgets);
+        final subtotal = find.byKey(const Key('cart_subtotal'));
+        expect(tester.widget<Text>(subtotal).data, copy.amount(540));
         expect(tester.takeException(), isNull);
       });
     }

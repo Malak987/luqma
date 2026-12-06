@@ -12,6 +12,7 @@ import 'package:luqma_app/features/cart/domain/usecases/update_to_cart_use_case.
 import 'package:luqma_app/features/cart/presentation/cubit/cart_cubit.dart';
 import 'package:luqma_app/features/cart/presentation/cubit/cart_state.dart';
 import 'package:luqma_app/features/cart/presentation/pages/cart_page.dart';
+import 'package:luqma_app/features/cart/presentation/widgets/cart_line_card.dart';
 
 import '../../support/cart_fixtures.dart';
 
@@ -25,6 +26,11 @@ void main() {
       home: Scaffold(body: child),
     );
   }
+
+  Finder stepButton(String action) => find.descendant(
+        of: find.byKey(Key('cart_step_$action')),
+        matching: find.byType(InkResponse),
+      );
 
   testWidgets('renders empty, loading and error cart states', (tester) async {
     Future<void> retry() async {}
@@ -71,21 +77,19 @@ void main() {
     int? requestedQuantity;
     await tester.pumpWidget(
       host(
-        CartLineTile(
+        CartLineCard(
           line: cartLine(quantity: 1),
           isClearing: false,
+          onMenuAction: (_) {},
           onQuantityChanged: (delta) => requestedQuantity = delta,
         ),
         locale: const Locale('en'),
         dark: false,
       ),
     );
-    final decrease = find.byWidgetPredicate(
-      (widget) =>
-          widget is IconButton && widget.tooltip == 'Remove item from cart',
-    );
+    final decrease = stepButton('decrease');
     expect(decrease, findsOneWidget);
-    expect(tester.widget<IconButton>(decrease).onPressed, isNotNull);
+    expect(tester.widget<InkResponse>(decrease).onTap, isNotNull);
     await tester.tap(decrease);
     expect(requestedQuantity, -1);
   });
@@ -162,48 +166,37 @@ void main() {
     final line = cartLine(quantity: 2, available: false);
     await tester.pumpWidget(
       host(
-        CartLineTile(
+        CartLineCard(
           line: line,
           isClearing: false,
+          onMenuAction: (_) {},
           onQuantityChanged: (_) {},
         ),
         locale: const Locale('en'),
         dark: false,
       ),
     );
-    final decrease = find.byWidgetPredicate(
-      (widget) => widget is IconButton && widget.tooltip == copy.decrease,
-    );
-    final increase = find.byWidgetPredicate(
-      (widget) => widget is IconButton && widget.tooltip == copy.increase,
-    );
-    expect(tester.widget<IconButton>(decrease).onPressed, isNotNull);
-    expect(tester.widget<IconButton>(increase).onPressed, isNull);
+    expect(tester.widget<InkResponse>(stepButton('decrease')).onTap, isNotNull);
+    expect(tester.widget<InkResponse>(stepButton('increase')).onTap, isNull);
     expect(find.text(copy.unavailable), findsOneWidget);
   });
 
   testWidgets('increase is disabled at the documented 99 maximum',
       (tester) async {
-    final copy = AppLocalizations(const Locale('en')).cart;
     await tester.pumpWidget(
       host(
-        CartLineTile(
+        CartLineCard(
           line: cartLine(quantity: 99),
           isClearing: false,
+          onMenuAction: (_) {},
           onQuantityChanged: (_) {},
         ),
         locale: const Locale('en'),
         dark: false,
       ),
     );
-    final decrease = find.byWidgetPredicate(
-      (widget) => widget is IconButton && widget.tooltip == copy.decrease,
-    );
-    final increase = find.byWidgetPredicate(
-      (widget) => widget is IconButton && widget.tooltip == copy.increase,
-    );
-    expect(tester.widget<IconButton>(decrease).onPressed, isNotNull);
-    expect(tester.widget<IconButton>(increase).onPressed, isNull);
+    expect(tester.widget<InkResponse>(stepButton('decrease')).onTap, isNotNull);
+    expect(tester.widget<InkResponse>(stepButton('increase')).onTap, isNull);
   });
 
   testWidgets('a mutation in flight shows updating copy, not syncing copy',
@@ -287,15 +280,7 @@ void main() {
             find.text(locale.languageCode == 'ar' ? line.nameAr : line.nameEn),
             findsOneWidget,
           );
-          await tester.scrollUntilVisible(
-            find.byKey(const Key('cart_subtotal')),
-            100,
-            scrollable: find.descendant(
-              of: find.byKey(const Key('cart_populated_state')),
-              matching: find.byType(Scrollable),
-            ),
-          );
-          expect(find.byKey(const Key('cart_subtotal')), findsOneWidget);
+          expect(find.byKey(const Key('cart_checkout_button')), findsOneWidget);
           expect(tester.takeException(), isNull);
         },
       );

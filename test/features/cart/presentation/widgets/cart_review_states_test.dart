@@ -4,6 +4,7 @@ import 'package:luqma_app/core/localization/app_localizations.dart';
 import 'package:luqma_app/core/theme/app_theme.dart';
 import 'package:luqma_app/features/cart/presentation/cubit/cart_state.dart';
 import 'package:luqma_app/features/cart/presentation/pages/cart_page.dart';
+import 'package:luqma_app/features/cart/presentation/widgets/cart_checkout_panel.dart';
 import '../../support/cart_fixtures.dart';
 
 void main() {
@@ -63,12 +64,10 @@ void main() {
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
               home: Scaffold(
-                  body: CartPageContent(
-                      state: CartState(
-                          status: CartStatus.populated,
-                          cart: snapshot,
-                          pricesAreStale: stale),
-                      onRetry: () async {})),
+                  body: CartPriceBreakdown(
+                    subTotal: snapshot.subTotal,
+                    stale: stale,
+                  )),
             );
         await tester.pumpWidget(app(true));
         final total = find.byKey(const Key('cart_subtotal'));
