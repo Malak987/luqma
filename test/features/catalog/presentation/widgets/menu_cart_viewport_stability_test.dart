@@ -58,13 +58,16 @@ void main() {
         scrollable: find
             .descendant(of: scroll, matching: find.byType(Scrollable))
             .first);
-    await tester.tap(add);
+    await Scrollable.ensureVisible(tester.element(add), alignment: .5);
+    await tester.pump();
+    await tester.tap(add.hitTestable());
     await tester.pump();
     expect(find.byKey(const Key('cart_bar')), findsOneWidget);
     expect(tester.getSize(scroll), before);
     pending.complete(
         cartLine(menuItemId: menuItemId, menuItemOptionId: null, quantity: 1));
     await tester.pump();
+    await tester.pump(CartCubit.reconcileDelay);
     expect(tester.takeException(), isNull);
   });
 }

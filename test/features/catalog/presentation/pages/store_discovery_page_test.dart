@@ -23,6 +23,10 @@ import 'package:luqma_app/features/catalog/presentation/pages/store_details_page
 import 'package:luqma_app/features/catalog/presentation/pages/store_discovery_page.dart';
 import 'package:luqma_app/features/catalog/presentation/widgets/store_card.dart';
 
+import 'package:luqma_app/features/catalog/domain/repositories/store_details_repository.dart';
+import 'package:luqma_app/features/catalog/domain/usecases/get_store_details_use_case.dart';
+import 'package:luqma_app/features/catalog/domain/usecases/has_store_offers_use_case.dart';
+import 'package:luqma_app/features/catalog/presentation/cubit/store_offers_cubit.dart';
 import '../../support/menu_fixtures.dart';
 
 void main() {
@@ -32,6 +36,10 @@ void main() {
     bool settle = true,
     Size size = const Size(390, 1000),
   }) async {
+    sl.registerFactory<StoreOffersCubit>(() => StoreOffersCubit(
+          hasOffers: HasStoreOffersUseCase(GetMenuItemsUseCase(FakeMenuRepository())),
+          paging: const CatalogPaging(),
+        ));
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final cubit = StoreDiscoveryCubit(
@@ -43,6 +51,7 @@ void main() {
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox.shrink());
       await cubit.close();
+      await sl.reset();
     });
     await tester.pumpWidget(_TestApp(key: key, cubit: cubit));
     await tester.pump();
@@ -90,7 +99,8 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('Nile Kitchen'), findsOneWidget);
-    expect(find.text('Closed now'), findsOneWidget); // active != open
+    final card = tester.widget<StoreCard>(find.byType(StoreCard));
+    expect(card.store.isOpenNow, isFalse);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     cuisines.complete([cuisine()]);
     await tester.pumpAndSettle();
@@ -131,9 +141,9 @@ void main() {
     await tester.tap(find.byKey(const Key('open_now_filter')));
     await tester.pumpAndSettle();
     expect(repository.queries.last.openNowOnly, isTrue);
-    expect(find.text('Open now'), findsOneWidget);
+    expect(tester.widget<StoreCard>(find.byType(StoreCard)).store.isOpenNow, isTrue);
     final queryCount = repository.queries.length;
-    await tester.tap(find.byTooltip('Clear filters'));
+    await tester.tap(find.byKey(const Key('discovery_show_all')));
     await tester.pumpAndSettle();
     expect(repository.queries, hasLength(queryCount + 1));
     expect(repository.queries.last.cuisineId, isNull);
@@ -208,6 +218,7 @@ void main() {
           paging: const CatalogPaging());
     });
     final snapshot = store(open: false);
+    sl.registerSingleton(GetStoreDetailsUseCase(_StoreSnapshotRepository(snapshot)));
     final repository = readyRepository()
       ..onStores = (_) async => storePage(items: [snapshot]);
     final (cubit, _) = await pumpDiscovery(tester, repository);
@@ -217,8 +228,9 @@ void main() {
         same(snapshot));
     expect(find.text('Closed now'), findsOneWidget);
     expect(menu.categoryStores, [snapshot.id]);
-    expect(menu.queries.single.storeId, snapshot.id);
-    expect(menu.queries.single.filters.menuCategoryId, isNull);
+    final menuRequest = menu.queries.singleWhere((query) => !query.filters.saleOnly);
+    expect(menuRequest.storeId, snapshot.id);
+    expect(menuRequest.filters.menuCategoryId, isNull);
     expect(
         repository.queries.length, 1); // no Store/GetById or discovery reload
     await tester.pageBack();
@@ -394,4 +406,19 @@ class _TestAppState extends State<_TestApp> {
                   nameEn: 'Restaurants')),
         ),
       );
+}
+
+class _StoreSnapshotRepository implements StoreDetailsRepository {
+  const _StoreSnapshotRepository(this.snapshot);
+
+  final Store snapshot;
+
+  @override
+  StoreDetailsSnapshot? cached(String id, StoreDetailsLocation? location) => null;
+
+  @override
+  Future<StoreDetailsSnapshot> get(String id,
+      {StoreDetailsLocation? location, bool force = false}) async {
+    return StoreDetailsSnapshot(snapshot, DateTime.utc(2026));
+  }
 }

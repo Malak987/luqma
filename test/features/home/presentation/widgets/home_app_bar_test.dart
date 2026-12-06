@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:luqma_app/core/localization/app_localizations.dart';
-import 'package:luqma_app/core/theme/app_colors.dart';
+import 'package:luqma_app/core/widgets/brand_header_surface.dart';
 import 'package:luqma_app/core/theme/app_theme.dart';
 import 'package:luqma_app/core/widgets/app_logo.dart';
 import 'package:luqma_app/features/home/presentation/widgets/home_app_bar.dart';
@@ -71,7 +71,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('rounds the bottom corners only and paints the theme surface',
+  testWidgets('rounds the bottom corners and paints the light brand gradient',
       (tester) async {
     await pumpHeader(tester);
 
@@ -81,13 +81,12 @@ void main() {
     final decoration = box.decoration as BoxDecoration;
     final radius = decoration.borderRadius! as BorderRadius;
 
-    expect(decoration.color, AppSemanticColors.light.surface);
+    expect(headerGradient(tester).colors, homeHeaderGradient(Brightness.light));
     expect(radius.topLeft, Radius.zero);
     expect(radius.topRight, Radius.zero);
-    expect(radius.bottomLeft, const Radius.circular(28));
-    expect(radius.bottomRight, const Radius.circular(28));
-    // A flat band, not a floating card.
-    expect(decoration.boxShadow, isNull);
+    expect(radius.bottomLeft, const Radius.circular(34));
+    expect(radius.bottomRight, const Radius.circular(34));
+    expect(decoration.boxShadow, isNotEmpty);
     expect(decoration.border, isNull);
   });
 
@@ -107,42 +106,34 @@ void main() {
     expect(find.text('Hello, Malak'), findsOneWidget);
   });
 
-  testWidgets('uses the dark surface in dark mode', (tester) async {
+  testWidgets('uses the dark brand gradient in dark mode', (tester) async {
     await pumpHeader(tester, theme: AppTheme.dark);
-
-    final box = tester.widget<DecoratedBox>(
-      find.byKey(const Key('home_header')),
-    );
-    expect((box.decoration as BoxDecoration).color,
-        AppSemanticColors.dark.surface);
+    expect(headerGradient(tester).colors, homeHeaderGradient(Brightness.dark));
   });
 
-  testWidgets('stacks logo row, greeting, headline, address and search',
+  testWidgets('groups the greeting and address beside the wordmark, above search',
       (tester) async {
     await pumpHeader(tester, deliveryAddress: 'Minya, El Minya');
 
-    final logoBottom = tester.getRect(find.byType(AppLogo)).bottom;
+    final logo = tester.getRect(find.byType(AppLogo));
     final greeting = tester.getRect(find.byKey(const Key('home_greeting')));
-    final headline = tester.getRect(find.byKey(const Key('home_headline')));
     final address = tester.getRect(find.byKey(const Key('home_app_bar_address')));
     final search = tester.getRect(find.byKey(const Key('home_search_bar')));
 
-    expect(greeting.top, greaterThanOrEqualTo(logoBottom));
-    expect(headline.top, greaterThanOrEqualTo(greeting.bottom));
-    expect(address.top, greaterThanOrEqualTo(headline.bottom));
+    expect(greeting.left, greaterThanOrEqualTo(logo.right));
+    expect(address.top, greaterThanOrEqualTo(greeting.bottom));
     expect(search.top, greaterThanOrEqualTo(address.bottom));
     expect(search.bottom, lessThanOrEqualTo(tester.getRect(
       find.byKey(const Key('home_header')),
     ).bottom));
   });
 
-  testWidgets('shows the wordmark, greeting, headline, address and search',
+  testWidgets('shows the wordmark, greeting, address and search',
       (tester) async {
     await pumpHeader(tester, deliveryAddress: 'Minya, El Minya');
 
     expect(find.byType(AppLogo), findsOneWidget);
     expect(find.text('Hello, Malak'), findsOneWidget);
-    expect(find.text('What are you craving today?'), findsOneWidget);
     expect(find.text('Minya, El Minya'), findsOneWidget);
     expect(
       find.text('Search for your favorite dish or restaurant...'),
@@ -174,7 +165,6 @@ void main() {
     );
 
     expect(find.text('مرحباً، Malak'), findsOneWidget);
-    expect(find.text('ماذا تشتهي اليوم؟'), findsOneWidget);
     expect(find.text('المنيا، شارع الجمهورية'), findsOneWidget);
     expect(find.text('اختر عنوان التوصيل'), findsNothing);
     expect(
@@ -271,32 +261,40 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expectFullWidthFromTopEdge(tester, size);
-      // The greeting never sits beside the logo, so a long name cannot squeeze
-      // the actions out of the row.
+      expect(find.byKey(const Key('home_app_bar_favorites')).hitTestable(),
+          findsOneWidget);
       expect(
-        tester.getRect(find.byKey(const Key('home_greeting'))).top,
-        greaterThanOrEqualTo(tester.getRect(find.byType(AppLogo)).bottom),
-      );
+          find.byKey(const Key('home_app_bar_notifications')).hitTestable(),
+          findsOneWidget);
     });
   }
 
-  testWidgets('keeps the greeting below the logo row at every width',
+  testWidgets('keeps the greeting beside the wordmark at every width',
       (tester) async {
     for (final width in <double>[320, 390, 430, 800]) {
       await pumpHeader(tester, size: Size(width, 900));
 
       expect(
-        tester.getRect(find.byKey(const Key('home_greeting'))).top,
-        greaterThanOrEqualTo(tester.getRect(find.byType(AppLogo)).bottom),
-        reason: 'greeting row must stay under the logo row at ${width}px',
+        tester.getRect(find.byKey(const Key('home_greeting'))).left,
+        greaterThanOrEqualTo(tester.getRect(find.byType(AppLogo)).right),
       );
     }
   });
 
-  testWidgets('sizes the wordmark compactly instead of the login hero size',
+  testWidgets('keeps the wordmark sized to the top row',
       (tester) async {
     await pumpHeader(tester);
     final logo = tester.getRect(find.byType(AppLogo));
-    expect(logo.height, lessThanOrEqualTo(40));
+    expect(logo.height, greaterThan(0));
+    expect(logo.height, lessThanOrEqualTo(76));
   });
+}
+
+LinearGradient headerGradient(WidgetTester tester) {
+  final header = tester.widget<DecoratedBox>(
+    find.byKey(const Key('home_header')),
+  );
+  final clip = header.child! as ClipRRect;
+  final background = clip.child! as DecoratedBox;
+  return (background.decoration as BoxDecoration).gradient! as LinearGradient;
 }

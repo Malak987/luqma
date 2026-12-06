@@ -16,7 +16,7 @@ void main() {
     expect(item.discountPercent, 0);
   });
   test('malformed monetary values are errors, not zero or empty results', () {
-    for (final value in [null, '12', double.nan, double.infinity]) {
+    for (final value in [null, '12', -1, double.nan, double.infinity]) {
       expect(() => MenuItemModel.fromJson(menuItemJson()..['price'] = value),
           throwsFormatException);
     }

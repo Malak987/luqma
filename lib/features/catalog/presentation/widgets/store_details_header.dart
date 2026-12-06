@@ -176,6 +176,7 @@ class _StoreInfoCard extends StatelessWidget {
         theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
     final gradient = homeHeaderGradient(theme.brightness);
 
+    final open = store.isOpenNow;
     final rating = store.averageRating;
     final count = store.ratingsCount;
     final rated = rating != null &&
@@ -267,6 +268,15 @@ class _StoreInfoCard extends StatelessWidget {
                           style: theme.textTheme.headlineSmall?.copyWith(
                               color: Colors.white, fontWeight: FontWeight.w800),
                         ),
+                        if (open != null) ...[
+                          const SizedBox(height: AppSpacing.xxs),
+                          Text(
+                            open ? copy.open : copy.closed,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: open ? colors.accent : Colors.white70,
+                            ),
+                          ),
+                        ],
                         if (description.isNotEmpty) ...[
                           const SizedBox(height: AppSpacing.xxs),
                           Text(

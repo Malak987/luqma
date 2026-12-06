@@ -1,3 +1,4 @@
+import 'package:luqma_app/features/home/presentation/pages/home_store_search_page.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -316,14 +317,17 @@ void main() {
     expect(find.text('Select delivery address'), findsNothing);
   });
 
-  testWidgets('says that search is not available yet', (tester) async {
+  testWidgets('opens store search with the submitted query', (tester) async {
     await pumpHome(tester);
 
     await tester.enterText(find.byType(TextFormField), 'pizza');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
 
-    expect(find.text('Search will be available soon'), findsOneWidget);
+    final search = tester.widget<HomeStoreSearchPage>(
+      find.byType(HomeStoreSearchPage),
+    );
+    expect(search.query, 'pizza');
   });
 
   testWidgets('does not overflow on a small phone or a wide window',

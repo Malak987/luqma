@@ -19,11 +19,19 @@ import '../../support/cart_fixtures.dart';
 
 Future<void> _chooseLineAction(WidgetTester tester, String id, String action) async {
   final menu = find.byKey(Key('cart_more_$id'));
-  await tester.scrollUntilVisible(menu, 100);
-  await tester.tap(menu);
-  await tester.pumpAndSettle();
-  await tester.tap(find.byKey(Key('cart_${action}_$id')));
-  await tester.pumpAndSettle();
+  final list = find.descendant(
+    of: find.byType(CartPage),
+    matching: find.byType(Scrollable),
+  ).first;
+  await tester.scrollUntilVisible(menu, 100, scrollable: list);
+  await tester.tap(menu.hitTestable());
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 350));
+  final item = find.byKey(Key('cart_${action}_$id')).hitTestable();
+  expect(item, findsOneWidget);
+  await tester.tap(item);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 350));
 }
 
 void main() {

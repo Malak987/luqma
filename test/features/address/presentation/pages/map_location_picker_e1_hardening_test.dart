@@ -432,7 +432,7 @@ void main() {
       expect(confirmed!.latitude, 30.5);
     });
 
-    testWidgets('burgundy pin and recenter still use AppSemanticColors.primary',
+    testWidgets('confirm and current-location controls use the theme primary',
         (tester) async {
       await configureWithFakes(outcome: const LocationPermissionDenied());
       await tester.pumpWidget(
@@ -446,14 +446,12 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      final pin =
-          tester.widget<Icon>(find.byKey(const Key('map_picker_center_pin')));
-      expect(pin.color, AppSemanticColors.light.primary);
-      expect(pin.color, const Color(0xFF7B1E28));
-      final recenter = tester.widget<Container>(
+      final confirm = tester.widget<ElevatedButton>(
+          find.byKey(const Key('map_picker_confirm_button')));
+      expect(confirm.style?.backgroundColor?.resolve({}), AppSemanticColors.light.primary);
+      final recenter = tester.widget<FilledButton>(
           find.byKey(const Key('map_picker_recenter_button')));
-      final deco = recenter.decoration as BoxDecoration;
-      expect(deco.color, const Color(0xFF7B1E28));
+      expect(recenter.style?.backgroundColor?.resolve({}), AppSemanticColors.light.primary);
     });
 
     testWidgets('attribution shows OpenFreeMap, not Google', (tester) async {

@@ -435,6 +435,17 @@ void main() {
         throwsA(isA<RemoteException>()));
   });
 
+  test('Store tolerates one missing language and skips malformed page entries', () {
+    final input = storeJson()..remove('nameEn');
+    final item = StoreModel.fromJson(input);
+    expect(item.nameEn, item.nameAr);
+    final page = StorePageModel.fromJson(catalogEnvelope(
+      data: storePageJson(items: [input, null])..remove('hasNextPage'),
+    ));
+    expect(page.items.single.id, item.id);
+    expect(page.hasNextPage, isFalse);
+  });
+
   test(
       'Store rejects malformed identifiers, required fields and paging metadata',
       () {
@@ -442,8 +453,7 @@ void main() {
       null,
       1,
       [],
-      storeJson()..remove('nameEn'),
-      storeJson()..['nameAr'] = ' ',
+      storeJson()..remove('nameEn')..['nameAr'] = ' ',
       storeJson()..['id'] = 3,
       storeJson()..['id'] = 'not-an-id',
       storeJson()..['mainCategoryId'] = '',
@@ -458,13 +468,10 @@ void main() {
       null,
       [],
       {'items': []},
-      storePageJson()..remove('hasNextPage'),
       storePageJson()..['pageNumber'] = -1,
       storePageJson()..['totalPages'] = -1,
       storePageJson()..['totalCount'] = -1,
-      storePageJson()..['hasNextPage'] = 'true',
       storePageJson()..['items'] = {},
-      storePageJson(items: [storeJson(), null]),
     ];
     for (final json in invalidPages) {
       expect(() => StorePageModel.fromJson(catalogEnvelope(data: json)),

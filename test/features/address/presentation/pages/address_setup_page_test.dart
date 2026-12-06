@@ -490,18 +490,17 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('en'),
           onGenerateRoute: AppRouter.onGenerateRoute,
-          initialRoute: AppRoutes.login,
+          home: const Scaffold(body: SizedBox()),
         ),
       );
-      // Ensure login route is built — LoginPage's Scaffold is below Navigator
       await tester.pump();
       expect(find.byType(Scaffold), findsWidgets);
 
-      // Use context demonstrably below Navigator (Scaffold inside LoginPage)
       final BuildContext navContext =
           tester.element(find.byType(Scaffold).first);
       AppRouter.pushNamed<void>(navContext, AppRoutes.home);
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
 
       // Gate loading must be shown, not HomePage directly
       expect(find.byKey(const Key('address_gate_loading')), findsOneWidget);
@@ -514,6 +513,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       expect(find.byType(AddressSetupPage), findsOneWidget);
 
+      await tester.pumpWidget(const SizedBox.shrink());
       await sl.reset();
     });
 
@@ -548,7 +548,7 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('en'),
           onGenerateRoute: AppRouter.onGenerateRoute,
-          initialRoute: AppRoutes.login,
+          home: const Scaffold(body: SizedBox()),
         ),
       );
       await tester.pump();
@@ -558,8 +558,10 @@ void main() {
           tester.element(find.byType(Scaffold).first);
       AppRouter.pushNamed<void>(navContext2, AppRoutes.home);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.byType(HomePage), findsOneWidget);
 
+      await tester.pumpWidget(const SizedBox.shrink());
       await sl.reset();
     });
   });

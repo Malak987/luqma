@@ -121,20 +121,20 @@ void main() {
       (tester) async {
     responseBody = mainCategoryEnvelope(data: <Object?>[
       mainCategoryJson(
-          id: 'third', nameEn: 'Bakeries', displayOrder: 3, iconUrl: null),
+          id: 'third', nameAr: 'مخبوزات', nameEn: 'Bakeries', displayOrder: 3, iconUrl: null),
       mainCategoryJson(
           id: 'hidden', nameEn: 'Hidden', displayOrder: 0, isActive: false),
       mainCategoryJson(
-          id: 'first', nameEn: 'Grills', displayOrder: 1, iconUrl: null),
+          id: 'first', nameAr: 'مشويات', nameEn: 'Grills', displayOrder: 1, iconUrl: null),
       mainCategoryJson(
-          id: 'second', nameEn: 'Desserts', displayOrder: 2, iconUrl: null),
+          id: 'second', nameAr: 'حلويات', nameEn: 'Desserts', displayOrder: 2, iconUrl: null),
     ]);
     await pumpHome(tester);
 
     final copy = HomeTranslations(const Locale('en'));
     expect(find.text(copy.greeting('Malak')), findsOneWidget);
     expect(find.text(copy.searchHint), findsOneWidget);
-    expect(find.text(copy.restaurantsEmpty), findsOneWidget);
+    expect(find.text(copy.restaurantsCategoryUnavailable), findsOneWidget);
     expect(find.byKey(const Key('category_card_hidden')), findsNothing);
     expect(find.byKey(const Key('home_categories_empty')), findsNothing);
     final keys = tester
@@ -145,8 +145,8 @@ void main() {
         }))
         .map((widget) => (widget.key! as ValueKey<String>).value);
     expect(keys, <String>[
-      'category_card_first',
       'category_card_second',
+      'category_card_first',
       'category_card_third',
     ]);
     expect(requests, 1);

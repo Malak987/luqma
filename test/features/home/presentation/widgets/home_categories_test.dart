@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:luqma_app/core/constants/app_assets.dart';
 import 'package:luqma_app/core/localization/app_localizations.dart';
 import 'package:luqma_app/core/theme/app_colors.dart';
 import 'package:luqma_app/core/theme/app_theme.dart';
@@ -154,7 +155,7 @@ void main() {
         ),
       );
       expect(find.byType(Image), findsNothing, reason: 'Invalid URL: $iconUrl');
-      expect(find.byIcon(Icons.restaurant_menu), findsOneWidget);
+      expect(find.byIcon(Icons.restaurant_menu_rounded), findsOneWidget);
       expect(tester.takeException(), isNull);
     }
   });
@@ -211,19 +212,19 @@ void main() {
     );
 
     // Each category resolves to its own transparent-background illustration.
-    expect(find.byType(SvgPicture), findsNWidgets(5));
+    expect(find.byType(SvgPicture), findsOneWidget);
     for (final asset in <String>[
-      'assets/category_icons/pharmacy.svg',
-      'assets/category_icons/drinks.svg',
+      AppAssets.categoryPharmacy,
+      AppAssets.categoryDrinks,
       'assets/category_icons/vegetables.svg',
-      'assets/category_icons/dessert.svg',
-      'assets/category_icons/food.svg',
+      AppAssets.categoryDesserts,
+      AppAssets.categoryFastFood,
     ]) {
       expect(find.byKey(ValueKey<String>(asset)), findsOneWidget,
           reason: 'missing artwork for $asset');
     }
-    expect(find.byType(Image), findsNothing);
-    expect(find.byIcon(Icons.restaurant_menu), findsNothing);
+    expect(find.byType(Image), findsNWidgets(4));
+    expect(find.byIcon(Icons.restaurant_menu_rounded), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -234,8 +235,8 @@ void main() {
       HomeCategories(
         categories: [
           homeCategory(
-            nameAr: 'مطاعم',
-            nameEn: 'Restaurants',
+            nameAr: 'مقبلات',
+            nameEn: 'Starters',
             iconUrl: 'https://luqma-api.runasp.net/icons/categories/restaurants.png',
           ),
         ],
@@ -249,7 +250,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('category items are card-less with a circular icon backdrop',
+  testWidgets('category items use a rounded themed artwork surface',
       (tester) async {
     for (final theme in <ThemeData>[AppTheme.light, AppTheme.dark]) {
       await pumpCategories(
@@ -263,14 +264,14 @@ void main() {
       expect(find.byType(Card), findsNothing);
 
       final colors = theme.extension<AppSemanticColors>()!;
-      final iconTile = tester.widget<Container>(
-        find.byKey(const Key('category_icon_background_$mainCategoryId')),
+      final tile = tester.widget<Material>(
+        find.descendant(
+          of: find.byKey(const Key('category_card_$mainCategoryId')),
+          matching: find.byType(Material),
+        ),
       );
-      final decoration = iconTile.decoration! as BoxDecoration;
-      expect(decoration.color, colors.iconSurface);
-      expect(decoration.shape, BoxShape.circle);
-      expect(decoration.gradient, isNull);
-      expect(decoration.boxShadow, isNull);
+      expect(tile.color, colors.iconSurface);
+      expect(tile.borderRadius, BorderRadius.circular(24));
 
       // Dark mode tints the fixed-palette line art so it keeps its contrast.
       expect(find.byType(ColorFiltered),

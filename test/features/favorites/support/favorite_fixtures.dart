@@ -139,7 +139,7 @@ class FakeFavoritesRepository implements FavoritesRepository {
   }
 
   @override
-  Future<FavoriteMenuItem> addToFavorites(String menuItemId) async {
+  Future<FavoriteMenuItem> addToFavorites(String menuItemId, {String? expectedUserId}) async {
     if (error != null) throw error!;
     addCalls++;
     lastAdded = menuItemId;
@@ -149,7 +149,7 @@ class FakeFavoritesRepository implements FavoritesRepository {
   }
 
   @override
-  Future<String> removeFromFavorites(String menuItemId) async {
+  Future<String> removeFromFavorites(String menuItemId, {String? expectedUserId}) async {
     if (error != null) throw error!;
     removeCalls++;
     lastRemoved = menuItemId;
@@ -161,6 +161,7 @@ class FakeFavoritesRepository implements FavoritesRepository {
   Future<FavoritesPage> getMyFavorites({
     required int pageNumber,
     required int pageSize,
+    String? expectedUserId,
   }) async {
     if (error != null) throw error!;
     pageReads++;
@@ -170,7 +171,7 @@ class FakeFavoritesRepository implements FavoritesRepository {
   }
 
   @override
-  Future<bool> isFavorite(String menuItemId) async {
+  Future<bool> isFavorite(String menuItemId, {String? expectedUserId}) async {
     if (error != null) throw error!;
     lastIsFavorite = menuItemId;
     return onIsFavorite == null

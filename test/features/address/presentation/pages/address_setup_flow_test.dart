@@ -15,6 +15,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:luqma_app/features/address/domain/usecases/get_my_addresses_use_case.dart';
 import 'package:luqma_app/features/address/domain/usecases/create_address_use_case.dart';
 import 'package:luqma_app/features/address/presentation/cubit/address_form_cubit.dart';
+import 'package:luqma_app/features/address/presentation/cubit/address_form_request.dart';
 import 'package:luqma_app/features/address/presentation/cubit/address_setup_cubit.dart';
 import 'package:luqma_app/features/address/presentation/cubit/address_setup_state.dart';
 import 'package:luqma_app/features/address/presentation/pages/address_details_page.dart';
@@ -80,10 +81,10 @@ void main() {
     try {
       sl.unregister<AddressFormCubit>();
     } catch (_) {}
-    sl.registerFactoryParam<AddressFormCubit, LocationCoordinates, void>(
-      (coords, _) => AddressFormCubit(
+    sl.registerFactoryParam<AddressFormCubit, AddressFormRequest, void>(
+      (request, _) => AddressFormCubit(
         createAddressUseCase: sl<CreateAddressUseCase>(),
-        coordinates: coords,
+        coordinates: request.initialCoordinates,
       ),
     );
   }
@@ -176,7 +177,7 @@ void main() {
 
     // Simulate gate refresh after success
     await cubit.load();
-    await Future<void>.delayed(Duration.zero);
+    await tester.pump();
     expect(repo.getMyAddressesCalls, greaterThanOrEqualTo(1));
 
     await cubit.close();
@@ -188,7 +189,7 @@ void main() {
     final getMy = GetMyAddressesUseCase(fakeRepo);
     final cubit = AddressSetupCubit(getMyAddressesUseCase: getMy);
     await cubit.load();
-    await Future<void>.delayed(Duration.zero);
+    await tester.pump();
     expect(cubit.state.status, AddressSetupStatus.empty);
 
     // Simulate successful creation then refresh returning populated
@@ -206,7 +207,7 @@ void main() {
       )
     ];
     await cubit.load();
-    await Future<void>.delayed(Duration.zero);
+    await tester.pump();
     expect(cubit.state.status, AddressSetupStatus.populated);
     expect(cubit.state.addresses, hasLength(1));
 

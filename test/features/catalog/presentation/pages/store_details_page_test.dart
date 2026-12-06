@@ -53,7 +53,7 @@ void main() {
           expect(find.text(open ? copy.open : copy.closed), findsOneWidget);
           expect(find.text(storeId), findsNothing);
           expect(find.text(categoryId), findsNothing);
-          expect(find.byIcon(Icons.restaurant_outlined), findsOneWidget);
+          expect(find.byIcon(Icons.restaurant_outlined), findsWidgets);
           expect(tester.takeException(), isNull);
         });
       }

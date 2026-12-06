@@ -99,7 +99,8 @@ void main() {
                 supportedLocales: AppLocalizations.supportedLocales,
                 home: StoreDetailsPage(store: store())))));
         await tester.pumpAndSettle();
-        expect(calls.length, 3);
+        final initialCalls = calls.length;
+        expect(calls.where((request) => request.path == '/api/Store/GetById/$storeId'), hasLength(1));
         final product = find.byKey(ValueKey('menu_item_$menuItemId'));
         await tester.scrollUntilVisible(product, 200,
             scrollable: find
@@ -108,21 +109,23 @@ void main() {
                         .byKey(const PageStorageKey('store_details_scroll')),
                     matching: find.byType(Scrollable))
                 .first);
-        await tester.tap(product);
+        await Scrollable.ensureVisible(tester.element(product), alignment: .5);
+        await tester.pump();
+        await tester.tap(product.hitTestable());
         await tester.pumpAndSettle();
         expect(find.byType(MenuItemDetailsSheet), findsOneWidget);
         Navigator.of(tester.element(find.byType(MenuItemDetailsSheet))).pop();
         await tester.pumpAndSettle();
-        expect(calls.length, 3);
+        expect(calls, hasLength(initialCalls));
         address.onAddressSaved(_address('a', 26, 31));
         await tester.pumpAndSettle();
-        expect(calls.length, 4);
+        expect(calls, hasLength(initialCalls + 1));
         expect(calls.last.path, '/api/Store/GetById/$storeId');
         expect(
             calls.last.queryParameters, {'latitude': 26.0, 'longitude': 31.0});
         address.onAddressSaved(_address('a', 26, 31));
         await tester.pumpAndSettle();
-        expect(calls.length, 4);
+        expect(calls, hasLength(initialCalls + 1));
         expect(tester.takeException(), isNull);
       });
     }

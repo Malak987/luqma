@@ -361,7 +361,12 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
                   ),
                   // Marker just above the pinned chips, so revealing it puts the
                   // first product right under them.
-                  SliverToBoxAdapter(child: SizedBox(key: _productsAnchor)),
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      key: _productsAnchor,
+                      child: const SizedBox(key: Key('menu_products_anchor')),
+                    ),
+                  ),
                   SliverPersistentHeader(
                     pinned: true,
                     delegate: MenuCategoryTabsDelegate(

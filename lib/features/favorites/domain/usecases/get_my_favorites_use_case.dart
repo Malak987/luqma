@@ -9,6 +9,7 @@ class GetMyFavoritesUseCase {
   Future<FavoritesPage> call({
     required int pageNumber,
     required int pageSize,
+    String? expectedUserId,
   }) {
     if (pageNumber < 0 || pageSize <= 0) {
       throw const FailureException(
@@ -18,6 +19,7 @@ class GetMyFavoritesUseCase {
     return _repository.getMyFavorites(
       pageNumber: pageNumber,
       pageSize: pageSize,
+      expectedUserId: expectedUserId,
     );
   }
 }

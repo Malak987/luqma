@@ -43,8 +43,8 @@ void main() {
     test('Sohag fallback constants preserved', () {
       expect(MapLibreConfig.sohagLatitude, 26.56);
       expect(MapLibreConfig.sohagLongitude, 31.69);
-      expect(MapLibreConfig.sohagLatLng.latitude, 26.56);
-      expect(MapLibreConfig.sohagLatLng.longitude, 31.69);
+      expect(MapLibreConfig.sohagLatLng.latitude, closeTo(26.56, 1e-10));
+      expect(MapLibreConfig.sohagLatLng.longitude, closeTo(31.69, 1e-10));
       expect(MapLibreConfig.initialZoom, 14.0);
     });
 

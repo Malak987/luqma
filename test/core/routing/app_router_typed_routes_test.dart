@@ -149,34 +149,13 @@ void main() {
         'navigation failure shows dedicated navigationFailed localized message',
         (tester) async {
       await configureForTyped();
-      // Break DI so push will throw during route construction
-      if (sl.isRegistered<GetCurrentLocationUseCase>())
-        sl.unregister<GetCurrentLocationUseCase>();
-
       final cubit = sl<AddressSetupCubit>()..emitEmptyForTest();
       await tester.pumpWidget(
         MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('en'),
-          onGenerateRoute: AppRouter.onGenerateRoute,
-          home: Scaffold(
-            body: BlocProvider<AddressSetupCubit>.value(
-              value: cubit,
-              child: const AddressSetupGateForTest(),
-            ),
-          ),
-        ),
-      );
-      // Use the real AddressSetupPage harness — tap Add Address
-      // We use the same key as production AddressEmptyView
-      // First pump to show empty state via gate? Use direct page for simplicity
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          locale: const Locale('en'),
-          onGenerateRoute: AppRouter.onGenerateRoute,
+          onGenerateRoute: _rejectMapRoute,
           home: BlocProvider<AddressSetupCubit>.value(
             value: cubit,
             child: const Scaffold(body: _TestAddButton()),
@@ -197,15 +176,13 @@ void main() {
 
     testWidgets('Arabic locale shows Arabic navigationFailed', (tester) async {
       await configureForTyped();
-      if (sl.isRegistered<GetCurrentLocationUseCase>())
-        sl.unregister<GetCurrentLocationUseCase>();
       final cubit = sl<AddressSetupCubit>()..emitEmptyForTest();
       await tester.pumpWidget(
         MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('ar'),
-          onGenerateRoute: AppRouter.onGenerateRoute,
+          onGenerateRoute: _rejectMapRoute,
           home: Scaffold(
             body: BlocProvider<AddressSetupCubit>.value(
               value: cubit,
@@ -222,6 +199,13 @@ void main() {
       await cubit.close();
     });
   });
+}
+
+Route<dynamic>? _rejectMapRoute(RouteSettings settings) {
+  if (settings.name == AppRoutes.mapPicker) {
+    throw StateError('Map route unavailable in test');
+  }
+  return AppRouter.onGenerateRoute(settings);
 }
 
 class _TestAddButton extends StatelessWidget {
@@ -278,8 +262,3 @@ class _FakeLocationRepository implements LocationRepository {
 }
 
 // Needed for test extension
-class AddressSetupGateForTest extends StatelessWidget {
-  const AddressSetupGateForTest({super.key});
-  @override
-  Widget build(BuildContext context) => const SizedBox.shrink();
-}

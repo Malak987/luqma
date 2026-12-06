@@ -290,9 +290,9 @@ void main() {
       expect(find.byKey(const Key('address_details_page')), findsOneWidget);
       expect(find.byKey(const Key('address_details_location_summary')),
           findsOneWidget);
-      // Verify coordinates passed exactly (device coords, not fallback)
-      expect(find.textContaining('30.04440'), findsOneWidget);
-      expect(find.textContaining('31.23570'), findsOneWidget);
+      final summary = find.byKey(const Key('address_details_location_summary'));
+      expect(find.descendant(of: summary, matching: find.textContaining('30.04440')), findsWidgets);
+      expect(find.descendant(of: summary, matching: find.textContaining('31.23570')), findsWidgets);
 
       await cubit.close();
     });
@@ -399,11 +399,6 @@ void main() {
           () => GetMyAddressesUseCase(sl<AddressRepository>()));
       sl.registerFactory<AddressSetupCubit>(() => AddressSetupCubit(
           getMyAddressesUseCase: sl<GetMyAddressesUseCase>()));
-      // Intentionally break MapPickerCubit by unregistering its dependency
-      if (sl.isRegistered<GetCurrentLocationUseCase>())
-        sl.unregister<GetCurrentLocationUseCase>();
-
-      // Now push should fail and show SnackBar instead of silent nothing
       final cubit = sl<AddressSetupCubit>()..emitEmptyForTest();
       await tester.pumpWidget(
         MaterialApp(
@@ -411,7 +406,12 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('en'),
-          onGenerateRoute: AppRouter.onGenerateRoute,
+          onGenerateRoute: (settings) {
+            if (settings.name == AppRoutes.mapPicker) {
+              throw StateError('Map route unavailable in test');
+            }
+            return AppRouter.onGenerateRoute(settings);
+          },
           home: BlocProvider<AddressSetupCubit>.value(
             value: cubit,
             child: const AddressSetupPage(),
@@ -424,18 +424,10 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      // If DI fails, our new handler shows SnackBar with retry; if it doesn't, we at least
-      // verify no silent failure — either map opened or error shown
-      final hasMap =
-          find.byKey(const Key('map_picker_page')).evaluate().isNotEmpty;
-      final hasError = find
-          .byKey(const Key('address_setup_navigation_error'))
-          .evaluate()
-          .isNotEmpty;
-      // One of them must be true — never silently nothing
-      expect(hasMap || hasError, isTrue,
-          reason:
-              'Tapping Add Address must either open map or show visible error, not silently do nothing');
+      expect(
+        find.byKey(const Key('address_setup_navigation_error')),
+        findsOneWidget,
+      );
 
       await cubit.close();
     });

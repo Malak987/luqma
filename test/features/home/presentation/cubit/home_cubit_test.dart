@@ -50,8 +50,11 @@ void main() {
     });
 
     test('loads the persisted display name alongside the catalog', () async {
-      final states = <HomeState>[];
-      final subscription = cubit.stream.listen(states.add);
+      final states = <HomeCategoriesStatus>[];
+      final subscription = cubit.stream
+          .map((state) => state.categoriesStatus)
+          .distinct()
+          .listen(states.add);
       addTearDown(subscription.cancel);
 
       await cubit.load();
@@ -82,15 +85,18 @@ void main() {
         homeCategory(id: 'hidden', displayOrder: 0, isActive: false),
         first,
       ];
-      final states = <HomeState>[];
-      final subscription = cubit.stream.listen(states.add);
+      final states = <HomeCategoriesStatus>[];
+      final subscription = cubit.stream
+          .map((state) => state.categoriesStatus)
+          .distinct()
+          .listen(states.add);
       addTearDown(subscription.cancel);
 
       await cubit.loadCategories();
       await pumpEventQueue();
 
       expect(
-          states.map((state) => state.categoriesStatus), <HomeCategoriesStatus>[
+          states, <HomeCategoriesStatus>[
         HomeCategoriesStatus.loading,
         HomeCategoriesStatus.success,
       ]);
@@ -99,15 +105,18 @@ void main() {
     });
 
     test('emits loading then empty for an empty successful response', () async {
-      final states = <HomeState>[];
-      final subscription = cubit.stream.listen(states.add);
+      final states = <HomeCategoriesStatus>[];
+      final subscription = cubit.stream
+          .map((state) => state.categoriesStatus)
+          .distinct()
+          .listen(states.add);
       addTearDown(subscription.cancel);
 
       await cubit.loadCategories();
       await pumpEventQueue();
 
       expect(
-          states.map((state) => state.categoriesStatus), <HomeCategoriesStatus>[
+          states, <HomeCategoriesStatus>[
         HomeCategoriesStatus.loading,
         HomeCategoriesStatus.empty,
       ]);
@@ -134,7 +143,7 @@ void main() {
       await pumpEventQueue();
 
       expect(
-          states.map((state) => state.categoriesStatus), <HomeCategoriesStatus>[
+          states, <HomeCategoriesStatus>[
         HomeCategoriesStatus.loading,
         HomeCategoriesStatus.error,
       ]);

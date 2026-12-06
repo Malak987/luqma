@@ -436,7 +436,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(find.text('اختر الموقع'), findsOneWidget);
-      expect(find.text('حرك الخريطة حتى يشير الدبوس إلى موقعك بدقة'),
+      expect(find.text('اضغط على المكان المطلوب أو حرّك الخريطة لحد ما الدبوس يشير إليه'),
           findsOneWidget);
       expect(find.text('تأكيد الموقع'), findsOneWidget);
       expect(

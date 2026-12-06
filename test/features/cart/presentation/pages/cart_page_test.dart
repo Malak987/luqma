@@ -202,7 +202,7 @@ void main() {
     expect(tester.widget<InkResponse>(stepButton('increase')).onTap, isNull);
   });
 
-  testWidgets('a mutation in flight shows updating copy, not syncing copy',
+  testWidgets('cart remains visible without a blocking loader during updates and sync',
       (tester) async {
     Future<void> retry() async {}
     final line = cartLine(quantity: 2);
@@ -220,8 +220,8 @@ void main() {
         dark: false,
       ),
     );
-    expect(find.text('Updating cart'), findsWidgets);
-    expect(find.text('Syncing cart'), findsNothing);
+    expect(find.byKey(Key('cart_line_${line.id}')), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
 
     await tester.pumpWidget(
       host(
@@ -237,7 +237,8 @@ void main() {
         dark: false,
       ),
     );
-    expect(find.text('Syncing cart'), findsWidgets);
+    expect(find.byKey(Key('cart_line_${line.id}')), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
   for (final locale in <Locale>[const Locale('ar'), const Locale('en')]) {

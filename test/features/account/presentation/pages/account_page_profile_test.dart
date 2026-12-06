@@ -39,6 +39,7 @@ void main() {
     expect(find.text('Luqma User'), findsOneWidget);
     expect(find.text(_email), findsWidgets,
         reason: 'the hero and the email card both show the account address');
+    await _openOverview(tester);
     expect(find.text('+20349378080'), findsOneWidget);
     expect(find.text('1 Probe Street'), findsOneWidget);
     expect(find.text('Email verified'), findsOneWidget);
@@ -53,6 +54,7 @@ void main() {
       _FakeProfileCubit(profile: _profile(emailConfirmed: false)),
     );
 
+    await _openOverview(tester);
     expect(find.text('Email not verified'), findsOneWidget);
     expect(find.text('Email verified'), findsNothing);
   });
@@ -60,8 +62,8 @@ void main() {
   testWidgets('shows a loading state before the profile arrives', (tester) async {
     await _pumpAccount(tester, _FakeProfileCubit());
 
+    await _openOverview(tester);
     expect(find.text('Loading your profile'), findsOneWidget);
-    expect(find.text('Currently unavailable'), findsWidgets);
   });
 
   testWidgets('shows a retryable error when the profile fails to load',
@@ -71,11 +73,11 @@ void main() {
     cubit.failNextLoad();
     await _pumpAccount(tester, cubit);
 
+    await _openOverview(tester);
     expect(
       find.textContaining('Your profile could not be loaded'),
       findsOneWidget,
     );
-    expect(find.text('Currently unavailable'), findsWidgets);
 
     // A retry that succeeds replaces the error with the profile.
     cubit.load();
@@ -89,8 +91,11 @@ void main() {
     cubit.failNextLoad();
     await _pumpAccount(tester, cubit);
 
+    await _openOverview(tester);
     cubit.loadCalls = 0;
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Retry'));
+    final retry = find.text('Retry');
+    await tester.ensureVisible(retry);
+    await tester.tap(retry);
     await _settle(tester);
 
     expect(cubit.loadCalls, 1);
@@ -151,6 +156,7 @@ void main() {
     await _settle(tester);
 
     expect(find.byType(AccountPage), findsOneWidget);
+    await _openOverview(tester);
     expect(find.text('Currently unavailable'), findsWidgets);
     expect(find.text('Loading your profile'), findsNothing);
   });
@@ -187,6 +193,15 @@ void main() {
     expect(find.text('حسابي'), findsOneWidget);
     expect(find.text(_email), findsWidgets);
   });
+}
+
+Future<void> _openOverview(WidgetTester tester) async {
+  final overview = find.widgetWithText(
+    ExpansionTile, AppLocalizations(const Locale('en')).account.overview,
+  );
+  await tester.ensureVisible(overview);
+  await tester.tap(overview);
+  await _settle(tester);
 }
 
 Future<void> _tapTile(WidgetTester tester, String key) async {

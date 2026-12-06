@@ -14,16 +14,17 @@ import '../support/favorite_fixtures.dart';
 
 class _FakeFavoritesRemoteDataSource implements FavoritesRemoteDataSource {
   @override
-  Future<FavoriteMenuItemModel> addToFavorites(String menuItemId) async =>
+  Future<FavoriteMenuItemModel> addToFavorites(String menuItemId, {String? expectedUserId}) async =>
       FavoriteMenuItemModel.fromJson(favoriteItemJson(menuItemId: menuItemId));
 
   @override
-  Future<String> removeFromFavorites(String menuItemId) async => menuItemId;
+  Future<String> removeFromFavorites(String menuItemId, {String? expectedUserId}) async => menuItemId;
 
   @override
   Future<FavoritePageModel> getMyFavorites({
     required int pageNumber,
     required int pageSize,
+    String? expectedUserId,
   }) async =>
       FavoritePageModel.fromJson(
         favoriteEnvelope(
@@ -35,7 +36,7 @@ class _FakeFavoritesRemoteDataSource implements FavoritesRemoteDataSource {
       );
 
   @override
-  Future<bool> isFavorite(String menuItemId) async => true;
+  Future<bool> isFavorite(String menuItemId, {String? expectedUserId}) async => true;
 
   @override
   Future<int> getCount() async => 1;

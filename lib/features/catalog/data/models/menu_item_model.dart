@@ -41,6 +41,8 @@ class MenuItemModel {
 
   factory MenuItemModel.fromJson(Object? value) {
     final json = catalogObject(value);
+    final price = menuNumber(json, 'price');
+    if (price < 0) throw const FormatException('Invalid menu price');
     return MenuItemModel(
       id: catalogId(json, 'id'),
       menuCategoryId: catalogId(json, 'menuCategoryId'),
@@ -50,18 +52,19 @@ class MenuItemModel {
       nameEn: catalogName(json, 'nameEn', 'nameAr'),
       descriptionAr: menuText(json, 'descriptionAr'),
       descriptionEn: menuText(json, 'descriptionEn'),
-      price: menuNumber(json, 'price'),
+      price: price,
       compareAtPrice: menuOptionalNumber(json, 'compareAtPrice'),
       imageUrl: catalogOptionalString(json, 'imageUrl') ?? '',
       isSoldByWeight: catalogBool(json, 'isSoldByWeight'),
       weight: menuOptionalNumber(json, 'weight'),
       isActive: catalogBool(json, 'isActive'),
-      options: catalogLenientList(menuOptionalArray(json, 'options'),
-          MenuItemOptionModel.fromJson,
-          label: 'option'),
-      addons: catalogLenientList(menuOptionalArray(json, 'addons'),
-          MenuItemAddonModel.fromJson,
-          label: 'addon'),
+      // A partial configuration could let the customer order the wrong item.
+      options: menuOptionalArray(json, 'options')
+          .map(MenuItemOptionModel.fromJson)
+          .toList(growable: false),
+      addons: menuOptionalArray(json, 'addons')
+          .map(MenuItemAddonModel.fromJson)
+          .toList(growable: false),
     );
   }
 

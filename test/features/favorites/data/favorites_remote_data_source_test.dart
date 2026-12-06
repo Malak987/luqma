@@ -80,6 +80,30 @@ void main() {
     expect(harness.storage.tokenReads, 5);
   });
 
+  test('Account-scoped favorites cannot be sent after an account change',
+      () async {
+    final harness = _Harness();
+    harness.storage.userId = 'account-a';
+
+    await harness.source.getMyFavorites(
+      pageNumber: 1,
+      pageSize: 20,
+      expectedUserId: 'account-a',
+    );
+    expect(harness.request?.path, ApiConstants.getMyFavorites);
+
+    harness.request = null;
+    harness.storage.userId = 'account-b';
+    await expectLater(
+      harness.source.removeFromFavorites(
+        favoriteMenuItemId,
+        expectedUserId: 'account-a',
+      ),
+      throwsA(isA<RemoteException>()),
+    );
+    expect(harness.request, isNull);
+  });
+
   test('Favorite envelope and network errors follow existing failures',
       () async {
     final rejected = _Harness(
@@ -286,6 +310,10 @@ class _Harness {
 class _Storage extends SecureStorageService {
   _Storage() : super(const FlutterSecureStorage());
   int tokenReads = 0;
+  String? userId;
+
+  @override
+  Future<String?> getUserId() async => userId;
 
   @override
   Future<String?> getToken() async {

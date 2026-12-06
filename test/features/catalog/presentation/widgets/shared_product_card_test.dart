@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:luqma_app/core/localization/app_localizations.dart';
 import 'package:luqma_app/core/theme/app_theme.dart';
 import 'package:luqma_app/features/catalog/presentation/widgets/menu_item_card.dart';
-import 'package:luqma_app/features/catalog/presentation/widgets/shared_product_card.dart';
 import 'package:luqma_app/features/favorites/presentation/pages/favorites_page.dart';
 import '../../support/menu_fixtures.dart';
 import '../../../favorites/support/favorite_fixtures.dart';
@@ -11,7 +10,7 @@ import '../../../favorites/support/favorite_fixtures.dart';
 void main() {
   for (final locale in [const Locale('ar'), const Locale('en')]) {
     for (final dark in [false, true]) {
-      testWidgets('catalog and favorite use the same card $locale dark=$dark',
+      testWidgets('catalog and favorite render the localized product $locale dark=$dark',
           (tester) async {
         await tester.binding.setSurfaceSize(const Size(320, 640));
         addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -29,13 +28,15 @@ void main() {
             onAdd: () {},
             onIncrement: () {},
             onDecrement: () {})));
-        expect(find.byType(SharedProductCard), findsOneWidget);
+        expect(find.byType(MenuItemCard), findsOneWidget);
         await tester.tap(
             find.text(locale.languageCode == 'ar' ? 'طبق النيل' : 'Nile dish'));
         expect(opened, isTrue);
         await tester
             .pumpWidget(app(FavoriteMenuItemCard(item: favoriteItem())));
-        expect(find.byType(SharedProductCard), findsOneWidget);
+        expect(find.byType(FavoriteMenuItemCard), findsOneWidget);
+        expect(find.text(favoriteItem().nameFor(locale.languageCode == 'ar')), findsOneWidget);
+        expect(find.byType(FilledButton), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }

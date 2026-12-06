@@ -66,8 +66,7 @@ void main() {
     expect(find.byKey(const Key('home_promo_default_banner')), findsOneWidget);
     expect(find.byKey(const Key('home_promo_carousel')), findsNothing);
     expect(find.text(copy.promoTag), findsOneWidget);
-    expect(find.text(copy.promoTitle), findsOneWidget);
-    expect(find.text(copy.promoHighlight), findsOneWidget);
+    expect(find.text('${copy.promoTitle} ${copy.promoHighlight}'), findsOneWidget);
     expect(find.byKey(const Key('home_promo_cta')), findsOneWidget);
     // The default banner carries no invented percentage.
     expect(find.textContaining('%'), findsNothing);
@@ -88,8 +87,7 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.text(copy.promoTag), findsOneWidget);
-        expect(find.text(copy.promoTitle), findsOneWidget);
-        expect(find.text(copy.promoHighlight), findsOneWidget);
+        expect(find.text('${copy.promoTitle} ${copy.promoHighlight}'), findsOneWidget);
         expect(find.byKey(const Key('home_promo_cta')), findsOneWidget);
         // The CTA must stay inside the visible area.
         final rect = tester.getRect(find.byKey(const Key('home_promo_cta')));

@@ -260,6 +260,7 @@ class _CategoryItem extends StatelessWidget {
     final name = locale.isArabic ? category.nameAr : category.nameEn;
 
     return Semantics(
+      key: ValueKey<String>('category_card_${category.id}'),
       button: onTap != null,
       label: name,
       excludeSemantics: true,

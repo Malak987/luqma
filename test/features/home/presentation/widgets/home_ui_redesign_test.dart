@@ -46,8 +46,7 @@ void main() {
         await tester.pump();
 
         expect(find.text(copy.promoTag), findsOneWidget);
-        expect(find.text(copy.promoTitle), findsOneWidget);
-        expect(find.text(copy.promoHighlight), findsOneWidget);
+        expect(find.text('${copy.promoTitle} ${copy.promoHighlight}'), findsOneWidget);
         expect(find.text(copy.promoSubtitle), findsOneWidget);
         expect(find.text(copy.promoCta), findsOneWidget);
         expect(
@@ -99,7 +98,7 @@ void main() {
       expect(find.text('Cat 3'), findsOneWidget);
     });
 
-    testWidgets('search bar draws a flat pill without a shadow',
+    testWidgets('search bar draws a bordered pill with a subtle shadow',
         (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -116,9 +115,7 @@ void main() {
         find.byKey(const Key('home_search_bar')),
       );
       final decoration = pill.decoration! as BoxDecoration;
-      // The field is flat against the header band: a hairline ring marks it
-      // instead of a drop shadow, which would read as a floating card.
-      expect(decoration.boxShadow, anyOf(isNull, isEmpty));
+      expect(decoration.boxShadow, isNotEmpty);
       expect(decoration.borderRadius, AppRadius.pillRadius);
       expect(decoration.border, isNotNull);
     });

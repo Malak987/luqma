@@ -41,6 +41,9 @@ class DioClient {
   /// A user-scoped background job is valid only for this credential.
   static const String expectedAuthTokenExtraKey = 'expectedAuthToken';
 
+  /// Pins a customer-scoped request to the same account on every retry.
+  static const String expectedUserIdExtraKey = 'expectedUserId';
+
   final SecureStorageService _secureStorageService;
   final Dio _dio;
 
@@ -61,7 +64,24 @@ class DioClient {
       return;
     }
 
-    final token = await _secureStorageService.getToken();
+    final owner = options.extra[expectedUserIdExtraKey];
+    final String? token;
+    try {
+      token = await _secureStorageService.getToken();
+      if (owner is String && !await _matchesAccount(owner, token)) {
+        handler.reject(DioException(
+          requestOptions: options,
+          type: DioExceptionType.cancel,
+        ));
+        return;
+      }
+    } catch (_) {
+      handler.reject(DioException(
+        requestOptions: options,
+        type: DioExceptionType.cancel,
+      ));
+      return;
+    }
     final expected = options.extra.remove(expectedAuthTokenExtraKey);
     if (expected != null && (expected != token || options.cancelToken?.isCancelled == true)) {
       handler.reject(DioException(requestOptions: options, type: DioExceptionType.cancel));
@@ -72,6 +92,14 @@ class DioClient {
     }
 
     handler.next(options);
+  }
+
+  Future<bool> _matchesAccount(String owner, String? token) async {
+    if (token == null || token.isEmpty) return false;
+    final userId = await _secureStorageService.getUserId();
+    // Read the token again to detect a session replacement during the lookup.
+    return userId?.trim().toLowerCase() == owner.trim().toLowerCase() &&
+        await _secureStorageService.getToken() == token;
   }
 
   void _onResponse(

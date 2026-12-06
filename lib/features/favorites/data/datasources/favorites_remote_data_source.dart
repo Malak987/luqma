@@ -9,13 +9,23 @@ import '../models/favorite_page_model.dart';
 import '../models/favorite_response_envelope_model.dart';
 
 abstract interface class FavoritesRemoteDataSource {
-  Future<FavoriteMenuItemModel> addToFavorites(String menuItemId);
-  Future<String> removeFromFavorites(String menuItemId);
+  Future<FavoriteMenuItemModel> addToFavorites(
+    String menuItemId, {
+    String? expectedUserId,
+  });
+  Future<String> removeFromFavorites(
+    String menuItemId, {
+    String? expectedUserId,
+  });
   Future<FavoritePageModel> getMyFavorites({
     required int pageNumber,
     required int pageSize,
+    String? expectedUserId,
   });
-  Future<bool> isFavorite(String menuItemId);
+  Future<bool> isFavorite(
+    String menuItemId, {
+    String? expectedUserId,
+  });
   Future<int> getCount();
 }
 
@@ -24,18 +34,23 @@ class FavoritesRemoteDataSourceImpl implements FavoritesRemoteDataSource {
 
   final DioClient _dioClient;
 
-  Options get _authenticatedOptions => Options(
+  Options _authenticatedOptions([String? expectedUserId]) => Options(
         extra: <String, dynamic>{
           DioClient.requiresAuthenticationExtraKey: true,
+          if (expectedUserId != null)
+            DioClient.expectedUserIdExtraKey: expectedUserId,
         },
       );
 
   @override
-  Future<FavoriteMenuItemModel> addToFavorites(String menuItemId) => _request(
+  Future<FavoriteMenuItemModel> addToFavorites(
+    String menuItemId, {
+    String? expectedUserId,
+  }) => _request(
         () => _dioClient.dio.post<Object?>(
           ApiConstants.addToFavorites,
           data: <String, Object>{'menuItemId': menuItemId},
-          options: _authenticatedOptions,
+          options: _authenticatedOptions(expectedUserId),
         ),
         'AddToFavorites',
         (body) => FavoriteMenuItemModel.fromJson(
@@ -45,13 +60,16 @@ class FavoritesRemoteDataSourceImpl implements FavoritesRemoteDataSource {
       );
 
   @override
-  Future<String> removeFromFavorites(String menuItemId) async {
+  Future<String> removeFromFavorites(
+    String menuItemId, {
+    String? expectedUserId,
+  }) async {
     try {
       // The returned identifier lets the cubit verify this response matches
       // the requested membership transition.
       final response = await _dioClient.dio.delete<Object?>(
         ApiConstants.removeFromFavorites(menuItemId),
-        options: _authenticatedOptions,
+        options: _authenticatedOptions(expectedUserId),
       );
       final data = FavoriteResponseEnvelopeModel.fromJson(response.data)
           .requireSuccess('Remove');
@@ -75,6 +93,7 @@ class FavoritesRemoteDataSourceImpl implements FavoritesRemoteDataSource {
   Future<FavoritePageModel> getMyFavorites({
     required int pageNumber,
     required int pageSize,
+    String? expectedUserId,
   }) =>
       _request(
         () => _dioClient.dio.get<Object?>(
@@ -83,17 +102,20 @@ class FavoritesRemoteDataSourceImpl implements FavoritesRemoteDataSource {
             'pageNumber': pageNumber,
             'pageSize': pageSize,
           },
-          options: _authenticatedOptions,
+          options: _authenticatedOptions(expectedUserId),
         ),
         'GetMyFavorites',
         FavoritePageModel.fromJson,
       );
 
   @override
-  Future<bool> isFavorite(String menuItemId) => _request(
+  Future<bool> isFavorite(
+    String menuItemId, {
+    String? expectedUserId,
+  }) => _request(
         () => _dioClient.dio.get<Object?>(
           ApiConstants.isFavorite(menuItemId),
-          options: _authenticatedOptions,
+          options: _authenticatedOptions(expectedUserId),
         ),
         'IsFavorite',
         (body) {
@@ -110,7 +132,7 @@ class FavoritesRemoteDataSourceImpl implements FavoritesRemoteDataSource {
   Future<int> getCount() => _request(
         () => _dioClient.dio.get<Object?>(
           ApiConstants.getFavoritesCount,
-          options: _authenticatedOptions,
+          options: _authenticatedOptions(),
         ),
         'GetCount',
         (body) {

@@ -125,24 +125,32 @@ class FavoritesRepositoryImpl implements FavoritesRepository {
       };
 
   @override
-  Future<FavoriteMenuItem> addToFavorites(String menuItemId) => _mapFailure(
+  Future<FavoriteMenuItem> addToFavorites(
+    String menuItemId, {
+    String? expectedUserId,
+  }) => _mapFailure(
         () async =>
-            (await _remoteDataSource.addToFavorites(menuItemId)).toDomain(),
+            (await _remoteDataSource.addToFavorites(menuItemId, expectedUserId: expectedUserId)).toDomain(),
       );
 
   @override
-  Future<String> removeFromFavorites(String menuItemId) =>
-      _mapFailure(() => _remoteDataSource.removeFromFavorites(menuItemId));
+  Future<String> removeFromFavorites(
+    String menuItemId, {
+    String? expectedUserId,
+  }) =>
+      _mapFailure(() => _remoteDataSource.removeFromFavorites(menuItemId, expectedUserId: expectedUserId));
 
   @override
   Future<FavoritesPage> getMyFavorites({
     required int pageNumber,
     required int pageSize,
+    String? expectedUserId,
   }) =>
       _mapFailure(() async {
         final page = await _remoteDataSource.getMyFavorites(
           pageNumber: pageNumber,
           pageSize: pageSize,
+          expectedUserId: expectedUserId,
         );
         return FavoritesPage(
           items: page.items.map((item) => item.toDomain()).toList(
@@ -157,8 +165,14 @@ class FavoritesRepositoryImpl implements FavoritesRepository {
       });
 
   @override
-  Future<bool> isFavorite(String menuItemId) =>
-      _mapFailure(() => _remoteDataSource.isFavorite(menuItemId));
+  Future<bool> isFavorite(
+    String menuItemId, {
+    String? expectedUserId,
+  }) =>
+      _mapFailure(() => _remoteDataSource.isFavorite(
+            menuItemId,
+            expectedUserId: expectedUserId,
+          ));
 
   @override
   Future<int> getCount() => _mapFailure(_remoteDataSource.getCount);

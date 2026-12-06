@@ -26,8 +26,9 @@ void main() {
       expect(page.items.single.imageUrl, isEmpty);
     }
     final malformed = menuItemJson()..['imageUrl'] = 42;
-    expect(
-        () => MenuItemPageModel.fromJson(menuResponseJson(items: [malformed])),
-        throwsFormatException);
+    final page = MenuItemPageModel.fromJson(
+      menuResponseJson(items: [malformed, menuItemJson(id: otherMenuItemId)], count: 2),
+    );
+    expect(page.items.map((item) => item.id), [otherMenuItemId]);
   });
 }

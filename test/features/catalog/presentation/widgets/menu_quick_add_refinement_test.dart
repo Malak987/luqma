@@ -70,7 +70,9 @@ void main() {
                 of: find.byKey(const PageStorageKey('store_details_scroll')),
                 matching: find.byType(Scrollable))
             .first);
-    await tester.tap(add);
+    await Scrollable.ensureVisible(tester.element(add), alignment: .5);
+    await tester.pump();
+    await tester.tap(add.hitTestable());
     await tester.pumpAndSettle();
     expect(find.byType(MenuItemDetailsSheet), findsOneWidget);
     expect(cartRepo.lastAdd, isNull);
@@ -120,7 +122,9 @@ void main() {
                 of: find.byKey(const PageStorageKey('store_details_scroll')),
                 matching: find.byType(Scrollable))
             .first);
-    await tester.tap(add);
+    await Scrollable.ensureVisible(tester.element(add), alignment: .5);
+    await tester.pump();
+    await tester.tap(add.hitTestable());
     await tester.pump();
     expect(
         find.descendant(
@@ -130,7 +134,7 @@ void main() {
     response.complete(
         cartLine(menuItemId: menuItemId, menuItemOptionId: null, quantity: 1));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(CartCubit.reconcileDelay);
     expect(tester.takeException(), isNull);
   });
   testWidgets(
@@ -178,12 +182,11 @@ void main() {
                 of: find.byKey(const PageStorageKey('store_details_scroll')),
                 matching: find.byType(Scrollable))
             .first);
-    await tester.drag(find.byKey(const PageStorageKey('store_details_scroll')),
-        const Offset(0, -200));
-    await tester.pumpAndSettle();
-    await tester.tap(add);
+    await Scrollable.ensureVisible(tester.element(add), alignment: .5);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
+    await tester.tap(add.hitTestable());
+    await tester.pump();
+    await tester.pump(CartCubit.reconcileDelay);
     expect(
         find.text(AppLocalizations(const Locale('en')).cart.addFailedWithCart),
         findsOneWidget);

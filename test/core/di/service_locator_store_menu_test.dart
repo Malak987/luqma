@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:luqma_app/core/di/service_locator.dart';
 import 'package:luqma_app/features/catalog/data/datasources/store_menu_remote_data_source.dart';
-import 'package:luqma_app/features/catalog/data/repositories/store_menu_repository_impl.dart';
+import 'package:luqma_app/features/catalog/data/repositories/cached_store_menu_repository.dart';
 import 'package:luqma_app/features/catalog/domain/queries/catalog_paging.dart';
 import 'package:luqma_app/features/catalog/domain/repositories/store_menu_repository.dart';
 import 'package:luqma_app/features/catalog/domain/usecases/get_active_menu_categories_use_case.dart';
@@ -33,7 +33,7 @@ void main() {
     final categories = sl<GetActiveMenuCategoriesUseCase>();
     final products = sl<GetMenuItemsUseCase>();
     expect(source, isA<StoreMenuRemoteDataSourceImpl>());
-    expect(repository, isA<StoreMenuRepositoryImpl>());
+    expect(repository, isA<CachedStoreMenuRepository>());
     await configureDependencies();
     expect(sl<StoreMenuRemoteDataSource>(), same(source));
     expect(sl<StoreMenuRepository>(), same(repository));

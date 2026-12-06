@@ -16,16 +16,12 @@ import '../../support/favorite_fixtures.dart';
 
 class _TestFavoritesRepository extends FakeFavoritesRepository {
   int writeCacheCalls = 0;
-  Future<void> Function(String userId, FavoritesCacheSnapshot snapshot)? onWriteCache;
 
   @override
   Future<void> writeCache(String userId, FavoritesCacheSnapshot snapshot) async {
     writeCacheCalls++;
     cacheUserId = userId;
     cachedSnapshot = snapshot;
-    if (onWriteCache != null) {
-      await onWriteCache!(userId, snapshot);
-    }
   }
 }
 
@@ -45,7 +41,9 @@ void main() {
     );
   });
 
-  tearDown(() => cubit.close());
+  tearDown(() async {
+    if (!cubit.isClosed) await cubit.close();
+  });
 
   test('loads page count and builds a complete index across all pages', () async {
     final second = favoriteItem(
@@ -88,41 +86,22 @@ void main() {
       id: '40000000-eeee-4000-8000-000000000005',
       menuItemId: '40000000-ffff-4000-8000-000000000006',
     );
-    var pageThreeReads = 0;
-    repository
-      ..currentPage = favoritesPage(
-        items: <FavoriteMenuItem>[favoriteItem()],
-        totalPages: 3,
-        totalCount: 3,
-        hasNextPage: true,
-      )
-      ..onGetPage = (page, _) async {
-        if (page == 1) return repository.currentPage;
-        if (page == 3) {
-          pageThreeReads++;
-          if (pageThreeReads > 1) {
-            throw const FailureException(Failure(FailureCode.network));
-          }
-          return favoritesPage(
-            items: <FavoriteMenuItem>[third],
-            pageNumber: 3,
-            totalPages: 3,
-            totalCount: 3,
-            hasPreviousPage: true,
-          );
-        }
-        if (page != 2) {
-          throw const FailureException(Failure(FailureCode.network));
-        }
-        return favoritesPage(
-          items: <FavoriteMenuItem>[second],
-          pageNumber: 2,
-          totalPages: 3,
-          totalCount: 3,
-          hasPreviousPage: true,
-          hasNextPage: true,
-        );
-      };
+    repository.cachedSnapshot = FavoritesCacheSnapshot(
+      favoriteIds: [favoriteMenuItemId, otherFavoriteMenuItemId, third.menuItemId],
+      items: [favoriteItem()], totalCount: 3,
+      pageNumber: 1, totalPages: 3, hasNextPage: true,
+      hasPreviousPage: false, indexComplete: true, savedAt: DateTime.now().toUtc(),
+    );
+    var failThird = true;
+    repository.onGetPage = (page, _) async {
+      if (page == 2) {
+        return favoritesPage(items: [second], pageNumber: 2, totalPages: 3,
+          totalCount: 3, hasPreviousPage: true, hasNextPage: true);
+      }
+      if (failThird) throw const FailureException(Failure(FailureCode.network));
+      return favoritesPage(items: [third], pageNumber: 3, totalPages: 3,
+        totalCount: 3, hasPreviousPage: true);
+    };
 
     await cubit.load();
     await cubit.loadNextPage();
@@ -134,6 +113,11 @@ void main() {
     expect(cubit.state.items.length, 2);
     expect(cubit.state.loadingMore, isFalse);
     expect(cubit.state.nextPageFailure?.code, FailureCode.network);
+    failThird = false;
+    await cubit.retryNextPage();
+    expect(cubit.state.items.map((item) => item.menuItemId),
+        [favoriteMenuItemId, otherFavoriteMenuItemId, third.menuItemId]);
+    expect(cubit.state.hasNextPage, isFalse);
   });
 
   test('restores fresh account cache before making any remote request', () async {
@@ -194,22 +178,25 @@ void main() {
     expect(repository.countReads, 0);
   });
 
-  test('rapid duplicate taps share one Add request', () async {
+  test('rapid taps coalesce while the first Add is in flight', () async {
     repository.currentPage = favoritesPage();
     await cubit.load();
     final gate = Completer<FavoriteMenuItem>();
-    repository.onAdd = (_) => gate.future;
+    final started = Completer<void>();
+    repository.onAdd = (_) {
+      started.complete();
+      return gate.future;
+    };
 
     final first = cubit.toggle(favoriteMenuItemId);
-    final second = cubit.toggle(favoriteMenuItemId);
-    await Future<void>.delayed(Duration.zero);
-    expect(repository.addCalls, 1);
+    await started.future;
+    expect(await cubit.toggle(favoriteMenuItemId), FavoriteMutationResult.busy);
     gate.complete(favoriteItem());
 
     expect(await first, FavoriteMutationResult.success);
-    expect(await second, FavoriteMutationResult.success);
-    expect(repository.pageReads, 1);
-    expect(repository.countReads, 0);
+    expect(repository.addCalls, 1);
+    expect(repository.removeCalls, 1);
+    expect(cubit.state.isFavorite(favoriteMenuItemId), isFalse);
   });
 
   test('Remove immediately removes all projections and decrements once', () async {
@@ -347,7 +334,7 @@ void main() {
   test('account switching during in-flight load discards old session data', () async {
     var userId = 'user-a';
     final userAPage = Completer<FavoritesPage>();
-    final userBPage = Completer<FavoritesPage>();
+    final started = Completer<void>();
 
     final userACubit = FavoritesCubit(
       addToFavoritesUseCase: AddToFavoritesUseCase(repository),
@@ -360,15 +347,15 @@ void main() {
     addTearDown(userACubit.close);
 
     repository.onGetPage = (page, _) async {
-      if (userId == 'user-a') return userAPage.future;
-      return userBPage.future;
+      started.complete();
+      return userAPage.future;
     };
 
     final loadFuture = userACubit.load();
-    await Future<void>.delayed(Duration.zero);
+    await started.future;
 
     userId = 'user-b';
-    await userACubit.refresh(); // Triggers session switch to user-b
+    await userACubit.refresh();
 
     userAPage.complete(favoritesPage(
       items: <FavoriteMenuItem>[favoriteItem()],
@@ -377,6 +364,7 @@ void main() {
     await loadFuture;
 
     expect(userACubit.state.items, isEmpty);
+    expect(repository.pageReads, 1);
   });
 
   test('logout during in-flight load resets state to initial empty', () async {
@@ -393,13 +381,17 @@ void main() {
     );
     addTearDown(authCubit.close);
 
-    repository.onGetPage = (_, __) => pendingPage.future;
+    final started = Completer<void>();
+    repository.onGetPage = (_, __) {
+      started.complete();
+      return pendingPage.future;
+    };
 
     final loadFuture = authCubit.load();
-    await Future<void>.delayed(Duration.zero);
+    await started.future;
 
     userId = null;
-    await authCubit.load(); // Triggers session switch to null
+    await authCubit.load();
 
     pendingPage.complete(favoritesPage(
       items: <FavoriteMenuItem>[favoriteItem()],
@@ -411,66 +403,22 @@ void main() {
     expect(authCubit.state.totalCount, 0);
   });
 
-  test('queued cache write is aborted if cubit closes before invocation', () async {
-    final testRepository = _TestFavoritesRepository();
-    final testCubit = FavoritesCubit(
-      addToFavoritesUseCase: AddToFavoritesUseCase(testRepository),
-      removeFromFavoritesUseCase: RemoveFromFavoritesUseCase(testRepository),
-      getMyFavoritesUseCase: GetMyFavoritesUseCase(testRepository),
+  test('close flushes the confirmed cache once and cancels the debounced write', () async {
+    final storage = _TestFavoritesRepository()
+      ..currentPage = favoritesPage(items: [favoriteItem()], totalCount: 1);
+    final session = FavoritesCubit(
+      addToFavoritesUseCase: AddToFavoritesUseCase(storage),
+      removeFromFavoritesUseCase: RemoveFromFavoritesUseCase(storage),
+      getMyFavoritesUseCase: GetMyFavoritesUseCase(storage),
       paging: const FavoritePaging(),
-      repository: testRepository,
+      repository: storage,
       getAuthenticatedUserId: () async => 'test-user',
     );
-
-    final secondItem = favoriteItem(
-      id: '40000000-dddd-4000-8000-000000000004',
-      menuItemId: otherFavoriteMenuItemId,
-    );
-
-    testRepository
-      ..currentPage = favoritesPage(
-        items: <FavoriteMenuItem>[favoriteItem()],
-        totalPages: 2,
-        totalCount: 2,
-        hasNextPage: true,
-      )
-      ..onGetPage = (page, _) async => page == 1
-          ? testRepository.currentPage
-          : favoritesPage(
-              items: <FavoriteMenuItem>[secondItem],
-              pageNumber: 2,
-              totalPages: 2,
-              totalCount: 2,
-              hasPreviousPage: true,
-            );
-
-    final firstWriteStarted = Completer<void>();
-    final firstWriteGate = Completer<void>();
-
-    testRepository.onWriteCache = (userId, snapshot) {
-      if (testRepository.writeCacheCalls == 1) {
-        firstWriteStarted.complete();
-        return firstWriteGate.future;
-      }
-      return Future<void>.value();
-    };
-
-    final loadTask = testCubit.load();
-    await firstWriteStarted.future;
-    expect(testRepository.writeCacheCalls, 1);
-
-    final nextPageTask = testCubit.loadNextPage();
-    await testCubit.stream.firstWhere((state) => state.items.length == 2);
-    await Future<void>.delayed(Duration.zero);
-
-    await testCubit.close();
-
-    firstWriteGate.complete();
-
-    await loadTask;
-    await nextPageTask;
-
-    expect(testRepository.writeCacheCalls, 1);
+    await session.load();
+    expect(storage.writeCacheCalls, 0);
+    await session.close();
+    expect(storage.writeCacheCalls, 1);
+    expect(storage.cachedSnapshot?.favoriteIds, {favoriteMenuItemId});
   });
 
   test('5,001 items build complete in-memory index but mark disk cache incomplete', () async {
@@ -502,12 +450,13 @@ void main() {
     expect(cubit.state.favoriteIds.length, 5001);
     expect(cubit.state.indexComplete, isTrue);
 
+    await cubit.close();
     expect(repository.cachedSnapshot, isNotNull);
     expect(repository.cachedSnapshot!.favoriteIds.length, 5000);
     expect(repository.cachedSnapshot!.indexComplete, isFalse);
   });
 
-  test('different item mutation during active mutation returns busy', () async {
+  test('different item mutation can complete while an Add is pending', () async {
     repository.currentPage = favoritesPage(
       items: <FavoriteMenuItem>[favoriteItem()],
       totalCount: 1,
@@ -521,7 +470,7 @@ void main() {
     await Future<void>.delayed(Duration.zero);
 
     final second = cubit.toggle(favoriteMenuItemId);
-    expect(await second, FavoriteMutationResult.busy);
+    expect(await second, FavoriteMutationResult.success);
 
     pendingAdd.complete(favoriteItem(menuItemId: otherFavoriteMenuItemId));
     expect(await first, FavoriteMutationResult.success);

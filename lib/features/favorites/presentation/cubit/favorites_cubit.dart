@@ -64,6 +64,7 @@ class FavoritesCubit extends Cubit<FavoritesState> {
 
   String? _userId;
   bool _started = false;
+  bool _retired = false;
   bool _persistDirty = false;
 
   /// Bumped whenever a toggle starts or settles; a refresh that overlapped
@@ -82,7 +83,11 @@ class FavoritesCubit extends Cubit<FavoritesState> {
   // ---------------------------------------------------------------------
 
   Future<void> load() async {
-    if (isClosed || _started) return;
+    if (isClosed || _retired) return;
+    if (_started) {
+      if (_userId != null) await _ownsSession(_userId!);
+      return;
+    }
     _started = true;
     final userId = await _readUserId();
     if (isClosed) return;
@@ -98,7 +103,7 @@ class FavoritesCubit extends Cubit<FavoritesState> {
     } catch (_) {
       cached = null;
     }
-    if (isClosed) return;
+    if (!await _ownsSession(userId)) return;
 
     if (cached == null) {
       await _refresh(showLoading: true);
@@ -123,16 +128,17 @@ class FavoritesCubit extends Cubit<FavoritesState> {
   }
 
   Future<bool> _ensureStarted() async {
-    if (isClosed) return false;
+    if (isClosed || _retired) return false;
     if (_userId == null) await load();
-    return !isClosed && _userId != null;
+    final owner = _userId;
+    return owner != null && await _ownsSession(owner);
   }
 
   Future<void> _refresh({
     required bool showLoading,
     bool reportFailure = false,
   }) {
-    if (isClosed || _userId == null) return Future<void>.value();
+    if (isClosed || _retired || _userId == null) return Future<void>.value();
     final active = _refreshTask;
     if (active != null) return active;
     final task = _performRefresh(
@@ -149,6 +155,7 @@ class FavoritesCubit extends Cubit<FavoritesState> {
     required bool showLoading,
     required bool reportFailure,
   }) async {
+    final owner = _userId!;
     final version = _version;
     final firstNumber = _paging.firstPage;
     if (showLoading && state.items.isEmpty) {
@@ -164,8 +171,9 @@ class FavoritesCubit extends Cubit<FavoritesState> {
       final first = await _getPage(
         pageNumber: firstNumber,
         pageSize: _paging.pageSize,
+        expectedUserId: owner,
       );
-      if (isClosed) return;
+      if (!await _ownsSession(owner)) return;
       if (first.pageNumber != firstNumber) {
         throw const FailureException(
           Failure(
@@ -190,9 +198,18 @@ class FavoritesCubit extends Cubit<FavoritesState> {
           final end = math.min(start + _parallelPages - 1, lastNumber);
           final batch = await Future.wait<FavoritesPage>(<Future<FavoritesPage>>[
             for (var number = start; number <= end; number++)
-              _getPage(pageNumber: number, pageSize: _paging.pageSize),
+              _getPage(
+                pageNumber: number,
+                pageSize: _paging.pageSize,
+                expectedUserId: owner,
+              ),
           ]);
-          if (isClosed) return;
+          if (!await _ownsSession(owner)) return;
+          for (var index = 0; index < batch.length; index++) {
+            if (batch[index].pageNumber != start + index) {
+              throw const FailureException(Failure(FailureCode.validation));
+            }
+          }
           pages.addAll(batch);
         }
       }
@@ -236,7 +253,7 @@ class FavoritesCubit extends Cubit<FavoritesState> {
       );
       _schedulePersist();
     } catch (error) {
-      if (isClosed) return;
+      if (!await _ownsSession(owner)) return;
       _refreshFailure(
         _failureOf(error),
         version,
@@ -282,7 +299,7 @@ class FavoritesCubit extends Cubit<FavoritesState> {
     if (!isFavoriteMenuItemId(id)) {
       return Future<FavoriteMutationResult>.value(FavoriteMutationResult.failed);
     }
-    if (isClosed) {
+    if (isClosed || _retired) {
       return Future<FavoriteMutationResult>.value(FavoriteMutationResult.busy);
     }
     // A tap during the first moments after launch waits for the account id.
@@ -318,17 +335,28 @@ class FavoritesCubit extends Cubit<FavoritesState> {
   }
 
   Future<void> _runToggle(String key, _ToggleJob job) async {
+    final owner = _userId!;
     Failure? failure;
     try {
+      if (!await _ownsSession(owner)) {
+        _finishRetiredJob(key, job);
+        return;
+      }
       // Before the full index exists, ask the server about this one item
       // instead of loading every page first.
-      var confirmed = job.confirmed ?? await _repository.isFavorite(job.id);
+      var confirmed = job.confirmed ??
+          await _repository.isFavorite(job.id, expectedUserId: owner);
       job.confirmed = confirmed;
       if (confirmed != job.wasFavorite) job.membershipWasWrong = true;
 
-      while (!isClosed && job.desired != confirmed) {
+      while (true) {
+        if (!await _ownsSession(owner)) {
+          _finishRetiredJob(key, job);
+          return;
+        }
+        if (job.desired == confirmed) break;
         if (job.desired) {
-          final item = await _add(job.id);
+          final item = await _add(job.id, expectedUserId: owner);
           if (item.menuItemId.toLowerCase() != key) {
             throw const FailureException(
               Failure(
@@ -340,7 +368,7 @@ class FavoritesCubit extends Cubit<FavoritesState> {
           job.item = item;
           confirmed = true;
         } else {
-          final removedId = await _remove(job.id);
+          final removedId = await _remove(job.id, expectedUserId: owner);
           if (removedId.toLowerCase() != key) {
             throw const FailureException(
               Failure(
@@ -355,14 +383,14 @@ class FavoritesCubit extends Cubit<FavoritesState> {
         job.confirmed = confirmed;
       }
     } catch (error) {
+      if (!await _ownsSession(owner)) {
+        _finishRetiredJob(key, job);
+        return;
+      }
       failure = _failureOf(error);
     }
 
     if (identical(_jobs[key], job)) _jobs.remove(key);
-    if (isClosed) {
-      job.done.complete(FavoriteMutationResult.busy);
-      return;
-    }
     _version++;
 
     if (failure != null) {
@@ -379,6 +407,11 @@ class FavoritesCubit extends Cubit<FavoritesState> {
           ? FavoriteMutationResult.success
           : FavoriteMutationResult.failed,
     );
+  }
+
+  void _finishRetiredJob(String key, _ToggleJob job) {
+    if (identical(_jobs[key], job)) _jobs.remove(key);
+    job.done.complete(FavoriteMutationResult.busy);
   }
 
   /// Shows [job]'s desired state immediately.
@@ -486,8 +519,10 @@ class FavoritesCubit extends Cubit<FavoritesState> {
 
   Future<void> _loadNextPage({bool retry = false}) async {
     final current = state;
+    final owner = _userId;
     if (isClosed ||
-        _userId == null ||
+        _retired ||
+        owner == null ||
         current.loadingMore ||
         !current.hasNextPage ||
         current.pageNumber == null ||
@@ -495,14 +530,24 @@ class FavoritesCubit extends Cubit<FavoritesState> {
       return;
     }
     final epoch = ++_pageEpoch;
+    final version = _version;
     emit(current.copyWith(loadingMore: true, clearNextPageFailure: true));
     try {
       final page = await _getPage(
         pageNumber: current.pageNumber! + 1,
         pageSize: _paging.pageSize,
+        expectedUserId: owner,
       );
+      if (!await _ownsSession(owner)) return;
       // A refresh replaced the list meanwhile and already reset the flags.
-      if (isClosed || epoch != _pageEpoch) return;
+      if (epoch != _pageEpoch) return;
+      if (version != _version) {
+        emit(state.copyWith(loadingMore: false));
+        return;
+      }
+      if (page.pageNumber != current.pageNumber! + 1) {
+        throw const FailureException(Failure(FailureCode.validation));
+      }
       final fresh = page.items.where((item) {
         final job = _jobs[item.menuItemId.toLowerCase()];
         return job == null || job.desired;
@@ -587,22 +632,27 @@ class FavoritesCubit extends Cubit<FavoritesState> {
     final userId = _userId;
     final current = state;
     if (!_persistDirty ||
+        _retired ||
         userId == null ||
         !current.indexComplete ||
-        current.favoriteIds.length > _maxCachedIds) {
+        _jobs.isNotEmpty) {
       return;
     }
     _persistDirty = false;
     final items = current.items.take(_paging.pageSize).toList(growable: false);
+    final cachedIds = <String>{
+      for (final item in items) item.menuItemId.toLowerCase(),
+      ...current.favoriteIds,
+    }.take(_maxCachedIds);
     final snapshot = FavoritesCacheSnapshot(
-      favoriteIds: current.favoriteIds,
+      favoriteIds: cachedIds,
       items: items,
       totalCount: current.favoriteIds.length,
       pageNumber: _paging.firstPage,
       totalPages: current.totalPages,
       hasNextPage: current.favoriteIds.length > items.length,
       hasPreviousPage: false,
-      indexComplete: true,
+      indexComplete: current.favoriteIds.length <= _maxCachedIds,
       savedAt: DateTime.now().toUtc(),
     );
     unawaited(
@@ -624,10 +674,28 @@ class FavoritesCubit extends Cubit<FavoritesState> {
         for (final item in items) item.menuItemId.toLowerCase(): item,
       }.values.toList(growable: false);
 
+  Future<bool> _ownsSession(String owner) async {
+    if (isClosed || _retired) return false;
+    final current = await _readUserId();
+    if (isClosed || _retired) return false;
+    if (current == owner) return true;
+
+    // A shell cubit is never reused for a new account. Discard any late reads
+    // and optimistic state even if the old shell has not yet been disposed.
+    _retired = true;
+    _persistDirty = false;
+    _persistTimer?.cancel();
+    _refreshTimer?.cancel();
+    _version++;
+    _pageEpoch++;
+    emit(const FavoritesState());
+    return false;
+  }
+
   Future<String?> _readUserId() async {
     try {
       final userId = (await _getAuthenticatedUserId())?.trim();
-      return userId == null || userId.isEmpty ? null : userId;
+      return userId == null || userId.isEmpty ? null : userId.toLowerCase();
     } catch (_) {
       return null;
     }

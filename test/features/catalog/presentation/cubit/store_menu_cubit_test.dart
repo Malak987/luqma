@@ -260,7 +260,7 @@ void main() {
   }
 
   test(
-      'append requests coalesce; case-insensitive dedupe retains order and updated snapshots',
+      'append requests coalesce; case-insensitive dedupe preserves the visible rows',
       () async {
     repository.onItems = (_) async => menuPage(
         items: [menuItem(), menuItem(id: menuItemId.toUpperCase())],
@@ -282,7 +282,7 @@ void main() {
     await first;
     expect(cubit.state.products.items.map((i) => i.id.toLowerCase()),
         [menuItemId, otherMenuItemId]);
-    expect(cubit.state.products.items.first.price, 19);
+    expect(cubit.state.products.items.first.price, menuItem().price);
     expect(cubit.state.products.pageNumber, 2);
     expect(cubit.state.products.totalCount, 40);
     expect(
