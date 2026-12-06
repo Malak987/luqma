@@ -38,8 +38,8 @@ void main() {
             supportedLocales: AppLocalizations.supportedLocales,
             home: const CartPage(),
           )));
-      final increase = find.byTooltip(copy.cart.increase);
-      await tester.ensureVisible(increase);
+      final increase = find.byKey(const Key('cart_step_increase'));
+      await tester.scrollUntilVisible(increase, 100);
       await tester.tap(increase);
       await tester.pump();
       expect(cubit.state.items.single.quantity, 3);
@@ -47,7 +47,7 @@ void main() {
       expect(find.text(copy.catalog.number(3)), findsWidgets);
       pending.completeError(Exception('test failure'));
       await tester.pump();
-      await tester.pump();
+      await tester.pump(CartCubit.reconcileDelay);
       expect(cubit.state.items.single.quantity, 2);
       expect(find.text(copy.cart.actionFailed), findsOneWidget);
       expect(tester.takeException(), isNull);

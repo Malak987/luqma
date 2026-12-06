@@ -188,7 +188,7 @@ class _StoreInfoCard extends StatelessWidget {
     final facts = <Widget>[
       _Fact(
         icon: rated ? Icons.star_rounded : Icons.star_outline_rounded,
-        label: rated ? copy.number(double.parse(rating!.toStringAsFixed(1))) : copy.noRatingsYet,
+        label: rated ? copy.number(double.parse(rating.toStringAsFixed(1))) : copy.noRatingsYet,
         iconColor: colors.accent,
       ),
       _Fact(

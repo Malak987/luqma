@@ -20,7 +20,6 @@ import 'package:luqma_app/features/address/presentation/cubit/address_setup_cubi
 import 'package:luqma_app/features/address/presentation/cubit/address_setup_state.dart';
 import 'package:luqma_app/features/address/presentation/pages/address_gate.dart';
 import 'package:luqma_app/features/address/presentation/pages/address_setup_page.dart';
-import 'package:luqma_app/features/address/presentation/pages/map_location_picker_page.dart';
 import 'package:luqma_app/features/location/domain/entities/current_location_outcome.dart';
 import 'package:luqma_app/features/location/domain/entities/location_coordinates.dart';
 import 'package:luqma_app/features/location/domain/repositories/location_repository.dart';

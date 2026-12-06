@@ -229,14 +229,14 @@ class _MenuItemTile extends StatelessWidget {
             readOnlyLine: line != null && !canUpdate,
             onTap: () => onTap(item),
             onAdd: item.isActive ? () => onAdd(item) : null,
-            onIncrement: canUpdate && line!.quantity < kMaxCartLineQuantity
-                ? () => _changeQuantity(context, line!, 1)
+            onIncrement: canUpdate && line.quantity < kMaxCartLineQuantity
+                ? () => _changeQuantity(context, line, 1)
                 : null,
             // UpdateToCart(quantity: 0) is the confirmed way to remove this
             // exact plain-cart configuration, so decrement remains available
             // at one. The Cubit retains the line's option/add-on identity.
             onDecrement: canUpdate
-                ? () => _changeQuantity(context, line!, -1)
+                ? () => _changeQuantity(context, line, -1)
                 : null,
           );
         },

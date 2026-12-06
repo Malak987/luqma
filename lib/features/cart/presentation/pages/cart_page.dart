@@ -157,25 +157,27 @@ class CartPageContent extends StatelessWidget {
       );
     }
     if (state.isEmpty) {
-      return Column(
-        children: <Widget>[
-          _CartHeader(state: state, onClearCart: null, onConfirmClear: null),
-          if (state.isSynchronizationFailure)
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: _CartSyncBanner(onRetry: onRetry),
-            ),
-          Expanded(
-            child: _CenteredFeedback(
-              key: const Key('cart_empty_state'),
-              icon: Icons.shopping_cart_outlined,
-              title: copy.emptyTitle,
-              message: copy.emptyMessage,
-              action: _browseAction(copy),
-            ),
-          ),
-        ],
+      final header = _CartHeader(
+        state: state, onClearCart: null, onConfirmClear: null,
       );
+      final feedback = _CenteredFeedback(
+        key: const Key('cart_empty_state'),
+        icon: Icons.shopping_cart_outlined,
+        title: copy.emptyTitle,
+        message: copy.emptyMessage,
+        action: _browseAction(copy),
+      );
+      if (state.isSynchronizationFailure) {
+        return ListView(children: [
+          header,
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: _CartSyncBanner(onRetry: onRetry),
+          ),
+          feedback,
+        ]);
+      }
+      return Column(children: [header, Expanded(child: feedback)]);
     }
 
     final cart = state.cart;

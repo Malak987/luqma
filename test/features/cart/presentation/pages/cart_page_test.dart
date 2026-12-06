@@ -122,8 +122,11 @@ void main() {
         dark: false,
       ),
     );
-    await tester.tap(find.byTooltip(copy.remove));
-    await tester.pumpAndSettle();
+    final decrease = find.byKey(const Key('cart_step_decrease'));
+    await tester.scrollUntilVisible(decrease, 100);
+    await tester.tap(decrease);
+    await tester.pump();
+    await tester.pump(CartCubit.reconcileDelay);
 
     expect(find.text(copy.actionFailed), findsOneWidget);
     expect(cubit.state.items, <CartLine>[line]);

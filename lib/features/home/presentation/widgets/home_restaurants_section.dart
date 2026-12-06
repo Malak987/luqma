@@ -13,7 +13,6 @@ import '../../../../core/widgets/app_button.dart';
 import '../../../catalog/domain/entities/store.dart';
 import '../../../catalog/presentation/widgets/store_card.dart';
 import '../cubit/home_state.dart';
-import '../utils/home_layout.dart';
 import 'home_section.dart';
 
 class HomeRestaurantsSection extends StatelessWidget {
