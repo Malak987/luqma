@@ -125,7 +125,6 @@ class CatalogTranslations {
   String get showAll => _ar ? 'عرض الكل' : 'Show all';
   String get filters => _ar ? 'التصفية' : 'Filters';
   String get done => _ar ? 'تم' : 'Done';
-  String get notifications => _ar ? 'الإشعارات' : 'Notifications';
   String get noSearchResults => _ar
       ? 'لا توجد نتائج مطابقة بين المتاجر المحمّلة'
       : 'No loaded stores match your search';

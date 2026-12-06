@@ -17,6 +17,7 @@ import '../../../orders/domain/customer_order.dart';
 import '../../../orders/presentation/table_picker.dart';
 import '../widgets/cart_store_banner.dart';
 import '../widgets/checkout_review_sections.dart';
+import '../widgets/checkout_confirmation_dialog.dart';
 import '../widgets/checkout_delivery_quote.dart';
 import '../../../orders/presentation/tracking_surface.dart';
 import '../../../address/domain/entities/address.dart';
@@ -53,30 +54,10 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
   Future<bool> _confirmSend() async {
     if (_confirming) return false;
     _confirming = true;
-    final l = AppLocalizations.of(context);
     try {
       return await showDialog<bool>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          scrollable: true,
-          constraints: const BoxConstraints(maxWidth: 360),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          icon: Icon(Icons.shopping_bag_outlined,
-            color: Theme.of(dialogContext).colorScheme.primary),
-          title: Text(l.orders.confirmSendTitle),
-          content: Text(l.orders.confirmSendMessage, textAlign: TextAlign.center),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(l.common.cancel),
-            ),
-            FilledButton(
-              key: const Key('checkout_send_confirm'),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(l.orders.submit),
-            ),
-          ],
-        ),
+        builder: (_) => const CheckoutConfirmationDialog(),
       ) ?? false;
     } finally {
       _confirming = false;

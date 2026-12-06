@@ -41,11 +41,9 @@ class HomePage extends StatefulWidget {
   const HomePage({
     this.onBrowseRestaurants,
     this.onOpenFavorites,
-    this.onOpenNotifications,
     this.onOpenAddressPicker,
     this.deliveryAddress,
     this.favoritesCount = 0,
-    this.hasUnreadNotifications = false,
     this.ads = const <HomeAdBanner>[],
     this.getOffers,
     super.key,
@@ -58,10 +56,6 @@ class HomePage extends StatefulWidget {
   /// Called by the favourites button in the header; the shell switches tabs.
   final VoidCallback? onOpenFavorites;
 
-  /// Called by the notifications button. When absent the header still shows the
-  /// action and Home reports that the screen is not available yet.
-  final VoidCallback? onOpenNotifications;
-
   /// Opens the delivery-address sheet. The shell owns that flow because it owns
   /// the address cubit, so Home stays free of shell internals.
   final VoidCallback? onOpenAddressPicker;
@@ -71,9 +65,6 @@ class HomePage extends StatefulWidget {
 
   /// Live favourites count from the shell's `FavoritesCubit`.
   final int favoritesCount;
-
-  /// Whether the notifications action should show its unread dot.
-  final bool hasUnreadNotifications;
 
   /// Active promotional banners. Empty keeps the built-in default banner.
   final List<HomeAdBanner> ads;
@@ -146,13 +137,9 @@ class _HomePageState extends State<HomePage> {
       userName: state.userName,
       deliveryAddress: widget.deliveryAddress,
       favoritesCount: widget.favoritesCount,
-      hasUnreadNotifications: widget.hasUnreadNotifications,
       onFavoritesPressed: widget.onOpenFavorites,
       onAddressPressed: widget.onOpenAddressPicker,
-      onNotificationsPressed: widget.onOpenNotifications ??
-          () => _showMessage(
-                AppLocalizations.of(context).home.notificationsUnavailable,
-              ),
+      onOrdersPressed: () => AppRouter.pushNamed<void>(context, AppRoutes.myOrders),
       onSearchSubmitted: (value) {
         final query = value.trim();
         if (query.isEmpty) return;

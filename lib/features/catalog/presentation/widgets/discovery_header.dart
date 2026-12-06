@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/routing/app_router.dart';
+import '../../../../core/routing/app_routes.dart';
 import '../../../../core/widgets/app_circle_icon_button.dart';
 
 /// Title row of the discovery screens: optional back button, centered title
-/// and a notifications button.
+/// and an orders button.
 class DiscoveryHeader extends StatelessWidget {
   const DiscoveryHeader({required this.title, this.showBack = false, super.key});
 
@@ -49,15 +51,12 @@ class DiscoveryHeader extends StatelessWidget {
             ),
           ),
           AppCircleIconButton(
-            key: const Key('discovery_notifications'),
-            icon: Icons.notifications_none_rounded,
-            tooltip: l10n.catalog.notifications,
+            key: const Key('discovery_orders'),
+            icon: Icons.receipt_long_outlined,
+            tooltip: l10n.orders.myOrders,
             backgroundColor: Colors.white.withValues(alpha: .16),
               iconColor: Colors.white,
-            onPressed: () => ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(SnackBar(
-                  content: Text(l10n.home.notificationsUnavailable))),
+            onPressed: () => AppRouter.pushNamed<void>(context, AppRoutes.myOrders),
           ),
         ],
       ),

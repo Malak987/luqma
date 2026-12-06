@@ -18,7 +18,7 @@ import 'home_search_bar.dart';
 /// reads as a lit surface instead of a flat block. Inside:
 ///
 /// 1. one row: the enlarged Luqma wordmark, then the greeting name and the
-///    tappable delivery address beside it, then favourites and notifications,
+///    tappable delivery address beside it, then favourites and orders,
 /// 2. the full-width search field.
 ///
 /// Categories, the promotion and the restaurants stay below the header in the
@@ -28,12 +28,11 @@ class HomeAppBar extends StatelessWidget {
   const HomeAppBar({
     required this.userName,
     this.deliveryAddress,
-    this.onNotificationsPressed,
+    this.onOrdersPressed,
     this.onFavoritesPressed,
     this.onAddressPressed,
     this.onSearchSubmitted,
     this.favoritesCount = 0,
-    this.hasUnreadNotifications = false,
     super.key,
   });
 
@@ -46,7 +45,7 @@ class HomeAppBar extends StatelessWidget {
 
   /// Ready-to-display summary (`district, city`), already localized.
   final String? deliveryAddress;
-  final VoidCallback? onNotificationsPressed;
+  final VoidCallback? onOrdersPressed;
   final VoidCallback? onFavoritesPressed;
   final VoidCallback? onAddressPressed;
 
@@ -54,7 +53,6 @@ class HomeAppBar extends StatelessWidget {
   /// exist yet), the header only renders the field.
   final ValueChanged<String>? onSearchSubmitted;
   final int favoritesCount;
-  final bool hasUnreadNotifications;
 
   @override
   Widget build(BuildContext context) {
@@ -102,11 +100,9 @@ class HomeAppBar extends StatelessWidget {
                           userName: userName,
                           deliveryAddress: deliveryAddress,
                           favoritesCount: favoritesCount,
-                          hasUnreadNotifications:
-                              hasUnreadNotifications,
                           onFavoritesPressed: onFavoritesPressed,
-                          onNotificationsPressed:
-                              onNotificationsPressed,
+                          onOrdersPressed:
+                              onOrdersPressed,
                           onAddressPressed: onAddressPressed,
                         ),
                         const SizedBox(height: AppSpacing.lg),
@@ -169,9 +165,8 @@ class _TopRow extends StatelessWidget {
     required this.userName,
     required this.deliveryAddress,
     required this.favoritesCount,
-    required this.hasUnreadNotifications,
     this.onFavoritesPressed,
-    this.onNotificationsPressed,
+    this.onOrdersPressed,
     this.onAddressPressed,
   });
 
@@ -179,9 +174,8 @@ class _TopRow extends StatelessWidget {
   final String? userName;
   final String? deliveryAddress;
   final int favoritesCount;
-  final bool hasUnreadNotifications;
   final VoidCallback? onFavoritesPressed;
-  final VoidCallback? onNotificationsPressed;
+  final VoidCallback? onOrdersPressed;
   final VoidCallback? onAddressPressed;
 
   @override
@@ -226,11 +220,10 @@ class _TopRow extends StatelessWidget {
         ),
         const SizedBox(width: AppSpacing.xxs),
         _HeaderAction(
-          key: const Key('home_app_bar_notifications'),
-          icon: Icons.notifications_none_rounded,
-          label: l10n.home.notificationsLabel,
-          onTap: onNotificationsPressed,
-          showDot: hasUnreadNotifications,
+          key: const Key('home_app_bar_orders'),
+          icon: Icons.receipt_long_outlined,
+          label: l10n.orders.myOrders,
+          onTap: onOrdersPressed,
         ),
       ],
     );
@@ -313,14 +306,13 @@ class _AddressRow extends StatelessWidget {
   }
 }
 
-/// Frosted-glass header action with an optional count badge or unread dot.
+/// Frosted-glass header action with an optional count badge.
 class _HeaderAction extends StatelessWidget {
   const _HeaderAction({
     required this.icon,
     required this.label,
     this.onTap,
     this.count = 0,
-    this.showDot = false,
     super.key,
   });
 
@@ -328,7 +320,6 @@ class _HeaderAction extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
   final int count;
-  final bool showDot;
 
   static const Color _cream = Color(0xFFFFF3E2);
 
@@ -386,21 +377,6 @@ class _HeaderAction extends StatelessWidget {
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                  )
-                else if (showDot)
-                  PositionedDirectional(
-                    top: 9,
-                    end: 9,
-                    child: Container(
-                      key: const Key('home_notifications_unread_dot'),
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(
-                        color: _cream,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: burgundy, width: 1.8),
                       ),
                     ),
                   ),

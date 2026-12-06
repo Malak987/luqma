@@ -54,12 +54,6 @@ class HomeTranslations {
   String get changeAddressSemanticLabel =>
       _isArabic ? 'تغيير عنوان التوصيل' : 'Change delivery address';
 
-  String get notificationsLabel => _isArabic ? 'الإشعارات' : 'Notifications';
-
-  String get notificationsUnavailable => _isArabic
-      ? 'الإشعارات ستتوفر قريبًا'
-      : 'Notifications will be available soon';
-
   // ---- Promo banner --------------------------------------------------------
 
   // The banner advertises the catalog itself. It deliberately carries no

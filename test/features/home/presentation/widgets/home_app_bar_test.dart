@@ -12,9 +12,8 @@ void main() {
     String? userName = 'Malak',
     String? deliveryAddress,
     int favoritesCount = 0,
-    bool hasUnread = false,
     VoidCallback? onFavorites,
-    VoidCallback? onNotifications,
+    VoidCallback? onOrders,
     VoidCallback? onAddress,
     Size size = const Size(390, 844),
     Locale locale = const Locale('en'),
@@ -43,9 +42,8 @@ void main() {
             userName: userName,
             deliveryAddress: deliveryAddress,
             favoritesCount: favoritesCount,
-            hasUnreadNotifications: hasUnread,
             onFavoritesPressed: onFavorites,
-            onNotificationsPressed: onNotifications,
+            onOrdersPressed: onOrders,
             onAddressPressed: onAddress,
           ),
         ),
@@ -140,7 +138,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.byKey(const Key('home_app_bar_favorites')), findsOneWidget);
-    expect(find.byKey(const Key('home_app_bar_notifications')), findsOneWidget);
+    expect(find.byKey(const Key('home_app_bar_orders')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -174,47 +172,38 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('shows the favourites badge only above zero and the unread dot',
+  testWidgets('shows the favourites count without adding a badge to orders',
       (tester) async {
-    await pumpHeader(tester, favoritesCount: 4, hasUnread: true);
-
+    await pumpHeader(tester, favoritesCount: 4);
     expect(find.byKey(const Key('home_favorites_badge')), findsOneWidget);
     expect(find.text('4'), findsOneWidget);
-    expect(
-      find.byKey(const Key('home_notifications_unread_dot')),
-      findsOneWidget,
-    );
+    expect(find.byIcon(Icons.receipt_long_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.notifications_none_rounded), findsNothing);
   });
 
-  testWidgets('hides the badge and the dot when there is nothing to show',
-      (tester) async {
+  testWidgets('hides the favourites badge at zero', (tester) async {
     await pumpHeader(tester);
-
     expect(find.byKey(const Key('home_favorites_badge')), findsNothing);
-    expect(
-      find.byKey(const Key('home_notifications_unread_dot')),
-      findsNothing,
-    );
   });
 
   testWidgets('forwards taps to the provided callbacks', (tester) async {
     var favorites = 0;
-    var notifications = 0;
+    var orders = 0;
     var address = 0;
     await pumpHeader(
       tester,
       onFavorites: () => favorites++,
-      onNotifications: () => notifications++,
+      onOrders: () => orders++,
       onAddress: () => address++,
     );
 
     await tester.tap(find.byKey(const Key('home_app_bar_favorites')));
-    await tester.tap(find.byKey(const Key('home_app_bar_notifications')));
+    await tester.tap(find.byKey(const Key('home_app_bar_orders')));
     await tester.tap(find.byKey(const Key('home_app_bar_address')));
     await tester.pump();
 
     expect(favorites, 1);
-    expect(notifications, 1);
+    expect(orders, 1);
     expect(address, 1);
   });
 
@@ -256,7 +245,6 @@ void main() {
         userName: 'Abdulrahman Mohamed El-Sayed',
         deliveryAddress: 'El Minya, Gomhoria Street, Building 12, Floor 3',
         favoritesCount: 12,
-        hasUnread: true,
       );
 
       expect(tester.takeException(), isNull);
@@ -264,7 +252,7 @@ void main() {
       expect(find.byKey(const Key('home_app_bar_favorites')).hitTestable(),
           findsOneWidget);
       expect(
-          find.byKey(const Key('home_app_bar_notifications')).hitTestable(),
+          find.byKey(const Key('home_app_bar_orders')).hitTestable(),
           findsOneWidget);
     });
   }

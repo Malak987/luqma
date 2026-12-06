@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:luqma_app/core/localization/app_localizations.dart';
+import 'package:luqma_app/core/routing/app_routes.dart';
 import 'package:luqma_app/core/storage/secure_storage_service.dart';
 import 'package:luqma_app/core/theme/app_theme.dart';
 import 'package:luqma_app/core/widgets/app_logo.dart';
@@ -58,6 +59,9 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: locale,
+          routes: {
+            AppRoutes.myOrders: (_) => const Scaffold(body: Text('Orders destination')),
+          },
           home: const HomePage(),
         ),
       ),
@@ -67,6 +71,13 @@ void main() {
     return storage;
   }
 
+  testWidgets('opens My Orders from the header', (tester) async {
+    await pumpHome(tester);
+    await tester.tap(find.byKey(const Key('home_app_bar_orders')));
+    await tester.pumpAndSettle();
+    expect(find.text('Orders destination'), findsOneWidget);
+  });
+
   testWidgets('renders the brand header, the search bar and both sections',
       (tester) async {
     await pumpHome(tester);
@@ -74,7 +85,7 @@ void main() {
     expect(find.text('Hello, Malak'), findsOneWidget);
     // The header uses the same wordmark widget as the login screen.
     expect(find.byType(AppLogo), findsOneWidget);
-    expect(find.byIcon(Icons.notifications_none_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.receipt_long_outlined), findsOneWidget);
     expect(find.byKey(const Key('home_app_bar_favorites')), findsOneWidget);
     expect(find.byKey(const Key('home_app_bar_address')), findsOneWidget);
     expect(
@@ -299,7 +310,6 @@ void main() {
           locale: const Locale('en'),
           home: const HomePage(
             favoritesCount: 3,
-            hasUnreadNotifications: true,
             deliveryAddress: 'Minya, El Minya',
           ),
         ),
@@ -309,10 +319,7 @@ void main() {
 
     expect(find.byKey(const Key('home_favorites_badge')), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
-    expect(
-      find.byKey(const Key('home_notifications_unread_dot')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const Key('home_app_bar_orders')), findsOneWidget);
     expect(find.text('Minya, El Minya'), findsOneWidget);
     expect(find.text('Select delivery address'), findsNothing);
   });
