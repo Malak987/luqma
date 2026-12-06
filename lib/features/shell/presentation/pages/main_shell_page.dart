@@ -1,4 +1,5 @@
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../offers/domain/store_offers_repository.dart';
 import '../../../../core/storage/secure_storage_service.dart';
 import '../../../cart/presentation/cubit/cart_bookmarks_cubit.dart';
 import 'package:flutter/material.dart';
@@ -295,6 +296,8 @@ class _HomeTabRoot extends StatelessWidget {
                   onOpenFavorites: onOpenFavorites,
                   favoritesCount: favoritesCount,
                   ads: ads,
+                  getOffers: sl.isRegistered<GetStoreOffersUseCase>()
+                      ? sl<GetStoreOffersUseCase>() : null,
                   deliveryAddress: address == null
                       ? null
                       : addressSummaryLine(address, arabic: arabic),

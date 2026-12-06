@@ -47,6 +47,8 @@ CustomerOrder readOrder(Object? value) {
     addressId: j['addressId'] as String?, tableId: j['tableId'] as String?,
     tableName: j['tableName'] as String?, notes: j['notes'] as String?,
     subTotal: j['subTotal'] as num?, deliveryFee: j['deliveryFee'] as num?,
+    offerId: j['offerId'] as String?, discountAmount: j['discountAmount'] as num?,
+    taxAmount: j['taxAmount'] as num?,
     totalAmount: j['totalAmount'] as num?, commissionRate: j['commissionRate'] as num?,
     commissionAmount: j['commissionAmount'] as num?,
     isCommissionCollected: j['isCommissionCollected'] as bool?,

@@ -3,18 +3,20 @@ import 'package:flutter/material.dart';
 import '../../../../core/localization/app_localizations.dart';
 import '../../../catalog/domain/usecases/get_stores_use_case.dart';
 import '../../domain/entities/cart.dart';
+import '../../../offers/domain/store_offer.dart';
 import '../../domain/entities/delivery_quote.dart';
 import 'cart_checkout_panel.dart';
 
 class CheckoutDeliveryQuote extends StatelessWidget {
   const CheckoutDeliveryQuote({
     required this.quote, required this.cart, required this.stale,
-    required this.delivery, super.key,
+    required this.delivery, this.dineIn = false, this.offer, super.key,
   });
 
   final Future<DeliveryQuote?>? quote;
   final Cart cart;
-  final bool stale, delivery;
+  final bool stale, delivery, dineIn;
+  final StoreOffer? offer;
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +28,10 @@ class CheckoutDeliveryQuote extends StatelessWidget {
         final outOfRange = result != null &&
             result.distanceMeters > GetStoresUseCase.maximumDeliveryMeters;
         final ar = l.orders.ar;
-        final fee = outOfRange ? null : result?.estimatedFee;
+        final roadFee = outOfRange ? null : result?.estimatedFee;
+        final selected = offer;
+        final discount = selected?.estimatedDiscount(cart.subTotal);
+        final fee = roadFee != null && selected?.isFreeDelivery == true ? 0 : roadFee;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (snapshot.connectionState == ConnectionState.waiting)
             const LinearProgressIndicator()
@@ -41,7 +46,9 @@ class CheckoutDeliveryQuote extends StatelessWidget {
           if (result != null && !outOfRange)
             Text(l.catalog.distanceKm(result.distanceMeters / 1000)),
           CartPriceBreakdown(subTotal: cart.subTotal, stale: stale,
-            deliveryRequested: delivery, estimatedFee: fee),
+            deliveryRequested: delivery, estimatedFee: fee,
+            dineIn: dineIn, estimatedDiscount: discount),
+          if (dineIn || selected != null) Text(l.offers.finalAtConfirmation),
         ]);
       },
     );

@@ -12,17 +12,20 @@ class OrderRemoteDataSource {
   final DioClient client;
 
   Future<CustomerOrder> checkout({
-    required int orderType, String? addressId, String? tableId, String? notes,
+    required int orderType, String? addressId, String? tableId, String? offerId, String? notes,
+    String? expectedUserId,
   }) => _request(
     () => client.dio.post<Object?>(ApiConstants.checkout,
       data: {
         'orderType': orderType,
         if (addressId != null) 'addressId': addressId,
         if (tableId != null) 'tableId': tableId,
+        if (offerId != null) 'offerId': offerId,
         if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
       },
       options: Options(extra: {
         DioClient.requiresAuthenticationExtraKey: true,
+        if (expectedUserId != null) DioClient.expectedUserIdExtraKey: expectedUserId,
         RetryInterceptor.disableKey: true,
       }),
     ), readOrder,

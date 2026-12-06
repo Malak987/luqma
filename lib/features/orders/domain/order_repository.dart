@@ -26,6 +26,7 @@ abstract interface class OrderRepository {
     required CheckoutMethod method,
     String? addressId,
     String? tableId,
+    String? offerId,
     String? notes,
   });
   Future<void> rateStore(String storeId, int rating, String comment);
@@ -38,8 +39,9 @@ class PlaceOrderUseCase {
   final OrderRepository _orders;
 
   Future<CustomerOrder> call(CheckoutMethod method, {String? addressId,
-      String? storeId, RestaurantTable? table, String? notes}) {
+      String? storeId, RestaurantTable? table, String? offerId, String? notes}) {
     if (!method.isConfirmed ||
+        (offerId != null && !isCatalogId(offerId)) ||
         (method == CheckoutMethod.delivery && (addressId == null || !isCatalogId(addressId))) ||
         (method == CheckoutMethod.dineIn && (table == null || table.storeId != storeId))) {
       throw const FailureException(Failure(FailureCode.validation));
@@ -47,7 +49,7 @@ class PlaceOrderUseCase {
     return _orders.checkout(method: method,
         addressId: method == CheckoutMethod.delivery ? addressId : null,
         tableId: method == CheckoutMethod.dineIn ? table!.id : null,
-        notes: notes);
+        offerId: offerId, notes: notes);
   }
 }
 

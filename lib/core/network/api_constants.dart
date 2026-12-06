@@ -27,6 +27,10 @@ abstract final class ApiConstants {
 
   static const String storeTables = '/api/Tables/GetAll';
   static const String checkout = '/api/Order/Checkout';
+  static const String storeOffers = '/api/Offer/GetAll';
+  static String storeOfferById(String id) =>
+      '/api/Offer/GetById/${Uri.encodeComponent(id)}';
+
   static const String myOrders = '/api/Order/GetMyOrders';
 
   // Cart

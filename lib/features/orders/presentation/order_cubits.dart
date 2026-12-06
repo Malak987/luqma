@@ -11,6 +11,8 @@ import '../../catalog/domain/usecases/get_stores_use_case.dart';
 import '../../cart/presentation/cubit/cart_cubit.dart';
 import '../domain/customer_order.dart';
 import '../domain/order_repository.dart';
+import '../../offers/domain/store_offer.dart';
+import '../../offers/domain/store_offers_repository.dart';
 
 class CheckoutState {
   const CheckoutState({this.busy = false, this.order, this.failure,
@@ -24,13 +26,37 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   CheckoutCubit(this._place, this.loadTables, {
     GetStoreDetailsUseCase? getStore, GetStoresUseCase? getStores,
     GetMyAddressesUseCase? getAddresses,
+    GetStoreOffersUseCase? getOffers, GetStoreOfferUseCase? getOffer,
   }) : _getStore = getStore, _getStores = getStores, _getAddresses = getAddresses,
-       super(const CheckoutState());
+       _getOffers = getOffers, _getOffer = getOffer, super(const CheckoutState());
   final GetStoreTablesUseCase loadTables;
   final PlaceOrderUseCase _place;
   final GetStoreDetailsUseCase? _getStore;
   final GetStoresUseCase? _getStores;
   final GetMyAddressesUseCase? _getAddresses;
+  final GetStoreOffersUseCase? _getOffers;
+  final GetStoreOfferUseCase? _getOffer;
+
+  Future<List<StoreOffer>> offersFor(String storeId) =>
+      _getOffers?.call(storeId: storeId) ?? Future.value(const <StoreOffer>[]);
+
+  Future<void> _verifyOffer(StoreOffer offer, String? storeId,
+      Cart reviewed, CheckoutMethod method) async {
+    const unavailable = FailureException(
+      Failure(FailureCode.validation, backendCode: 'offer_unavailable'),
+    );
+    final getOffer = _getOffer;
+    if (getOffer == null || storeId == null || !offer.belongsTo(storeId)) {
+      throw unavailable;
+    }
+    if (method == CheckoutMethod.pickup) await loadTables.verifyCartStore(storeId, reviewed);
+    final current = await getOffer(offer.id, storeId: storeId);
+    if (current.discountPercentage != offer.discountPercentage ||
+        current.isFreeDelivery != offer.isFreeDelivery ||
+        (current.discountPercentage == 0 && method != CheckoutMethod.delivery)) {
+      throw unavailable;
+    }
+  }
 
   Future<DeliveryQuote?> quoteDelivery(String storeId, Address address, {bool includeTiming = true}) async {
     final getStore = _getStore;
@@ -67,7 +93,8 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   }
 
   Future<void> submit(CartCubit cart, Cart reviewed, CheckoutMethod method,
-      {String? addressId, RestaurantTable? table, String? notes, num? reviewedDeliveryFee}) async {
+      {String? addressId, RestaurantTable? table, String? notes,
+        num? reviewedDeliveryFee, StoreOffer? offer}) async {
     if (state.busy || state.order != null || state.checkHistory || !method.isConfirmed) return;
     emit(const CheckoutState(busy: true));
     var sent = false;
@@ -83,11 +110,13 @@ class CheckoutCubit extends Cubit<CheckoutState> {
             throw const FailureException(Failure(FailureCode.validation, backendCode: 'invalid_table'));
           }
         }
+        if (offer != null) await _verifyOffer(offer, storeId, reviewed, method);
         if (isClosed || cart.isClosed) {
           throw const FailureException(Failure(FailureCode.validation));
         }
         sent = true;
-        return _place(method, addressId: addressId, storeId: storeId, table: table, notes: notes);
+        return _place(method, addressId: addressId, storeId: storeId,
+            table: table, offerId: offer?.id, notes: notes);
       });
       if (!isClosed) emit(CheckoutState(order: receipt));
     } catch (error) {

@@ -28,7 +28,7 @@ class _Orders extends Fake implements OrderRepository {
 
   @override
   Future<CustomerOrder> checkout({required CheckoutMethod method,
-      String? addressId, String? tableId, String? notes}) async {
+      String? addressId, String? tableId, String? offerId, String? notes}) async {
     calls.add((method, addressId, tableId));
     if (!submitted.isCompleted) submitted.complete();
     return respond == null ? _receipt : await respond!();

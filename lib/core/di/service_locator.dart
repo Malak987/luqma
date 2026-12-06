@@ -1,3 +1,6 @@
+import '../../features/offers/data/store_offers_repository_impl.dart';
+import '../../features/offers/domain/store_offers_repository.dart';
+
 import '../notifications/fcm_token_remote_data_source.dart';
 import '../notifications/notification_tap_router.dart';
 import '../notifications/notification_destination_resolver.dart';
@@ -501,6 +504,18 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
     );
   }
 
+  if (!sl.isRegistered<StoreOffersRepository>()) {
+    sl.registerLazySingleton<StoreOffersRepository>(
+      () => StoreOffersRepositoryImpl(sl<DioClient>()),
+    );
+  }
+  if (!sl.isRegistered<GetStoreOffersUseCase>()) {
+    sl.registerLazySingleton(() => GetStoreOffersUseCase(sl<StoreOffersRepository>()));
+  }
+  if (!sl.isRegistered<GetStoreOfferUseCase>()) {
+    sl.registerLazySingleton(() => GetStoreOfferUseCase(sl<StoreOffersRepository>()));
+  }
+
   if (!sl.isRegistered<OrderRemoteDataSource>()) {
     sl.registerLazySingleton(() => OrderRemoteDataSource(sl<DioClient>()));
   }
@@ -524,6 +539,7 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
     sl.registerFactory(() => CheckoutCubit(sl<PlaceOrderUseCase>(), sl<GetStoreTablesUseCase>(),
       getStore: sl<GetStoreDetailsUseCase>(), getStores: sl<GetStoresUseCase>(),
       getAddresses: sl<GetMyAddressesUseCase>(),
+      getOffers: sl<GetStoreOffersUseCase>(), getOffer: sl<GetStoreOfferUseCase>(),
     ));
   }
   if (!sl.isRegistered<MyOrdersCubit>()) {

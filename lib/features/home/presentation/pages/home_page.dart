@@ -25,6 +25,9 @@ import '../utils/home_layout.dart';
 import '../widgets/home_app_bar.dart';
 import '../widgets/home_categories.dart';
 import '../widgets/home_promo_banner.dart';
+import '../widgets/home_offer_tickets.dart';
+import '../../../offers/domain/store_offer.dart';
+import '../../../offers/domain/store_offers_repository.dart';
 import '../widgets/home_restaurants_section.dart';
 import '../../../shell/presentation/cubit/main_shell_cubit.dart';
 import '../../../shell/presentation/cubit/main_shell_state.dart';
@@ -44,6 +47,7 @@ class HomePage extends StatefulWidget {
     this.favoritesCount = 0,
     this.hasUnreadNotifications = false,
     this.ads = const <HomeAdBanner>[],
+    this.getOffers,
     super.key,
   });
 
@@ -73,6 +77,7 @@ class HomePage extends StatefulWidget {
 
   /// Active promotional banners. Empty keeps the built-in default banner.
   final List<HomeAdBanner> ads;
+  final GetStoreOffersUseCase? getOffers;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -210,6 +215,45 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  bool _openingOffer = false;
+
+  Future<void> _openOffer(StoreOffer offer) async {
+    if (_openingOffer) return;
+    final addresses = context.read<AddressSetupCubit?>();
+    final address = addresses?.state.selectedAddress;
+    if (address == null) {
+      widget.onOpenAddressPicker?.call();
+      return;
+    }
+    _openingOffer = true;
+    final l = AppLocalizations.of(context);
+    try {
+      await sl<GetStoreOfferUseCase>()(offer.id, storeId: offer.storeId);
+      final details = await sl<GetStoreDetailsUseCase>()(offer.storeId);
+      if (!details.store.isActive ||
+          !offer.belongsTo(details.store.id)) {
+        if (mounted) _showMessage(l.offers.unavailable);
+        return;
+      }
+      final distance = await sl<GetStoresUseCase>().deliveryDistance(
+        details.store, (latitude: address.latitude, longitude: address.longitude),
+      );
+      if (!mounted || addresses?.state.selectedAddress != address) return;
+      if (distance == null || distance > GetStoresUseCase.maximumDeliveryMeters) {
+        _showMessage(l.catalog.storesOutsideDeliveryArea);
+        return;
+      }
+      await Navigator.of(context).pushNamed<void>(
+        AppRoutes.storeDetails,
+        arguments: StoreDetailsArguments(store: details.store),
+      );
+    } catch (_) {
+      if (mounted) _showMessage(l.offers.unavailable);
+    } finally {
+      _openingOffer = false;
+    }
+  }
+
   Widget _buildContent(BuildContext context, HomeState state) {
     final home = AppLocalizations.of(context).home;
 
@@ -278,6 +322,14 @@ class _HomePageState extends State<HomePage> {
                       },
                       onSeeAll: widget.onBrowseRestaurants,
                     ),
+                    if (widget.getOffers case final getOffers?)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.xl),
+                        child: HomeOfferTickets(
+                          getOffers: getOffers,
+                          onOfferTap: (offer) => unawaited(_openOffer(offer)),
+                        ),
+                      ),
                     const SizedBox(height: AppSpacing.lg),
                   ],
                 ),

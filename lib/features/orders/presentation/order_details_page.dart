@@ -400,6 +400,10 @@ class _OrderReceipt extends StatelessWidget {
               for (final (label, amount) in [
                 (l.cart.subTotal, order.subTotal),
                 (l.cart.deliveryShipping, order.deliveryFee),
+                if (order.discountAmount case final discount? when discount > 0)
+                  (l.offers.confirmedDiscount, -discount),
+                if (order.taxAmount case final tax? when tax > 0)
+                  (l.offers.tax, tax),
                 (l.cart.total, order.totalAmount),
               ]) Padding(
                 padding: const EdgeInsets.symmetric(vertical: 5),

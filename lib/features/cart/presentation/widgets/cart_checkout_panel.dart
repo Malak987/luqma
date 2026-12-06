@@ -29,10 +29,11 @@ class CartCheckoutPanel extends StatelessWidget {
 
 class CartPriceBreakdown extends StatelessWidget {
   const CartPriceBreakdown({required this.subTotal, required this.stale,
-      this.deliveryRequested = true, this.estimatedFee, super.key});
-  final bool deliveryRequested;
+      this.deliveryRequested = true, this.estimatedFee,
+      this.dineIn = false, this.estimatedDiscount, super.key});
+  final bool deliveryRequested, dineIn;
   final num subTotal;
-  final num? estimatedFee;
+  final num? estimatedFee, estimatedDiscount;
   final bool stale;
 
   @override
@@ -40,19 +41,22 @@ class CartPriceBreakdown extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final copy = l.cart;
     final fee = stale ? null : estimatedFee;
-    final estimatedTotal = deliveryRequested && fee != null;
+    final discount = stale ? null : estimatedDiscount;
+    final estimatedTotal = (deliveryRequested && fee != null) || discount != null;
+    final total = subTotal - (discount ?? 0) + (fee ?? 0);
     return Column(children: [
       _SummaryRow(label: copy.subTotal, value: stale ? copy.pricesPending : copy.amount(subTotal),
           valueKey: const Key('cart_subtotal')),
       if (deliveryRequested)
         _SummaryRow(label: copy.deliveryShipping,
           value: fee == null ? copy.deliveryAtCheckout : copy.amount(fee), muted: true),
+      if (discount != null && discount > 0)
+        _SummaryRow(label: l.offers.estimatedDiscount, value: '− ${copy.amount(discount)}'),
       const Divider(),
       _SummaryRow(
-        label: estimatedTotal ? (l.orders.ar ? 'الإجمالي التقديري' : 'Estimated total') : copy.total,
+        label: dineIn ? l.offers.dineInPricing : estimatedTotal ? (l.orders.ar ? 'الإجمالي التقديري' : 'Estimated total') : copy.total,
         value: stale ? copy.pricesPending
-            : !deliveryRequested ? copy.amount(subTotal)
-            : fee != null ? copy.amount(subTotal + fee) : copy.deliveryAtCheckout,
+            : !deliveryRequested || fee != null ? copy.amount(total) : copy.deliveryAtCheckout,
         strong: true,
       ),
     ]);

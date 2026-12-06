@@ -1,3 +1,5 @@
+import '../../../offers/domain/store_offer.dart';
+import '../../../offers/presentation/store_offer_ticket.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/localization/app_localizations.dart';
@@ -88,42 +90,60 @@ class CheckoutOrderItems extends StatelessWidget {
   }
 }
 
-class CheckoutPromoTicket extends StatelessWidget {
-  const CheckoutPromoTicket({super.key});
+class CheckoutOfferPicker extends StatelessWidget {
+  const CheckoutOfferPicker({
+    required this.offers, required this.selected, required this.delivery,
+    required this.onSelected, required this.onRefresh, super.key,
+  });
+
+  final Future<List<StoreOffer>>? offers;
+  final StoreOffer? selected;
+  final bool delivery;
+  final ValueChanged<StoreOffer?>? onSelected;
+  final VoidCallback? onRefresh;
 
   @override
   Widget build(BuildContext context) {
+    if (offers == null) return const SizedBox.shrink();
     final l = AppLocalizations.of(context);
-    final colors = Theme.of(context).extension<AppSemanticColors>() ?? AppSemanticColors.light;
-    return ClipPath(
-      clipper: const _TicketClipper(),
-      child: ColoredBox(color: colors.iconSurface, child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-        child: Row(children: [
-          Icon(Icons.confirmation_number_outlined, color: colors.link),
-          const SizedBox(width: 12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(l.cart.promoCode, style: Theme.of(context).textTheme.titleSmall),
-            Text(l.cart.promoUnavailable, style: TextStyle(color: colors.mutedText)),
-          ])),
-        ]),
-      )),
+    return FutureBuilder<List<StoreOffer>>(
+      future: offers,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const LinearProgressIndicator();
+        }
+        if (snapshot.hasError) {
+          return TextButton.icon(onPressed: onRefresh, icon: const Icon(Icons.refresh),
+              label: Text(l.offers.loadFailed));
+        }
+        final now = DateTime.now();
+        final eligible = snapshot.data?.where((offer) => offer.isAvailableAt(now) &&
+            (delivery || offer.discountPercentage > 0)).toList() ?? const <StoreOffer>[];
+        if (eligible.isEmpty && selected == null) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l.offers.choose, style: Theme.of(context).textTheme.titleMedium),
+            for (final offer in eligible)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                selected: selected?.id == offer.id,
+                leading: const Icon(Icons.confirmation_number_outlined),
+                title: Text(offerBenefits(l, offer, includeDelivery: delivery)),
+                subtitle: Text(offer.title(l.offers.ar)),
+                trailing: Icon(selected?.id == offer.id
+                    ? Icons.check_circle : Icons.radio_button_unchecked),
+                onTap: onSelected == null ? null : () => onSelected!(offer),
+              ),
+            if (selected != null)
+              TextButton(
+                onPressed: onSelected == null ? null : () => onSelected!(null),
+                child: Text(l.offers.noOffer),
+              ),
+            TextButton(onPressed: onRefresh, child: Text(l.cart.retry)),
+          ],
+        );
+      },
     );
   }
-}
-
-class _TicketClipper extends CustomClipper<Path> {
-  const _TicketClipper();
-
-  @override
-  Path getClip(Size size) {
-    final shape = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(14)));
-    final cutouts = Path()
-      ..addOval(Rect.fromCircle(center: Offset(0, size.height / 2), radius: 8))
-      ..addOval(Rect.fromCircle(center: Offset(size.width, size.height / 2), radius: 8));
-    return Path.combine(PathOperation.difference, shape, cutouts);
-  }
-
-  @override
-  bool shouldReclip(_TicketClipper oldClipper) => false;
 }

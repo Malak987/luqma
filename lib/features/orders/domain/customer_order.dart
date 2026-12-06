@@ -5,15 +5,17 @@ class CustomerOrder extends Equatable {
     required this.id, this.userId, this.storeId, this.storeNameAr,
     this.storeNameEn, this.orderType, this.status, this.addressId,
     this.tableId, this.tableName, this.subTotal, this.deliveryFee,
-    this.totalAmount, this.commissionRate, this.commissionAmount,
+    this.totalAmount, this.offerId, this.discountAmount, this.taxAmount,
+    this.commissionRate, this.commissionAmount,
     this.isCommissionCollected, this.notes, this.createdDateTime,
     this.driver, this.tableCapacity, required this.items,
   });
   final String id;
   final String? userId, storeId, storeNameAr, storeNameEn, addressId, tableId,
-      tableName, notes;
+      tableName, notes, offerId;
   final int? orderType, status;
   final num? subTotal, deliveryFee, totalAmount, commissionRate, commissionAmount;
+  final num? discountAmount, taxAmount;
   final bool? isCommissionCollected;
   final DateTime? createdDateTime;
   final List<OrderLine> items;
@@ -25,7 +27,7 @@ class CustomerOrder extends Equatable {
     id, userId, storeId, storeNameAr, storeNameEn, orderType, status, addressId,
     tableId, tableName, subTotal, deliveryFee, totalAmount, commissionRate,
     commissionAmount, isCommissionCollected, notes, createdDateTime, driver,
-    tableCapacity, items,
+    tableCapacity, offerId, discountAmount, taxAmount, items,
   ];
 }
 
