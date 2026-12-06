@@ -23,8 +23,9 @@ void main() {
           ),
           home: Scaffold(
               body: SingleChildScrollView(
-                  child: CartCheckoutPanel(
+                  child: const CartPriceBreakdown(
                     subTotal: 12345.67,
+                    stale: false,
                   ))),
         ));
         await tester.pump();

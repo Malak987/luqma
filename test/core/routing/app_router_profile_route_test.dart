@@ -359,5 +359,8 @@ class _OfflinePasswordResetCubit extends Cubit<PasswordResetState>
   void resetForNewRequest() {}
 
   @override
+  void clearCachedEmail() => emit(const PasswordResetState.initial());
+
+  @override
   void clearFailure() => emit(state.copyWith(clearFailure: true));
 }
