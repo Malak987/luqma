@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/localization/app_localizations.dart';
+import '../../../../core/notifications/notification_tap_router.dart';
 import '../../../../core/routing/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../account/presentation/pages/account_page.dart';
@@ -87,6 +88,35 @@ class _MainShellView extends StatefulWidget {
 class _MainShellViewState extends State<_MainShellView> {
   bool _accountVisited = false;
   bool _restaurantsVisited = false;
+  VoidCallback? _detachNotificationNavigation;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!sl.isRegistered<NotificationTapRouter>()) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _navigatorKeys[MainShellTab.home]?.currentState == null) return;
+      _detachNotificationNavigation = sl<NotificationTapRouter>().attach(_openNotification);
+    });
+  }
+
+  @override
+  void dispose() {
+    _detachNotificationNavigation?.call();
+    super.dispose();
+  }
+
+  void _openNotification(RouteSettings? route) {
+    if (!mounted) return;
+    final navigator = _navigatorKeys[MainShellTab.home]?.currentState;
+    if (navigator == null) return;
+    context.read<MainShellCubit>().goHome();
+    if (route?.name case final name?) {
+      navigator.pushNamed<void>(name, arguments: route!.arguments);
+    } else {
+      navigator.popUntil((entry) => entry.isFirst);
+    }
+  }
 
   final Map<MainShellTab, GlobalKey<NavigatorState>> _navigatorKeys =
       <MainShellTab, GlobalKey<NavigatorState>>{

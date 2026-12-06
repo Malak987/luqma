@@ -1,5 +1,6 @@
 import '../notifications/fcm_token_remote_data_source.dart';
 import '../notifications/notification_tap_router.dart';
+import '../notifications/notification_destination_resolver.dart';
 import '../notifications/push_notifications_service.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -331,7 +332,13 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
   // ------------------------------------------------------------
 
   if (!sl.isRegistered<NotificationTapRouter>()) {
-    sl.registerLazySingleton(NotificationTapRouter.new);
+    sl.registerLazySingleton(() => NotificationTapRouter(
+      resolve: NotificationDestinationResolver(
+        getMyOrders: (page) => sl<GetMyOrdersUseCase>()(page, null),
+        getStore: (id) => sl<GetStoreDetailsUseCase>()(id, force: true),
+        findProduct: (item, store) => sl<FindMenuItemUseCase>()(item, storeId: store),
+      ).resolve,
+    ));
   }
   if (!sl.isRegistered<FcmTokenRemoteDataSource>()) {
     sl.registerLazySingleton(() => FcmTokenRemoteDataSource(sl<DioClient>()));
