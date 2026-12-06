@@ -107,47 +107,61 @@ class OrderProgressPanel extends StatelessWidget {
     return TrackingSurface(child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Stack(children: [
-          PositionedDirectional(top: 15, start: 0, end: 0,
-            child: LayoutBuilder(builder: (context, constraints) {
-              final inset = constraints.maxWidth / (2 * stages.length);
-              return Padding(
-                padding: EdgeInsets.symmetric(horizontal: inset),
-                child: ColoredBox(
-                  color: colors.border,
-                  child: Align(alignment: AlignmentDirectional.centerStart,
-                    child: FractionallySizedBox(
-                      widthFactor: stages.indexOf(status) / (stages.length - 1),
-                      child: ColoredBox(color: colors.primary, child: const SizedBox(height: 2)),
-                    )),
-                ),
-              );
-            })),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        LayoutBuilder(builder: (context, constraints) {
+          final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+          final columns = (constraints.maxWidth / (78 * scale)).floor()
+              .clamp(1, stages.length).toInt();
+          const gap = 8.0;
+          final tileWidth = (constraints.maxWidth - gap * (columns - 1)) / columns;
+          final steps = [
             for (final code in stages)
-              Expanded(child: Semantics(
-                label: copy.statusLabel(code), selected: code == status,
-                child: ExcludeSemantics(child: Column(children: [
-                  Container(
-                    width: 32, height: 32,
-                    decoration: BoxDecoration(
-                      color: code <= status ? colors.primary : colors.iconSurface,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: code == status ? colors.accent : colors.border),
+              SizedBox(
+                width: tileWidth,
+                child: Semantics(
+                  label: copy.statusLabel(code),
+                  selected: code == status,
+                  child: ExcludeSemantics(child: Column(children: [
+                    Container(
+                      width: 36, height: 36,
+                      decoration: BoxDecoration(
+                        color: code <= status ? colors.primary : colors.iconSurface,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: code == status ? colors.accent : colors.border),
+                      ),
+                      child: Icon(_stageIcons[code], size: 18,
+                        color: code <= status ? colors.onPrimary : colors.link),
                     ),
-                    child: Icon(_stageIcons[code], size: 17,
-                      color: code <= status ? colors.onPrimary : colors.link),
+                    const SizedBox(height: 6),
+                    Text(labels[code], textAlign: TextAlign.center,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: code == status ? colors.headingText : colors.mutedText,
+                        fontWeight: code == status ? FontWeight.w800 : FontWeight.w500,
+                      )),
+                  ])),
+                ),
+              ),
+          ];
+          final layout = Wrap(spacing: gap, runSpacing: 12, children: steps);
+          if (columns != stages.length) return layout;
+
+          return Stack(children: [
+            PositionedDirectional(
+              top: 17, start: tileWidth / 2, end: tileWidth / 2,
+              child: ColoredBox(
+                color: colors.border,
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: FractionallySizedBox(
+                    widthFactor: stages.indexOf(status) / (stages.length - 1),
+                    child: ColoredBox(color: colors.primary,
+                      child: const SizedBox(height: 2)),
                   ),
-                  const SizedBox(height: 6),
-                  Text(labels[code], textAlign: TextAlign.center,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: code == status ? colors.headingText : colors.mutedText,
-                      fontWeight: code == status ? FontWeight.w800 : FontWeight.w500,
-                    )),
-                ])),
-              )),
-          ]),
-        ]),
+                ),
+              ),
+            ),
+            layout,
+          ]);
+        }),
         const SizedBox(height: 12),
         DecoratedBox(
           decoration: BoxDecoration(color: Color.alphaBlend(

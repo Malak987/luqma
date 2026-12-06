@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/localization/app_localizations.dart';
@@ -44,25 +45,29 @@ class FavoritesPage extends StatelessWidget {
     return Scaffold(
       key: const Key('favorites_page'),
       backgroundColor: colors.background,
-      body: SafeArea(
-        bottom: false,
-        child: BlocBuilder<FavoritesCubit, FavoritesState>(
-          buildWhen: (previous, current) =>
-              previous.status != current.status ||
-              !listEquals(previous.items, current.items) ||
-              previous.totalCount != current.totalCount ||
-              !setEquals(previous.favoriteIds, current.favoriteIds) ||
-              previous.loadingMore != current.loadingMore ||
-              previous.nextPageFailure != current.nextPageFailure ||
-              previous.hasNextPage != current.hasNextPage ||
-              previous.failure != current.failure,
-          builder: (context, state) => FavoritesPageContent(
-            state: state,
-            onRetry: context.read<FavoritesCubit>().refresh,
-            onLoadMore: context.read<FavoritesCubit>().loadNextPage,
-            onRetryMore: context.read<FavoritesCubit>().retryNextPage,
-            onBrowseRestaurants: onBrowseRestaurants,
-            onBack: onBack,
+      body: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: Theme.of(context).brightness == Brightness.dark
+            ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        child: SafeArea(
+          bottom: false,
+          child: BlocBuilder<FavoritesCubit, FavoritesState>(
+            buildWhen: (previous, current) =>
+                previous.status != current.status ||
+                !listEquals(previous.items, current.items) ||
+                previous.totalCount != current.totalCount ||
+                !setEquals(previous.favoriteIds, current.favoriteIds) ||
+                previous.loadingMore != current.loadingMore ||
+                previous.nextPageFailure != current.nextPageFailure ||
+                previous.hasNextPage != current.hasNextPage ||
+                previous.failure != current.failure,
+            builder: (context, state) => FavoritesPageContent(
+              state: state,
+              onRetry: context.read<FavoritesCubit>().refresh,
+              onLoadMore: context.read<FavoritesCubit>().loadNextPage,
+              onRetryMore: context.read<FavoritesCubit>().retryNextPage,
+              onBrowseRestaurants: onBrowseRestaurants,
+              onBack: onBack,
+            ),
           ),
         ),
       ),
@@ -511,27 +516,44 @@ class _FavoriteSuggestionsState extends State<_FavoriteSuggestions> {
             if (widget.onBrowse != null) TextButton(onPressed: widget.onBrowse,
                 child: Text(l.orders.ar ? 'عرض الكل' : 'View all')),
           ])),
-          SizedBox(height: 166 + (MediaQuery.textScalerOf(context).scale(40) - 40).clamp(0.0, 80.0).toDouble(),
-            child: ListView.separated(scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: items.length, separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (context, index) {
-                final item = items[index];
-                return SizedBox(width: 140, child: Card(
-                  color: colors.surface,
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(onTap: () => _openFavoriteItem(context, item.id, product: item),
-                    child: Padding(padding: const EdgeInsets.all(8), child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        _DishPhoto(imageUrl: item.imageUrl, width: double.infinity, height: 78),
-                        const SizedBox(height: 5),
-                        Text(l.orders.ar ? item.nameAr : item.nameEn, maxLines: 2, overflow: TextOverflow.ellipsis),
-                        Text(l.cart.amount(item.price), style: TextStyle(color: colors.link)),
-                      ],
-                    )),
+          SingleChildScrollView(
+            key: const PageStorageKey('favorites_suggestions'),
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final item in items)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: SizedBox(
+                      width: 148,
+                      child: Card(
+                        color: colors.surface,
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => _openFavoriteItem(context, item.id, product: item),
+                          child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _DishPhoto(imageUrl: item.imageUrl,
+                                  width: double.infinity, height: 84),
+                                const SizedBox(height: 6),
+                                Text(l.orders.ar ? item.nameAr : item.nameEn,
+                                  maxLines: 2, overflow: TextOverflow.ellipsis),
+                                const SizedBox(height: 4),
+                                Text(l.cart.amount(item.price),
+                                  style: TextStyle(color: colors.link, fontWeight: FontWeight.w700)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ));
-              },
+              ],
             ),
           ),
         ],

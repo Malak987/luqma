@@ -182,51 +182,65 @@ class _TopRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    return Row(
-      children: <Widget>[
-        _Wordmark(height: logoHeight),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                l10n.home.greeting(userName),
-                key: const Key('home_greeting'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
-                  height: 1.2,
-                ),
-              ),
-              const SizedBox(height: 2),
-              _AddressRow(
-                summary: deliveryAddress,
-                onPressed: onAddressPressed,
-              ),
-            ],
+    final greeting = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          l10n.home.greeting(userName),
+          key: const Key('home_greeting'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: Colors.white,
+            fontWeight: FontWeight.w800,
+            height: 1.2,
           ),
         ),
-        const SizedBox(width: AppSpacing.xs),
-        _HeaderAction(
-          key: const Key('home_app_bar_favorites'),
-          icon: Icons.favorite_border_rounded,
-          label: l10n.navigation.favorites,
-          onTap: onFavoritesPressed,
-          count: favoritesCount,
-        ),
-        const SizedBox(width: AppSpacing.xxs),
-        _HeaderAction(
-          key: const Key('home_app_bar_orders'),
-          icon: Icons.receipt_long_outlined,
-          label: l10n.orders.myOrders,
-          onTap: onOrdersPressed,
-        ),
+        const SizedBox(height: 2),
+        _AddressRow(summary: deliveryAddress, onPressed: onAddressPressed),
       ],
     );
+    final actions = Row(mainAxisSize: MainAxisSize.min, children: [
+      _HeaderAction(
+        key: const Key('home_app_bar_favorites'),
+        icon: Icons.favorite_border_rounded,
+        label: l10n.navigation.favorites,
+        onTap: onFavoritesPressed,
+        count: favoritesCount,
+      ),
+      const SizedBox(width: AppSpacing.xxs),
+      _HeaderAction(
+        key: const Key('home_app_bar_orders'),
+        icon: Icons.receipt_long_outlined,
+        label: l10n.orders.myOrders,
+        onTap: onOrdersPressed,
+      ),
+    ]);
+    return LayoutBuilder(builder: (context, constraints) {
+      final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+      final compact = constraints.maxWidth < 330 || scale > 1.35;
+      if (compact) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              const _Wordmark(height: 52),
+              actions,
+            ]),
+            const SizedBox(height: AppSpacing.sm),
+            greeting,
+          ],
+        );
+      }
+      return Row(children: [
+        _Wordmark(height: logoHeight),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(child: greeting),
+        const SizedBox(width: AppSpacing.xs),
+        actions,
+      ]);
+    });
   }
 }
 

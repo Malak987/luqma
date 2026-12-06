@@ -52,56 +52,38 @@ abstract final class AppTheme {
       fontFamily: AppTextStyles.fontFamily,
       useMaterial3: true,
     ).textTheme;
+    TextStyle? type(TextStyle? style, double size, double lineHeight,
+        Color color, {FontWeight? weight}) => style?.copyWith(
+      fontSize: size,
+      height: lineHeight,
+      letterSpacing: 0,
+      color: color,
+      fontWeight: weight,
+      fontFamilyFallback: AppTextStyles.fontFallbacks,
+    );
+
     final textTheme = baseTextTheme.copyWith(
-      displayLarge: baseTextTheme.displayLarge?.copyWith(
-        color: colors.headingText,
-        fontFamilyFallback: AppTextStyles.fontFallbacks,
-      ),
-      displaySmall: baseTextTheme.displaySmall?.copyWith(
-        color: colors.headingText,
-        fontWeight: FontWeight.w700,
-        fontFamilyFallback: AppTextStyles.fontFallbacks,
-      ),
-      headlineSmall: baseTextTheme.headlineSmall?.copyWith(
-        color: colors.headingText,
-        fontWeight: FontWeight.w700,
-        fontFamilyFallback: AppTextStyles.fontFallbacks,
-      ),
-      titleLarge: baseTextTheme.titleLarge?.copyWith(
-        color: colors.headingText,
-        fontWeight: FontWeight.w700,
-        fontFamilyFallback: AppTextStyles.fontFallbacks,
-      ),
-      titleMedium: baseTextTheme.titleMedium?.copyWith(
-        color: colors.bodyText,
-        fontWeight: FontWeight.w600,
-        fontFamilyFallback: AppTextStyles.fontFallbacks,
-      ),
-      bodyLarge: baseTextTheme.bodyLarge?.copyWith(
-        color: colors.bodyText,
-        fontFamilyFallback: AppTextStyles.fontFallbacks,
-      ),
-      bodyMedium: baseTextTheme.bodyMedium?.copyWith(
-        color: colors.bodyText,
-        fontFamilyFallback: AppTextStyles.fontFallbacks,
-      ),
-      bodySmall: baseTextTheme.bodySmall?.copyWith(
-        color: colors.mutedText,
-        fontFamilyFallback: AppTextStyles.fontFallbacks,
-      ),
-      labelLarge: baseTextTheme.labelLarge?.copyWith(
-        color: colors.onPrimary,
-        fontWeight: FontWeight.w700,
-        fontFamilyFallback: AppTextStyles.fontFallbacks,
-      ),
-      labelMedium: baseTextTheme.labelMedium?.copyWith(
-        color: colors.mutedText,
-        fontFamilyFallback: AppTextStyles.fontFallbacks,
-      ),
-      labelSmall: baseTextTheme.labelSmall?.copyWith(
-        color: colors.mutedText,
-        fontFamilyFallback: AppTextStyles.fontFallbacks,
-      ),
+      displayLarge: type(baseTextTheme.displayLarge, 46, 1.12, colors.headingText),
+      displayMedium: type(baseTextTheme.displayMedium, 38, 1.15, colors.headingText),
+      displaySmall: type(baseTextTheme.displaySmall, 32, 1.18, colors.headingText,
+        weight: FontWeight.w700),
+      headlineLarge: type(baseTextTheme.headlineLarge, 28, 1.2, colors.headingText),
+      headlineMedium: type(baseTextTheme.headlineMedium, 25, 1.22, colors.headingText),
+      headlineSmall: type(baseTextTheme.headlineSmall, 22, 1.24, colors.headingText,
+        weight: FontWeight.w700),
+      titleLarge: type(baseTextTheme.titleLarge, 19, 1.28, colors.headingText,
+        weight: FontWeight.w700),
+      titleMedium: type(baseTextTheme.titleMedium, 15, 1.32, colors.bodyText,
+        weight: FontWeight.w600),
+      titleSmall: type(baseTextTheme.titleSmall, 13, 1.34, colors.bodyText,
+        weight: FontWeight.w600),
+      bodyLarge: type(baseTextTheme.bodyLarge, 15, 1.42, colors.bodyText),
+      bodyMedium: type(baseTextTheme.bodyMedium, 14, 1.42, colors.bodyText),
+      bodySmall: type(baseTextTheme.bodySmall, 12, 1.4, colors.mutedText),
+      labelLarge: type(baseTextTheme.labelLarge, 13, 1.3, colors.onPrimary,
+        weight: FontWeight.w700),
+      labelMedium: type(baseTextTheme.labelMedium, 12, 1.3, colors.mutedText),
+      labelSmall: type(baseTextTheme.labelSmall, 11, 1.3, colors.mutedText),
     );
 
     final fieldBorder = OutlineInputBorder(
@@ -134,8 +116,8 @@ abstract final class AppTheme {
         fillColor: colors.surface,
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg,
-          vertical: AppSpacing.md,
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm,
         ),
         hintStyle: textTheme.bodyMedium?.copyWith(color: colors.mutedText),
         labelStyle: textTheme.bodyMedium?.copyWith(color: colors.mutedText),
@@ -148,6 +130,11 @@ abstract final class AppTheme {
         focusedBorder: focusedFieldBorder,
         errorBorder: errorFieldBorder,
         focusedErrorBorder: errorFieldBorder,
+      ),
+      appBarTheme: const AppBarTheme(toolbarHeight: 52),
+      listTileTheme: const ListTileThemeData(
+        contentPadding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        minVerticalPadding: AppSpacing.xs,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
@@ -163,9 +150,9 @@ abstract final class AppTheme {
         style: TextButton.styleFrom(
           minimumSize: const Size(AppSizes.touchTarget, AppSizes.touchTarget),
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-          foregroundColor: colors.primary,
+          foregroundColor: colors.link,
           textStyle: textTheme.labelLarge?.copyWith(
-            color: colors.primary,
+            color: colors.link,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -173,10 +160,10 @@ abstract final class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size.fromHeight(AppSizes.authButtonHeight),
-          foregroundColor: colors.primary,
+          foregroundColor: colors.link,
           side: BorderSide(color: colors.border),
           shape: const StadiumBorder(),
-          textStyle: textTheme.labelLarge?.copyWith(color: colors.primary),
+          textStyle: textTheme.labelLarge?.copyWith(color: colors.link),
         ),
       ),
       cardTheme: CardThemeData(

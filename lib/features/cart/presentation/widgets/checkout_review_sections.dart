@@ -28,13 +28,13 @@ class CheckoutMethodsRow extends StatelessWidget {
             padding: EdgeInsets.zero,
             child: Semantics(selected: selected == method, button: true, child: InkWell(
               onTap: onSelected == null ? null : () => onSelected!(method),
-              child: Padding(padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 11),
+              child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
                 child: Column(children: [
                   Icon(switch (method) {
                     CheckoutMethod.delivery => Icons.delivery_dining_rounded,
                     CheckoutMethod.dineIn => Icons.table_restaurant_outlined,
                     CheckoutMethod.pickup => Icons.shopping_bag_outlined,
-                  }, color: selected == method ? colors.onPrimary : colors.link),
+                  }, size: 20, color: selected == method ? colors.onPrimary : colors.link),
                   const SizedBox(height: 5),
                   Text(switch (method) {
                     CheckoutMethod.delivery => l.orders.ar ? 'توصيل' : 'Delivery',
@@ -69,7 +69,7 @@ class CheckoutOrderItems extends StatelessWidget {
           Divider(color: colors.divider),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             ClipRRect(borderRadius: BorderRadius.circular(10),
-              child: SizedBox.square(dimension: 58, child: AppNetworkImage(
+              child: SizedBox.square(dimension: 50, child: AppNetworkImage(
                 url: line.imageUrl,
                 placeholder: ColoredBox(color: colors.iconSurface, child: const Icon(Icons.restaurant)),
               ))),

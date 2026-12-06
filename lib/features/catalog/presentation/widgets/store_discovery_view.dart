@@ -107,62 +107,69 @@ class _StoreDiscoveryViewState extends State<StoreDiscoveryView> {
     return BlocProvider<StoreOffersCubit>(
       create: (_) => sl<StoreOffersCubit>(),
       child: Scaffold(
-      backgroundColor: colors.background,
-      body: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent),
-        child: BlocListener<StoreDiscoveryCubit, StoreDiscoveryState>(
-          listenWhen: (previous, current) =>
-              previous.selectedCuisineId != current.selectedCuisineId ||
-              previous.openNowOnly != current.openNowOnly,
-          listener: (_, __) => _resetScroll(),
-          child: CustomScrollView(
-                key: const PageStorageKey('store_discovery_scroll'),
-                controller: _scrollController,
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: BrandHeaderSurface(
-                      child: SafeArea(bottom: false, child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 760),
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                            child: Column(children: [
-                              DiscoveryHeader(title: widget.title, showBack: canGoBack),
-                              Padding(
-                                padding: const EdgeInsetsDirectional.only(end: AppSpacing.md),
-                                child: Row(children: [
-                                  Expanded(child: DiscoverySearchBar(hintText: widget.searchHint)),
-                                  const DiscoveryFilterButton(),
-                                ]),
-                              ),
-                            ]),
+        backgroundColor: colors.primary,
+        body: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent),
+          child: SafeArea(
+            bottom: false,
+            child: ColoredBox(
+              color: colors.background,
+              child: BlocListener<StoreDiscoveryCubit, StoreDiscoveryState>(
+                listenWhen: (previous, current) =>
+                    previous.selectedCuisineId != current.selectedCuisineId ||
+                    previous.openNowOnly != current.openNowOnly,
+                listener: (_, __) => _resetScroll(),
+                child: CustomScrollView(
+                  key: const PageStorageKey('store_discovery_scroll'),
+                  controller: _scrollController,
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: BrandHeaderSurface(
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 760),
+                            child: Padding(
+                              padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                              child: Column(children: [
+                                DiscoveryHeader(title: widget.title, showBack: canGoBack),
+                                Padding(
+                                  padding: const EdgeInsetsDirectional.only(end: AppSpacing.md),
+                                  child: Row(children: [
+                                    Expanded(child: DiscoverySearchBar(hintText: widget.searchHint)),
+                                    const DiscoveryFilterButton(),
+                                  ]),
+                                ),
+                              ]),
+                            ),
                           ),
                         ),
-                      )),
+                      ),
                     ),
-                  ),
-                  SliverPadding(
-                    padding: EdgeInsets.symmetric(horizontal:
-                        ((MediaQuery.sizeOf(context).width - 760) / 2).clamp(0.0, double.infinity).toDouble()),
-                    sliver: SliverMainAxisGroup(slivers: [
-                  const SliverToBoxAdapter(child: DiscoveryCuisineFilter()),
-                  const SliverToBoxAdapter(child: DiscoveryFilterBar()),
-                  SliverToBoxAdapter(
-                    child: DiscoverySectionHeader(
-                      title: widget.sectionTitle,
-                      subtitle: widget.sectionHint,
+                    SliverPadding(
+                      padding: EdgeInsets.symmetric(horizontal:
+                          ((MediaQuery.sizeOf(context).width - 760) / 2)
+                              .clamp(0.0, double.infinity).toDouble()),
+                      sliver: SliverMainAxisGroup(slivers: [
+                        const SliverToBoxAdapter(child: DiscoveryCuisineFilter()),
+                        const SliverToBoxAdapter(child: DiscoveryFilterBar()),
+                        SliverToBoxAdapter(
+                          child: DiscoverySectionHeader(
+                            title: widget.sectionTitle,
+                            subtitle: widget.sectionHint,
+                          ),
+                        ),
+                        StoreResultsSliver(onStoreTap: _openStore),
+                        const StorePaginationSliver(),
+                        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
+                      ]),
                     ),
-                  ),
-                  StoreResultsSliver(onStoreTap: _openStore),
-                  const StorePaginationSliver(),
-                  const SliverToBoxAdapter(
-                      child: SizedBox(height: AppSpacing.lg)),
-                    ]),
-                  ),
-                ],
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),
-    ));
+    );
   }
 }

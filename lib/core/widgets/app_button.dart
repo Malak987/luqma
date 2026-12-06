@@ -62,7 +62,7 @@ class AppButton extends StatelessWidget {
     final effectiveHeight = height ?? AppSizes.authButtonHeight;
     final effectiveRadius = borderRadius ?? AppRadius.pillRadius;
     final effectivePadding =
-        padding ?? const EdgeInsets.symmetric(horizontal: AppSpacing.xl);
+        padding ?? const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 10);
     final canPress = enabled && !loading && onPressed != null;
 
     final buttonChild = loading
@@ -86,7 +86,6 @@ class AppButton extends StatelessWidget {
 
     Widget result = SizedBox(
       width: width,
-      height: effectiveHeight,
       child: ElevatedButton(
         onPressed: canPress ? onPressed : null,
         style: ElevatedButton.styleFrom(
@@ -96,6 +95,7 @@ class AppButton extends StatelessWidget {
               (backgroundColor ?? colors.primary).withValues(alpha: .45),
           disabledForegroundColor: effectiveForeground.withValues(alpha: .65),
           elevation: elevation ?? AppElevation.none,
+          minimumSize: Size(0, effectiveHeight),
           padding: effectivePadding,
           shape: RoundedRectangleBorder(
             borderRadius: effectiveRadius,
@@ -153,14 +153,12 @@ class _ButtonContent extends StatelessWidget {
           );
     final label = Text(
       text,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
       textAlign: TextAlign.center,
       style: textStyle?.copyWith(color: foregroundColor),
     );
 
     if (resolvedIcon == null) {
-      return Center(child: label);
+      return Align(heightFactor: 1, child: label);
     }
 
     final iconWithSpacing = Padding(

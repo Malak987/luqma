@@ -126,13 +126,15 @@ class AppTextField extends StatelessWidget {
       hintText: hintText,
       labelText: labelText,
       errorText: errorText,
+      errorMaxLines: 3,
+      constraints: BoxConstraints(minHeight: height ?? AppSizes.authFieldHeight),
       filled: true,
       fillColor: backgroundColor ?? semanticColors.surface,
       isDense: true,
       contentPadding: contentPadding ??
           const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.md,
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
           ),
       hintStyle: hintStyle ??
           theme.textTheme.bodyMedium?.copyWith(
@@ -182,9 +184,7 @@ class AppTextField extends StatelessWidget {
       autofillHints: autofillHints,
     );
 
-    if (height != null || width != null) {
-      field = SizedBox(width: width, height: height, child: field);
-    }
+    if (width != null) field = SizedBox(width: width, child: field);
 
     return Semantics(
       textField: true,

@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../../core/theme/app_sizes.dart';
+import '../../../../core/widgets/app_content_width.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/localization/app_localizations.dart';
@@ -124,79 +126,82 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
         backgroundColor: colors.primary,
         foregroundColor: colors.onPrimary,
       ),
-      body: SafeArea(
-        child: BlocListener<ProfileCubit, ProfileState>(
-          listenWhen: (previous, current) =>
-              previous.profile?.email != current.profile?.email ||
-              previous.status != current.status,
-          listener: (context, state) => _onProfileChanged(state),
-          child: BlocListener<PasswordResetCubit, PasswordResetState>(
+      body: AppContentWidth(
+        maxWidth: AppSizes.formContentMaxWidth,
+        child: SafeArea(
+          child: BlocListener<ProfileCubit, ProfileState>(
             listenWhen: (previous, current) =>
-                previous.status != current.status ||
-                previous.failedAction != current.failedAction ||
-                previous.isResending != current.isResending ||
-                previous.email != current.email,
-            listener: (context, state) =>
-                _onResetStateChanged(context, l10n, state),
-            child: BlocBuilder<ProfileCubit, ProfileState>(
-              builder: (context, profileState) {
-                final email = profileState.email;
+                previous.profile?.email != current.profile?.email ||
+                previous.status != current.status,
+            listener: (context, state) => _onProfileChanged(state),
+            child: BlocListener<PasswordResetCubit, PasswordResetState>(
+              listenWhen: (previous, current) =>
+                  previous.status != current.status ||
+                  previous.failedAction != current.failedAction ||
+                  previous.isResending != current.isResending ||
+                  previous.email != current.email,
+              listener: (context, state) =>
+                  _onResetStateChanged(context, l10n, state),
+              child: BlocBuilder<ProfileCubit, ProfileState>(
+                builder: (context, profileState) {
+                  final email = profileState.email;
 
-                if (profileState.hasLoadFailure) {
-                  return _CenteredFeedback(
-                    icon: Icons.cloud_off_outlined,
-                    message: copy.profileLoadFailed,
-                    action: AppButton(
-                      key: const Key('change-password-retry-profile'),
-                      text: copy.retry,
-                      onPressed: context.read<ProfileCubit>().load,
-                    ),
-                  );
-                }
+                  if (profileState.hasLoadFailure) {
+                    return _CenteredFeedback(
+                      icon: Icons.cloud_off_outlined,
+                      message: copy.profileLoadFailed,
+                      action: AppButton(
+                        key: const Key('change-password-retry-profile'),
+                        text: copy.retry,
+                        onPressed: context.read<ProfileCubit>().load,
+                      ),
+                    );
+                  }
 
-                if (email == null) {
-                  // No address on file: never substitute one, and offer a way
-                  // forward instead of a dead end.
-                  return _CenteredFeedback(
-                    icon: Icons.alternate_email,
-                    message: profileState.profile == null
-                        ? copy.profileLoading
-                        : copy.profileEmailMissing,
-                    loading: profileState.profile == null,
-                    action: profileState.profile == null
-                        ? null
-                        : Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              AppButton(
-                                key: const Key('change-password-retry-email'),
-                                text: copy.retry,
-                                onPressed: context.read<ProfileCubit>().load,
-                              ),
-                              const SizedBox(height: AppSpacing.sm),
-                              TextButton(
-                                key: const Key(
-                                    'change-password-sign-in-recovery'),
-                                onPressed: _openSignInRecovery,
-                                child: Text(copy.useSignInRecovery),
-                              ),
-                              const SizedBox(height: AppSpacing.sm),
-                              Text(
-                                copy.profileEmailMissingHelp,
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.bodySmall
-                                    ?.copyWith(color: colors.mutedText),
-                              ),
-                            ],
-                          ),
-                  );
-                }
+                  if (email == null) {
+                    // No address on file: never substitute one, and offer a way
+                    // forward instead of a dead end.
+                    return _CenteredFeedback(
+                      icon: Icons.alternate_email,
+                      message: profileState.profile == null
+                          ? copy.profileLoading
+                          : copy.profileEmailMissing,
+                      loading: profileState.profile == null,
+                      action: profileState.profile == null
+                          ? null
+                          : Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                AppButton(
+                                  key: const Key('change-password-retry-email'),
+                                  text: copy.retry,
+                                  onPressed: context.read<ProfileCubit>().load,
+                                ),
+                                const SizedBox(height: AppSpacing.sm),
+                                TextButton(
+                                  key: const Key(
+                                      'change-password-sign-in-recovery'),
+                                  onPressed: _openSignInRecovery,
+                                  child: Text(copy.useSignInRecovery),
+                                ),
+                                const SizedBox(height: AppSpacing.sm),
+                                Text(
+                                  copy.profileEmailMissingHelp,
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.bodySmall
+                                      ?.copyWith(color: colors.mutedText),
+                                ),
+                              ],
+                            ),
+                    );
+                  }
 
-                return _buildForm(context, l10n, email);
-              },
+                  return _buildForm(context, l10n, email);
+                },
+              ),
             ),
           ),
-        ),
+        )
       ),
     );
   }
@@ -208,6 +213,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
   ) {
     final copy = l10n.account;
     return SingleChildScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Form(
         key: _formKey,

@@ -65,6 +65,7 @@ class StoreCard extends StatelessWidget {
       address: store.address,
     );
     final metadata = _metadata(copy, colors);
+    final hasLogo = store.iconUrl?.trim().isNotEmpty ?? false;
 
     Widget artwork = AppNetworkImage(
       url: store.hasUploadedCover ? store.coverImageUrl : null,
@@ -104,8 +105,9 @@ class StoreCard extends StatelessWidget {
                       ConstrainedBox(
                         constraints: const BoxConstraints(minHeight: 36),
                         child: Padding(
-                          padding: const EdgeInsetsDirectional.only(
-                              start: 96, end: AppSpacing.xs),
+                          padding: EdgeInsetsDirectional.only(
+                              start: hasLogo ? 80 : AppSpacing.md,
+                              end: AppSpacing.xs),
                           child: Row(
                             children: [
                               Expanded(
@@ -129,23 +131,24 @@ class StoreCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  PositionedDirectional(
-                    start: AppSpacing.md,
-                    top: 35,
-                    child: Container(
-                      width: 72,
-                      height: 72,
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                          shape: BoxShape.circle, color: colors.surface),
-                      child: ClipOval(
-                        child: AppNetworkImage(
-                          url: store.iconUrl,
-                          placeholder: const StoreArtworkPlaceholder(),
+                  if (hasLogo)
+                    PositionedDirectional(
+                      start: AppSpacing.md,
+                      top: 44,
+                      child: Container(
+                        width: 56,
+                        height: 56,
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                            shape: BoxShape.circle, color: colors.surface),
+                        child: ClipOval(
+                          child: AppNetworkImage(
+                            url: store.iconUrl,
+                            placeholder: const StoreArtworkPlaceholder(),
+                          ),
                         ),
                       ),
                     ),
-                  ),
                   if (promotionBadge != null)
                     PositionedDirectional(
                       top: AppSpacing.sm,

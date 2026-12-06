@@ -315,24 +315,10 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
         AppSemanticColors.light;
     return Scaffold(
       backgroundColor: colors.background,
-      // Overlay the summary instead of resizing the menu viewport when the
-      // first item is added. A trailing sliver keeps the last row reachable.
-      body: ValueListenableBuilder<bool>(
-        valueListenable: _sections.barPinned,
-        // The page is the child: only the status bar style rebuilds.
-        child: _buildBody(),
-        builder: (context, pinned, child) {
-          // Light icons over the cover; dark icons once the light bar is
-          // pinned under the status bar (dark theme keeps light icons).
-          final darkTheme = Theme.of(context).brightness == Brightness.dark;
-          final style = (pinned && !darkTheme)
-              ? SystemUiOverlayStyle.dark
-              : SystemUiOverlayStyle.light;
-          return AnnotatedRegion<SystemUiOverlayStyle>(
-            value: style.copyWith(statusBarColor: Colors.transparent),
-            child: child!,
-          );
-        },
+      body: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: Theme.of(context).brightness == Brightness.dark
+            ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        child: SafeArea(bottom: false, child: _buildBody()),
       ),
     );
   }

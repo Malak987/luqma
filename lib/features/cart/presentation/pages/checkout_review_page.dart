@@ -9,6 +9,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/app_content_width.dart';
 import '../cubit/cart_cubit.dart';
 import '../../domain/entities/cart.dart';
 import '../../domain/entities/delivery_quote.dart';
@@ -118,7 +119,7 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
             if (delivery && (snapshot.connectionState != ConnectionState.done ||
                 quote == null || quote.distanceMeters > GetStoresUseCase.maximumDeliveryMeters ||
                 quote.estimatedFee == null)) return const SizedBox.shrink();
-            return SafeArea(top: false, child: Padding(
+            return AppContentWidth(child: SafeArea(top: false, child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
             child: FilledButton.icon(
               icon: const Icon(Icons.check_circle_outline),
@@ -149,9 +150,12 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
                     reviewedDeliveryFee: quote?.estimatedFee, offer: offer);
               },
             ),
-          ));
+          )));
           }),
-        body: SafeArea(child: ListView(padding: const EdgeInsets.all(AppSpacing.md), children: [
+        body: AppContentWidth(child: SafeArea(child: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.all(AppSpacing.md),
+          children: [
           if (checkout.busy) const LinearProgressIndicator(),
           if (checkout.checkHistory) ...[
             Text(l.orders.verifyHistory),
@@ -244,7 +248,7 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
             if (state.isSynchronizationFailure || state.hasError)
               TextButton(onPressed: () => cartCubit.refresh(force: true), child: Text(l.cart.retry)),
           ],
-        ])),
+        ]))),
       )),
     );
   }

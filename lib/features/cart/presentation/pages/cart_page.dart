@@ -2,6 +2,8 @@ import 'checkout_review_page.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../orders/presentation/order_cubits.dart';
 import 'package:flutter/material.dart';
+
+import '../../../../core/widgets/app_content_width.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/error/failures.dart';
@@ -40,23 +42,25 @@ class CartPage extends StatelessWidget {
     return Scaffold(
       key: const Key('cart_page'),
       backgroundColor: colors.background,
-      body: Stack(
-        children: [
-          const _CartGlow(),
-          SafeArea(
-            bottom: false,
-            child: BlocBuilder<CartCubit, CartState>(
-              buildWhen: _affectsVisibleUi,
-              builder: (context, state) => CartPageContent(
-                state: state,
-                storeId: context.read<CartCubit>().storeHint,
-                onRetry: () => context.read<CartCubit>().refresh(force: true),
-                onClearCart: context.read<CartCubit>().clearCart,
-                onBrowseRestaurants: onBrowseRestaurants,
+      body: AppContentWidth(
+        child: Stack(
+          children: [
+            const _CartGlow(),
+            SafeArea(
+              bottom: false,
+              child: BlocBuilder<CartCubit, CartState>(
+                buildWhen: _affectsVisibleUi,
+                builder: (context, state) => CartPageContent(
+                  state: state,
+                  storeId: context.read<CartCubit>().storeHint,
+                  onRetry: () => context.read<CartCubit>().refresh(force: true),
+                  onClearCart: context.read<CartCubit>().clearCart,
+                  onBrowseRestaurants: onBrowseRestaurants,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        )
       ),
     );
   }

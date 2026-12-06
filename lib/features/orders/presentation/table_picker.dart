@@ -69,7 +69,9 @@ class _TablePickerState extends State<TablePicker> {
             ),
           const SizedBox(height: 8),
           LayoutBuilder(builder: (context, constraints) {
-          final columns = constraints.maxWidth >= 320 ? 2 : 1;
+          final scaled = MediaQuery.textScalerOf(context).scale(14) / 14;
+          final columns = (constraints.maxWidth / (138 * scaled)).floor()
+              .clamp(1, 4).toInt();
           final width = (constraints.maxWidth - 10 * (columns - 1)) / columns;
           return Wrap(spacing: 10, runSpacing: 10, children: [
             for (final table in visible)
@@ -110,7 +112,7 @@ class _TableCard extends StatelessWidget {
         child: Column(children: [
           Align(alignment: AlignmentDirectional.centerEnd, child: Icon(
             selected ? Icons.check_circle : Icons.radio_button_unchecked, size: 18, color: color)),
-          SizedBox(width: 90, height: 52, child: TableSeating(capacity: table.capacity, color: color)),
+          SizedBox(width: 74, height: 44, child: TableSeating(capacity: table.capacity, color: color)),
           const SizedBox(height: 6),
           Text(table.name ?? table.id, textAlign: TextAlign.center, style: theme.textTheme.titleSmall?.copyWith(color: color)),
           if (table.capacity != null) Text(copy.seats(table.capacity!), style: theme.textTheme.bodySmall?.copyWith(color: color)),

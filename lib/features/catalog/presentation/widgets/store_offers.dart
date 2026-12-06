@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -103,20 +105,26 @@ class _OffersContentState extends State<_OffersContent> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xxs),
-                SizedBox(
-                  height: _OfferTile.height,
-                  child: ListView.separated(
-                    key: const PageStorageKey('store_offers_list'),
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                    itemCount: items.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.xs),
-                    itemBuilder: (context, index) => _OfferTile(
-                      item: items[index],
-                      onTap: () => widget.onOpenItem(items[index]),
+                LayoutBuilder(builder: (context, constraints) {
+                  final width = (constraints.maxWidth * .41)
+                      .clamp(124.0, 172.0).toDouble();
+                  final height = items.fold<double>(0, (height, item) =>
+                      math.max(height, _OfferTile.layoutHeight(context, item, width)));
+                  return SizedBox(
+                    height: height,
+                    child: ListView.separated(
+                      key: const PageStorageKey('store_offers_list'),
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                      itemCount: items.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
+                      itemBuilder: (context, index) => _OfferTile(
+                        width: width, item: items[index],
+                        onTap: () => widget.onOpenItem(items[index]),
+                      ),
                     ),
-                  ),
-                ),
+                  );
+                }),
               ],
             ),
           ),
@@ -129,12 +137,41 @@ class _OffersContentState extends State<_OffersContent> {
 /// Offer card: the photo in a rounded box with a "Save X" badge, then the
 /// name and the price with the old price struck through under it.
 class _OfferTile extends StatelessWidget {
-  const _OfferTile({required this.item, required this.onTap});
+  const _OfferTile({required this.width, required this.item, required this.onTap});
+  final double width;
   final MenuItem item;
   final VoidCallback onTap;
 
-  static const double width = 116;
-  static const double height = 206;
+  static double layoutHeight(BuildContext context, MenuItem item, double width) {
+    final l = AppLocalizations.of(context);
+    final text = Theme.of(context).textTheme;
+    final fallback = DefaultTextStyle.of(context).style;
+
+    double height(String value, TextStyle? style, {int? maxLines}) {
+      final painter = TextPainter(
+        text: TextSpan(text: value, style: fallback.merge(style)),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        locale: l.locale,
+        maxLines: maxLines,
+        ellipsis: maxLines == null ? null : '…',
+      )..layout(maxWidth: width);
+      final result = painter.height;
+      painter.dispose();
+      return result;
+    }
+
+    final name = l.locale.languageCode == 'ar' ? item.nameAr : item.nameEn;
+    final title = height(name, text.bodySmall?.copyWith(fontWeight: FontWeight.w700),
+        maxLines: 2);
+    final price = height(l.catalog.money(item.price),
+        text.titleSmall?.copyWith(fontWeight: FontWeight.w800));
+    final oldPrice = item.hasSale
+        ? height(l.catalog.money(item.compareAtPrice!), text.bodySmall) + AppSpacing.xxs
+        : 0.0;
+    return (width + AppSpacing.xs + title + 2 + price + oldPrice + AppSpacing.xs)
+        .ceilToDouble();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -172,19 +209,25 @@ class _OfferTile extends StatelessWidget {
                     PositionedDirectional(
                       top: AppSpacing.xxs + 2,
                       start: AppSpacing.xxs + 2,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: colors.primary,
-                          borderRadius: AppRadius.smallRadius,
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          child: Text(
-                            l.catalog.save(saving),
-                            style: theme.textTheme.labelSmall?.copyWith(
-                                color: colors.onPrimary,
-                                fontWeight: FontWeight.w800),
+                      end: AppSpacing.xxs + 2,
+                      child: Align(
+                        alignment: AlignmentDirectional.topStart,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: colors.primary,
+                            borderRadius: AppRadius.smallRadius,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            child: Text(
+                              l.catalog.save(saving),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                  color: colors.onPrimary,
+                                  fontWeight: FontWeight.w800),
+                            ),
                           ),
                         ),
                       ),

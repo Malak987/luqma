@@ -39,8 +39,10 @@ void main() {
     WidgetTester tester, {
     List<Address> addresses = const <Address>[home, work],
     Locale locale = const Locale('en'),
+    Size size = const Size(800, 1000),
+    double textScale = 1,
   }) async {
-    await tester.binding.setSurfaceSize(const Size(800, 1000));
+    await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     final cubit = AddressSetupCubit(
@@ -57,6 +59,10 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: locale,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
           home: Scaffold(
             body: Builder(
               builder: (context) => Center(
@@ -118,12 +124,20 @@ void main() {
   });
 
   testWidgets('renders in Arabic RTL without overflow', (tester) async {
-    await pumpHost(tester, locale: const Locale('ar'));
+    await pumpHost(tester,
+        locale: const Locale('ar'), size: const Size(320, 640), textScale: 2);
 
     await tester.tap(find.byKey(const Key('open_address_sheet')));
     await tester.pumpAndSettle();
 
     expect(find.text('عنوان التوصيل'), findsOneWidget);
+    final copy = AppLocalizations(const Locale('ar')).address;
+    expect(find.text(copy.defaultBadge), findsOneWidget);
+    expect(find.text(copy.selectedBadge), findsOneWidget);
+    final edit = find.byKey(const Key('address_edit_home-1'));
+    await tester.ensureVisible(edit);
+    await tester.pumpAndSettle();
+    expect(edit.hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

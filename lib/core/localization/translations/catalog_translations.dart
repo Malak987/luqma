@@ -113,7 +113,7 @@ class CatalogTranslations {
       : 'No recognized restaurants category is available right now';
   String get searchRestaurants =>
       _ar ? 'ابحث عن مطعم...' : 'Search for a restaurant...';
-  String get searchStores => _ar ? 'ابحث عن متجر...' : 'Search for a store...';
+  String get searchStores => _ar ? 'ابحث عن محل' : 'Find a store';
   String get suggestedRestaurants =>
       _ar ? 'المطاعم المقترحة' : 'Suggested restaurants';
   String get suggestedRestaurantsHint => _ar

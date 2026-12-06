@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../../../core/widgets/app_button.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lottie/lottie.dart';
 
@@ -187,7 +189,6 @@ class _OnboardingPageState extends State<OnboardingPage>
                         child: Text(
                           l10n.onboarding.skip,
                           style: TextStyle(
-                            fontSize: 16.0,
                             fontWeight: FontWeight.w600,
                             color: colors.primary,
                           ),
@@ -267,30 +268,14 @@ class _OnboardingPageState extends State<OnboardingPage>
             ),
           ),
           SizedBox(height: isCompact ? 10.0 : 14.0),
-          SizedBox(
+          AppButton(
+            key: const Key('onboarding_next_button'),
             width: double.infinity,
-            height: isCompact ? 48.0 : 52.0,
-            child: ElevatedButton(
-              key: const Key('onboarding_next_button'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: colors.primary,
-                foregroundColor: colors.onPrimary,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14.0),
-                ),
-                elevation: 0,
-              ),
-              onPressed: () => context.read<OnboardingCubit>().nextSlide(),
-              child: Text(
-                state.isLastSlide
-                    ? l10n.onboarding.getStarted
-                    : l10n.onboarding.next,
-                style: const TextStyle(
-                  fontSize: 18.0,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
+            text: state.isLastSlide ? l10n.onboarding.getStarted : l10n.onboarding.next,
+            backgroundColor: colors.primary,
+            foregroundColor: colors.onPrimary,
+            borderRadius: BorderRadius.circular(14),
+            onPressed: () => context.read<OnboardingCubit>().nextSlide(),
           ),
         ],
       ),
@@ -310,76 +295,50 @@ class _OnboardingPageState extends State<OnboardingPage>
     required AppSemanticColors colors,
     required bool isCompact,
   }) {
-    final horizontalGutter = isCompact ? 20.0 : 24.0;
+    final gutter = isCompact ? 16.0 : 20.0;
 
-    return MediaQuery.withClampedTextScaling(
-      // Keeps the slide safe under extreme accessibility text scaling so it never overflows.
-      maxScaleFactor: 1.3,
-      child: Column(
-        key: key,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          // 1. Large Lottie Illustration — occupies full available screen width
-          // and all remaining vertical height in the slide.
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                return SizedBox(
-                  key: animationKey,
-                  width: constraints.maxWidth,
-                  height: constraints.maxHeight,
-                  child: _buildIllustration(
-                    lottieAsset: lottieAsset,
-                    lottieController: lottieController,
-                    fallbackAsset: fallbackAsset,
-                    disableAnimations: disableAnimations,
-                  ),
-                );
-              },
-            ),
+    return LayoutBuilder(
+      key: key,
+      builder: (context, constraints) {
+        final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
+        final scroll = constraints.maxHeight < 380 || textScale > 1.3;
+        final artwork = SizedBox(
+          key: animationKey,
+          width: double.infinity,
+          height: scroll
+              ? (constraints.maxHeight * .48).clamp(100.0, 260.0).toDouble()
+              : double.infinity,
+          child: _buildIllustration(
+            lottieAsset: lottieAsset,
+            lottieController: lottieController,
+            fallbackAsset: fallbackAsset,
+            disableAnimations: disableAnimations,
           ),
-
-          // 2. Slide Title — positioned directly below the illustration.
-          Padding(
-            padding: EdgeInsets.only(
-              top: isCompact ? 8.0 : 16.0,
-              left: horizontalGutter,
-              right: horizontalGutter,
-            ),
-            child: Text(
-              title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: colors.headingText,
-                height: 1.25,
+        );
+        final content = Column(
+          children: [
+            if (scroll) artwork else Expanded(child: artwork),
+            Padding(
+              padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 4),
+              child: Text(
+                title,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  color: colors.headingText, fontWeight: FontWeight.w800),
               ),
             ),
-          ),
-
-          // 3. Slide Description — positioned directly below the title.
-          Padding(
-            padding: EdgeInsets.only(
-              top: 6.0,
-              bottom: isCompact ? 4.0 : 8.0,
-              left: horizontalGutter,
-              right: horizontalGutter,
-            ),
-            child: Text(
-              subtitle,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colors.mutedText,
-                height: 1.4,
+            Padding(
+              padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 8),
+              child: Text(
+                subtitle,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(color: colors.mutedText),
               ),
             ),
-          ),
-        ],
-      ),
+          ],
+        );
+        return scroll ? SingleChildScrollView(child: content) : content;
+      },
     );
   }
 

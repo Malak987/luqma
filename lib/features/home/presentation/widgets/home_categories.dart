@@ -115,7 +115,8 @@ class HomeCategories extends StatelessWidget {
 
             // A slightly taller card gives the illustration more vertical
             // room without scaling or cropping the original artwork.
-            final cardHeight = tileWidth * 1.12;
+            final labelHeight = _CategoryItem.labelHeight(context);
+            final cardHeight = tileWidth * .92 + labelHeight + 5;
 
             if (!overflowing) {
               return Row(
@@ -250,6 +251,9 @@ class _CategoryItem extends StatelessWidget {
 
   static const double _radius = 24;
 
+  static double labelHeight(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(11.5) * 1.25 + 6;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -288,7 +292,7 @@ class _CategoryItem extends StatelessWidget {
 
                 // No separate label background or divider.
                 SizedBox(
-                  height: 21,
+                  height: labelHeight(context),
                   width: double.infinity,
                   child: Center(
                     child: Padding(

@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../../../core/widgets/app_content_width.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/localization/app_localizations.dart';
@@ -62,45 +64,47 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
         centerTitle: true,
         backgroundColor: colors.background,
       ),
-      body: SafeArea(child: BlocBuilder<MyOrdersCubit, MyOrdersState>(
-        builder: (context, state) => Column(children: [
-          _OrderStatusFilter(selected: state.status, onChanged: cubit.reload),
-          Expanded(child: RefreshIndicator(
-            onRefresh: state.page == 0 ? () => cubit.reload(state.status) : cubit.refreshSilently,
-            child: ListView.separated(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 20),
-              itemCount: state.items.length + 1,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
-              itemBuilder: (context, index) {
-                if (index < state.items.length) {
-                  final order = state.items[index];
-                  return _OrderSummaryCard(
-                    key: ValueKey(order.id),
-                    order: order,
-                    onTap: () => Navigator.push(context, MaterialPageRoute<void>(
-                      builder: (_) => OrderDetailsPage(order),
-                    )),
-                  );
-                }
-                if (state.busy) return const Padding(padding: EdgeInsets.all(18),
-                  child: Center(child: CircularProgressIndicator()));
-                if (state.failure != null) return TrackingSurface(child: Column(children: [
-                  Text(l.orders.failure(state.failure!), textAlign: TextAlign.center),
-                  TextButton(onPressed: cubit.loadNext, child: Text(l.cart.retry)),
-                ]));
-                if (state.items.isEmpty) return TrackingSurface(child: Column(children: [
-                  Icon(Icons.receipt_long_outlined, size: 34, color: colors.link),
-                  const SizedBox(height: 8),
-                  Text(l.orders.empty, textAlign: TextAlign.center),
-                ]));
-                if (state.hasNext) return OutlinedButton(onPressed: cubit.loadNext, child: Text(l.orders.more));
-                return const SizedBox.shrink();
-              },
-            ),
-          )),
-        ]),
-      )),
+      body: AppContentWidth(
+        child: SafeArea(child: BlocBuilder<MyOrdersCubit, MyOrdersState>(
+          builder: (context, state) => Column(children: [
+            _OrderStatusFilter(selected: state.status, onChanged: cubit.reload),
+            Expanded(child: RefreshIndicator(
+              onRefresh: state.page == 0 ? () => cubit.reload(state.status) : cubit.refreshSilently,
+              child: ListView.separated(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 20),
+                itemCount: state.items.length + 1,
+                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                itemBuilder: (context, index) {
+                  if (index < state.items.length) {
+                    final order = state.items[index];
+                    return _OrderSummaryCard(
+                      key: ValueKey(order.id),
+                      order: order,
+                      onTap: () => Navigator.push(context, MaterialPageRoute<void>(
+                        builder: (_) => OrderDetailsPage(order),
+                      )),
+                    );
+                  }
+                  if (state.busy) return const Padding(padding: EdgeInsets.all(18),
+                    child: Center(child: CircularProgressIndicator()));
+                  if (state.failure != null) return TrackingSurface(child: Column(children: [
+                    Text(l.orders.failure(state.failure!), textAlign: TextAlign.center),
+                    TextButton(onPressed: cubit.loadNext, child: Text(l.cart.retry)),
+                  ]));
+                  if (state.items.isEmpty) return TrackingSurface(child: Column(children: [
+                    Icon(Icons.receipt_long_outlined, size: 34, color: colors.link),
+                    const SizedBox(height: 8),
+                    Text(l.orders.empty, textAlign: TextAlign.center),
+                  ]));
+                  if (state.hasNext) return OutlinedButton(onPressed: cubit.loadNext, child: Text(l.orders.more));
+                  return const SizedBox.shrink();
+                },
+              ),
+            )),
+          ]),
+        ))
+      ),
     );
   }
 }

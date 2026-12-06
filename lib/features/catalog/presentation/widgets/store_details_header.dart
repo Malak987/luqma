@@ -27,30 +27,33 @@ class StoreDetailsHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The cover is not wrapped in a SafeArea: it grows by the status bar
-    // height so the image reaches the very top of the screen.
-    final topInset = MediaQuery.paddingOf(context).top;
-    final coverHeight = _coverBody + topInset;
-    final cardTop = coverHeight - _cardOverlap;
+    return LayoutBuilder(builder: (context, constraints) {
+      final topInset = MediaQuery.paddingOf(context).top;
+      final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+      final compact = constraints.maxWidth < 370 || scale > 1.35;
+      final logoSize = compact ? 60.0 : _logoSize;
+      final coverHeight = (compact ? 196.0 : _coverBody) + topInset;
+      final cardTop = coverHeight - (compact ? 68.0 : _cardOverlap);
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Stack(clipBehavior: Clip.none, children: [
-        _StoreCover(store: store, height: coverHeight),
-        Padding(
-          padding: EdgeInsets.fromLTRB(_cardInset, cardTop, _cardInset, 0),
-          child: _StoreInfoCard(store: store),
-        ),
-        PositionedDirectional(
-          start: _cardInset + _cardPadding,
-          top: cardTop - _logoOverhang,
-          child: IgnorePointer(
-            child: _StoreLogo(store: store, size: _logoSize),
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Stack(clipBehavior: Clip.none, children: [
+          _StoreCover(store: store, height: coverHeight),
+          Padding(
+            padding: EdgeInsets.fromLTRB(_cardInset, cardTop, _cardInset, 0),
+            child: _StoreInfoCard(store: store, logoSize: logoSize),
           ),
-        ),
-        _CoverActions(topInset: topInset),
-      ]),
-    );
+          PositionedDirectional(
+            start: _cardInset + _cardPadding,
+            top: cardTop - _logoOverhang,
+            child: IgnorePointer(
+              child: _StoreLogo(store: store, size: logoSize),
+            ),
+          ),
+          _CoverActions(topInset: topInset),
+        ]),
+      );
+    });
   }
 }
 
@@ -163,7 +166,8 @@ class _StoreLogo extends StatelessWidget {
 /// Burgundy container with the name, cuisines and the rating / fee / time
 /// facts. Uses [homeHeaderGradient] so it always matches Home.
 class _StoreInfoCard extends StatelessWidget {
-  const _StoreInfoCard({required this.store});
+  const _StoreInfoCard({required this.store, required this.logoSize});
+  final double logoSize;
   final Store store;
 
   @override
@@ -253,9 +257,9 @@ class _StoreInfoCard extends StatelessWidget {
               ),
               child: Column(children: [
                 Row(children: [
-                  const SizedBox(
-                    width: StoreDetailsHeader._logoSize + AppSpacing.sm,
-                    height: StoreDetailsHeader._logoSize -
+                  SizedBox(
+                    width: logoSize + AppSpacing.sm,
+                    height: logoSize -
                         StoreDetailsHeader._logoOverhang,
                   ),
                   Expanded(
@@ -277,17 +281,7 @@ class _StoreInfoCard extends StatelessWidget {
                             ),
                           ),
                         ],
-                        if (description.isNotEmpty) ...[
-                          const SizedBox(height: AppSpacing.xxs),
-                          Text(
-                            description,
-                            textAlign: TextAlign.start,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall
-                                ?.copyWith(color: Colors.white70),
-                          ),
-                        ],
+
                       ],
                     ),
                   ),
@@ -299,10 +293,32 @@ class _StoreInfoCard extends StatelessWidget {
                     color: Colors.white,
                   ),
                 ]),
+                if (description.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(color: Colors.white70),
+                    ),
+                  ),
+                ],
                 const Divider(height: 32, color: Colors.white24),
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  for (final fact in facts) Expanded(child: fact),
-                ]),
+                LayoutBuilder(builder: (context, constraints) {
+                  final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+                  final columns = (constraints.maxWidth / (88 * scale)).floor()
+                      .clamp(1, facts.length).toInt();
+                  const gap = 8.0;
+                  final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
+                  return Wrap(
+                    spacing: gap,
+                    runSpacing: AppSpacing.md,
+                    alignment: WrapAlignment.center,
+                    children: [for (final fact in facts) SizedBox(width: width, child: fact)],
+                  );
+                }),
               ]),
             ),
           ),

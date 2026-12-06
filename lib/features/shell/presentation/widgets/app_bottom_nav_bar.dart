@@ -46,7 +46,7 @@ class AppBottomNavBar extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
         child: Center(
           heightFactor: 1,
           child: ConstrainedBox(
@@ -58,20 +58,16 @@ class AppBottomNavBar extends StatelessWidget {
               elevation: 6,
               shadowColor: colors.bodyText.withValues(alpha: .20),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
                 child: LayoutBuilder(builder: (context, constraints) {
-                  if (items.isEmpty) return const SizedBox(height: 56);
-                  // Four inactive controls retain 48px targets on a 320px
-                  // screen; the selected item receives the remaining space.
+                  if (items.isEmpty) return const SizedBox.shrink();
                   final available = constraints.maxWidth;
-                  final selectedWidth = math.min(
-                    150.0,
-                    math.max(48.0, available - 48.0 * (items.length - 1)),
+                  final target = math.min(48.0, available / items.length);
+                  final selectedWidth = items.length == 1 ? available : math.min(
+                    144.0, available - target * (items.length - 1),
                   );
                   final inactiveWidth = items.length > 1
-                      ? math.max(
-                          0.0, (available - selectedWidth) / (items.length - 1))
-                      : 0.0;
+                      ? (available - selectedWidth) / (items.length - 1) : 0.0;
                   return Row(
                     children: <Widget>[
                       for (final item in items)
@@ -139,12 +135,12 @@ class _NavButton extends StatelessWidget {
             borderRadius: AppRadius.pillRadius,
             child: AnimatedContainer(
               duration: duration,
-              height: 56,
+              constraints: const BoxConstraints(minHeight: 48),
               decoration: BoxDecoration(
                 color: selected ? _cream : Colors.transparent,
                 borderRadius: AppRadius.pillRadius,
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
@@ -158,7 +154,8 @@ class _NavButton extends StatelessWidget {
                     Flexible(
                       child: Text(
                         item.label,
-                        maxLines: 1,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelLarge?.copyWith(
                           color: iconColor,
@@ -194,14 +191,14 @@ class _NavIcon extends StatelessWidget {
         : MaterialLocalizations.of(context).formatDecimal(item.badgeCount);
     return SizedBox(
       width: item.tab == MainShellTab.cart ? 36 : 24,
-      height: 36,
+      height: 32,
       child: Stack(
         alignment: item.tab == MainShellTab.cart
             ? AlignmentDirectional.centerStart
             : Alignment.center,
         clipBehavior: Clip.hardEdge,
         children: <Widget>[
-          Icon(item.icon, color: color, size: 24),
+          Icon(item.icon, color: color, size: 22),
           if (item.badgeCount > 0)
             PositionedDirectional(
               top: 0,

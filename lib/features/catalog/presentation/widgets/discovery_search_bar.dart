@@ -53,7 +53,7 @@ class _DiscoverySearchBarState extends State<DiscoverySearchBar> {
       },
       child: Padding(
         padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+            horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
         child: TextField(
           key: const Key('discovery_search'),
           controller: _controller,
@@ -64,6 +64,7 @@ class _DiscoverySearchBarState extends State<DiscoverySearchBar> {
             hintText: widget.hintText,
             filled: true,
             fillColor: colors.surface,
+            prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
             prefixIcon: Icon(Icons.search_rounded, color: colors.primary),
             suffixIcon: ValueListenableBuilder<TextEditingValue>(
               valueListenable: _controller,
@@ -77,7 +78,7 @@ class _DiscoverySearchBarState extends State<DiscoverySearchBar> {
                     ),
             ),
             contentPadding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+                horizontal: AppSpacing.sm, vertical: AppSpacing.md),
             border: border,
             enabledBorder: border,
             focusedBorder: OutlineInputBorder(

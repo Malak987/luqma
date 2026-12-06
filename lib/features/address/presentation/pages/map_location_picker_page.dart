@@ -8,6 +8,7 @@ import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/map/maplibre_config.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_sizes.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../location/domain/entities/location_coordinates.dart';
 import '../cubit/map_picker_cubit.dart';
@@ -317,18 +318,23 @@ class _MapLocationPickerViewState extends State<_MapLocationPickerView> {
                 onPressed: () => Navigator.of(context).maybePop(),
               ),
             ),
-            body: Column(
+            body: LayoutBuilder(builder: (context, constraints) {
+              final compact = constraints.maxHeight < 480 ||
+                  constraints.maxWidth < AppSizes.compactWidth;
+              return Column(
               children: [
                 // Instructions
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
-                    vertical: AppSpacing.sm,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: compact ? AppSpacing.xxs : AppSpacing.sm,
                   ),
                   child: Text(
                     l10n.mapPickerInstructions,
                     key: const Key('map_picker_instructions'),
                     textAlign: TextAlign.center,
+                    maxLines: compact ? 2 : 3,
+                    overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: colors.mutedText,
                         ),
@@ -369,6 +375,8 @@ class _MapLocationPickerViewState extends State<_MapLocationPickerView> {
                                   .bodySmall
                                   ?.copyWith(color: colors.mutedText),
                               textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ],
@@ -478,7 +486,7 @@ class _MapLocationPickerViewState extends State<_MapLocationPickerView> {
                 // Bottom confirmation panel
                 Container(
                   key: const Key('map_picker_bottom_panel'),
-                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  padding: EdgeInsets.all(compact ? AppSpacing.sm : AppSpacing.md),
                   decoration: BoxDecoration(
                     color: colors.surface,
                     border: Border(
@@ -487,7 +495,10 @@ class _MapLocationPickerViewState extends State<_MapLocationPickerView> {
                   ),
                   child: SafeArea(
                     top: false,
-                    child: Column(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: constraints.maxHeight * .52),
+                      child: SingleChildScrollView(
+                        child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         // Coordinates display
@@ -520,7 +531,7 @@ class _MapLocationPickerViewState extends State<_MapLocationPickerView> {
                                     fontWeight: FontWeight.w600,
                                   ),
                         ),
-                        const SizedBox(height: AppSpacing.md),
+                        SizedBox(height: compact ? AppSpacing.xs : AppSpacing.sm),
                         SizedBox(
                           width: double.infinity,
                           child: ElevatedButton(
@@ -552,10 +563,13 @@ class _MapLocationPickerViewState extends State<_MapLocationPickerView> {
                         ),
                       ],
                     ),
+                      ),
+                    ),
                   ),
                 ),
               ],
-            ),
+              );
+            }),
           );
         },
       ),

@@ -72,12 +72,12 @@ class AuthScaffold extends StatelessWidget {
   EdgeInsets _paddingFor(BoxConstraints constraints) {
     final width = constraints.maxWidth;
     final horizontal = width < AppSizes.compactWidth
-        ? AppSpacing.md
+        ? AppSpacing.sm
         : width < AppSizes.mediumWidth
-            ? AppSpacing.xl
+            ? AppSpacing.lg
             : AppSpacing.xxxl;
     final vertical =
-        constraints.maxHeight < 600 ? AppSpacing.md : AppSpacing.xxl;
+        constraints.maxHeight < 600 ? AppSpacing.sm : AppSpacing.xl;
 
     return EdgeInsets.symmetric(horizontal: horizontal, vertical: vertical);
   }

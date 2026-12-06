@@ -15,6 +15,7 @@ import '../../catalog/domain/usecases/get_menu_items_use_case.dart';
 import '../../catalog/domain/usecases/get_store_details_use_case.dart';
 import 'table_picker.dart';
 import 'order_tracking_cubit.dart';
+import '../../../core/widgets/app_content_width.dart';
 import 'tracking_surface.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/di/service_locator.dart';
@@ -159,99 +160,110 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
     return BlocProvider.value(
       value: _tracking,
       child: Scaffold(
-        backgroundColor: colors.background,
-        body: ListView(padding: EdgeInsets.zero, children: [
-          BrandHeaderSurface(child: SafeArea(bottom: false, child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 34),
-            child: Column(children: [
-              Row(children: [
-                _HeaderAction(icon: Icons.arrow_back, label: MaterialLocalizations.of(context).backButtonTooltip,
-                    onPressed: () => Navigator.maybePop(context)),
-                Expanded(child: Image.asset(ar ? 'assets/brand/luqma_dark.png' :
-                    'assets/brand/luqma_en_cream.png', height: 54)),
-                _HeaderAction(icon: Icons.refresh_rounded,
-                    label: ar ? 'تحديث حالة الطلب' : 'Refresh order status', onPressed: _refresh),
-              ]),
-              Text(ar ? 'تتبّع الطلب' : 'Track order',
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    color: Colors.white, fontWeight: FontWeight.w800)),
-              Text(ar ? 'تابع حالة طلبك خطوة بخطوة' : 'Follow your order step by step',
-                style: theme.textTheme.bodyMedium?.copyWith(color: const Color(0xfff6e6d2))),
-            ]),
-          ))),
-          Transform.translate(
-            offset: const Offset(0, -18),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: TrackingSurface(
-                color: colors.background, radius: 24, padding: const EdgeInsets.all(10),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  _OrderReference(order: widget.order),
-                  const SizedBox(height: 10),
-                  BlocSelector<OrderTrackingCubit, OrderTrackingSnapshot,
-                      (int?, int?, String?, String?, DateTime?)>(
-                    selector: (state) => (state.order.status, state.order.orderType,
-                      state.order.storeId, state.order.addressId, state.observedReady),
-                    builder: (context, value) => OrderTracking(status: value.$1, orderType: value.$2,
-                      storeId: value.$3, addressId: value.$4, observedReady: value.$5),
-                  ),
-                  const SizedBox(height: 10),
-                  _StoreBanner(order: widget.order, store: _store),
-                  const SizedBox(height: 10),
-                  BlocSelector<OrderTrackingCubit, OrderTrackingSnapshot, (int?, int?)>(
-                    selector: (state) => (state.order.status, state.order.orderType),
-                    builder: (context, value) => OrderProgressPanel(status: value.$1, orderType: value.$2),
-                  ),
-                  BlocSelector<OrderTrackingCubit, OrderTrackingSnapshot, OrderDriver?>(
-                    selector: (state) => state.order.orderType == 2 ? state.order.driver : null,
-                    builder: (context, driver) => driver == null ? const SizedBox.shrink() :
-                      Padding(padding: const EdgeInsets.only(top: 10), child: _DriverCard(driver)),
-                  ),
-                  BlocSelector<OrderTrackingCubit, OrderTrackingSnapshot, (String?, String?, int?)>(
-                    selector: (state) => state.order.orderType == 1
-                        ? (state.order.tableId, state.order.tableName, state.order.tableCapacity)
-                        : (null, null, null),
-                    builder: (context, tableData) {
-                      final (id, name, capacity) = tableData;
-                      if (id == null && name == null) return const SizedBox.shrink();
-                      final selected = widget.selectedTable?.id == id ? widget.selectedTable : null;
-                      return Padding(padding: const EdgeInsets.only(top: 10),
-                        child: TrackingSurface(child: ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: SizedBox(width: 68, height: 42, child: TableSeating(
-                            capacity: capacity ?? selected?.capacity, color: colors.link)),
-                          title: Text(l.orders.table),
-                          subtitle: Text(name ?? selected?.name ?? id ?? l.orders.unknown),
-                        )),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  TrackingSurface(
-                    padding: EdgeInsets.zero,
-                    child: ListTile(
-                      leading: const Icon(Icons.receipt_long_outlined),
-                      title: Text(l.orders.receipt),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: _openReceipt,
+        backgroundColor: colors.primary,
+        body: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.light,
+          child: SafeArea(
+            bottom: false,
+            child: ColoredBox(
+              color: colors.background,
+              child: AppContentWidth(child: ListView(padding: EdgeInsets.zero, children: [
+                BrandHeaderSurface(child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 34),
+                  child: Column(children: [
+                    Row(children: [
+                      _HeaderAction(icon: Icons.arrow_back, label: MaterialLocalizations.of(context).backButtonTooltip,
+                          onPressed: () => Navigator.maybePop(context)),
+                      Expanded(child: Image.asset(ar ? 'assets/brand/luqma_dark.png' :
+                          'assets/brand/luqma_en_cream.png', height: 54)),
+                      _HeaderAction(icon: Icons.refresh_rounded,
+                          label: ar ? 'تحديث حالة الطلب' : 'Refresh order status', onPressed: _refresh),
+                    ]),
+                    Text(ar ? 'تتبّع الطلب' : 'Track order',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          color: Colors.white, fontWeight: FontWeight.w800)),
+                    Text(ar ? 'تابع حالة طلبك خطوة بخطوة' : 'Follow your order step by step',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(color: const Color(0xfff6e6d2))),
+                  ]),
+                )),
+                Transform.translate(
+                  offset: const Offset(0, -18),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: TrackingSurface(
+                      color: colors.background, radius: 24, padding: const EdgeInsets.all(10),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        _OrderReference(order: widget.order),
+                        const SizedBox(height: 10),
+                        BlocSelector<OrderTrackingCubit, OrderTrackingSnapshot,
+                            (int?, int?, String?, String?, DateTime?)>(
+                          selector: (state) => (state.order.status, state.order.orderType,
+                            state.order.storeId, state.order.addressId, state.observedReady),
+                          builder: (context, value) => OrderTracking(status: value.$1, orderType: value.$2,
+                            storeId: value.$3, addressId: value.$4, observedReady: value.$5),
+                        ),
+                        const SizedBox(height: 10),
+                        _StoreBanner(order: widget.order, store: _store),
+                        const SizedBox(height: 10),
+                        BlocSelector<OrderTrackingCubit, OrderTrackingSnapshot, (int?, int?)>(
+                          selector: (state) => (state.order.status, state.order.orderType),
+                          builder: (context, value) => OrderProgressPanel(status: value.$1, orderType: value.$2),
+                        ),
+                        BlocSelector<OrderTrackingCubit, OrderTrackingSnapshot, OrderDriver?>(
+                          selector: (state) => state.order.orderType == 2 ? state.order.driver : null,
+                          builder: (context, driver) => driver == null ? const SizedBox.shrink() :
+                            Padding(padding: const EdgeInsets.only(top: 10), child: _DriverCard(driver)),
+                        ),
+                        BlocSelector<OrderTrackingCubit, OrderTrackingSnapshot, (String?, String?, int?)>(
+                          selector: (state) => state.order.orderType == 1
+                              ? (state.order.tableId, state.order.tableName, state.order.tableCapacity)
+                              : (null, null, null),
+                          builder: (context, tableData) {
+                            final (id, name, capacity) = tableData;
+                            if (id == null && name == null) return const SizedBox.shrink();
+                            final selected = widget.selectedTable?.id == id ? widget.selectedTable : null;
+                            return Padding(padding: const EdgeInsets.only(top: 10),
+                              child: TrackingSurface(child: ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: SizedBox(width: 68, height: 42, child: TableSeating(
+                                  capacity: capacity ?? selected?.capacity, color: colors.link)),
+                                title: Text(l.orders.table),
+                                subtitle: Text(name ?? selected?.name ?? id ?? l.orders.unknown),
+                              )),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 10),
+                        TrackingSurface(
+                          padding: EdgeInsets.zero,
+                          child: ListTile(
+                            leading: const Icon(Icons.receipt_long_outlined),
+                            title: Text(l.orders.receipt),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: _openReceipt,
+                          ),
+                        ),
+                        BlocSelector<OrderTrackingCubit, OrderTrackingSnapshot, String?>(
+                          selector: (state) => state.order.status == 5 ? state.order.storeId : null,
+                          builder: (context, storeId) => storeId == null || storeId.isEmpty
+                              ? const SizedBox.shrink()
+                              : RestaurantReview(storeId, key: ValueKey(widget.order.id)),
+                        ),
+                        if (widget.confirmed) Padding(padding: const EdgeInsets.only(top: 8),
+                          child: FilledButton(
+                            onPressed: () => Navigator.pushReplacementNamed(context, AppRoutes.myOrders),
+                            child: Text(l.orders.myOrders),
+                          )),
+                      ]),
                     ),
                   ),
-                  BlocSelector<OrderTrackingCubit, OrderTrackingSnapshot, String?>(
-                    selector: (state) => state.order.status == 5 ? state.order.storeId : null,
-                    builder: (context, storeId) => storeId == null || storeId.isEmpty
-                        ? const SizedBox.shrink()
-                        : RestaurantReview(storeId, key: ValueKey(widget.order.id)),
-                  ),
-                  if (widget.confirmed) Padding(padding: const EdgeInsets.only(top: 8),
-                    child: FilledButton(
-                      onPressed: () => Navigator.pushReplacementNamed(context, AppRoutes.myOrders),
-                      child: Text(l.orders.myOrders),
-                    )),
-                ]),
-              ),
+                ),
+              ])),
             ),
           ),
-        ]),
+        ),
       ),
     );
   }

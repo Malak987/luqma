@@ -128,7 +128,10 @@ class _AddressTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(
@@ -146,7 +149,6 @@ class _AddressTile extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: AppSpacing.xs),
               if (address.isDefault)
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -162,8 +164,7 @@ class _AddressTile extends StatelessWidget {
                     ),
                   ),
                 ),
-              if (selected) ...[
-                const SizedBox(width: AppSpacing.xs),
+              if (selected)
                 Container(
                   padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.xs, vertical: 4),
@@ -177,21 +178,6 @@ class _AddressTile extends StatelessWidget {
                       color: colors.onPrimary,
                       fontWeight: FontWeight.w700,
                     ),
-                  ),
-                ),
-              ],
-              const Spacer(),
-              if (onEdit != null)
-                TextButton.icon(
-                  key: Key('address_edit_${address.id}'),
-                  onPressed: onEdit,
-                  icon: const Icon(Icons.edit_outlined, size: 18),
-                  label: Text(l10n.editAction),
-                  style: TextButton.styleFrom(
-                    foregroundColor: colors.link,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.xs, vertical: AppSpacing.xxs),
-                    minimumSize: const Size(0, 40),
                   ),
                 ),
             ],
@@ -214,14 +200,35 @@ class _AddressTile extends StatelessWidget {
             address.details,
             style: theme.textTheme.bodySmall,
           ),
-          if (onDelete != null)
-            Align(alignment: AlignmentDirectional.centerEnd, child: TextButton.icon(
-              key: Key('address_delete_${address.id}'),
-              onPressed: onDelete,
-              icon: const Icon(Icons.delete_outline, size: 18),
-              label: Text(l10n.deleteAddress),
-              style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
-            )),
+          if (onEdit != null || onDelete != null) ...[
+            const SizedBox(height: AppSpacing.xs),
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xxs,
+                children: [
+                  if (onEdit != null)
+                    TextButton.icon(
+                      key: Key('address_edit_${address.id}'),
+                      onPressed: onEdit,
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      label: Text(l10n.editAction),
+                      style: TextButton.styleFrom(foregroundColor: colors.link),
+                    ),
+                  if (onDelete != null)
+                    TextButton.icon(
+                      key: Key('address_delete_${address.id}'),
+                      onPressed: onDelete,
+                      icon: const Icon(Icons.delete_outline, size: 18),
+                      label: Text(l10n.deleteAddress),
+                      style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

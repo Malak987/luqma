@@ -108,7 +108,7 @@ class SocialLoginRow extends StatelessWidget {
   const SocialLoginRow({
     required this.providers,
     super.key,
-    this.spacing = AppSpacing.xl,
+    this.spacing = AppSpacing.md,
   });
 
   final List<SocialLoginConfig> providers;
@@ -119,15 +119,12 @@ class SocialLoginRow extends StatelessWidget {
     return Semantics(
       container: true,
       explicitChildNodes: true,
-      child: Row(
+      child: Wrap(
         textDirection: TextDirection.ltr,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: <Widget>[
-          for (var index = 0; index < providers.length; index++) ...<Widget>[
-            if (index > 0) SizedBox(width: spacing),
-            SocialLoginButton(config: providers[index]),
-          ],
-        ],
+        spacing: spacing,
+        runSpacing: AppSpacing.xs,
+        alignment: WrapAlignment.center,
+        children: [for (final provider in providers) SocialLoginButton(config: provider)],
       ),
     );
   }

@@ -257,15 +257,18 @@ void main() {
     });
   }
 
-  testWidgets('keeps the greeting beside the wordmark at every width',
+  testWidgets('moves the greeting below the wordmark when the width is compact',
       (tester) async {
     for (final width in <double>[320, 390, 430, 800]) {
       await pumpHeader(tester, size: Size(width, 900));
 
-      expect(
-        tester.getRect(find.byKey(const Key('home_greeting'))).left,
-        greaterThanOrEqualTo(tester.getRect(find.byType(AppLogo)).right),
-      );
+      final greeting = tester.getRect(find.byKey(const Key('home_greeting')));
+      final wordmark = tester.getRect(find.byType(AppLogo));
+      if (width == 320) {
+        expect(greeting.top, greaterThanOrEqualTo(wordmark.bottom));
+      } else {
+        expect(greeting.left, greaterThanOrEqualTo(wordmark.right));
+      }
     }
   });
 

@@ -162,13 +162,6 @@ class _SplashPageState extends State<SplashPage>
         isDark ? AppAssets.logoAnimationDark : AppAssets.logoAnimationLight;
     final fallbackAsset = isDark ? AppAssets.logoDark : AppAssets.logoLight;
 
-    final screenWidth = MediaQuery.of(context).size.width;
-    // Responsive width (82% of screen width bounded between 280.0 and 480.0)
-    final logoWidth = (screenWidth * 0.82).clamp(280.0, 480.0);
-    // Aspect ratio 1659:948 (~1.75 : 1)
-    const aspectRatio = 1659 / 948;
-    final logoHeight = logoWidth / aspectRatio;
-
     final showErrorUI = _hasCriticalError &&
         (_isAnimationCompleted || disableAnimations) &&
         !_hasTransitioned;
@@ -176,81 +169,95 @@ class _SplashPageState extends State<SplashPage>
     return Scaffold(
       key: const Key('splash_screen'),
       backgroundColor: colors.background,
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            SizedBox(
-              key: const Key('splash_logo_container'),
-              width: logoWidth,
-              height: logoHeight,
-              child: disableAnimations
-                  ? Image.asset(
-                      fallbackAsset,
-                      key: const Key('splash_static_logo'),
-                      fit: BoxFit.contain,
+      body: SafeArea(
+        child: LayoutBuilder(builder: (context, bounds) {
+          const aspectRatio = 1659 / 948;
+          final logoWidth = (bounds.maxWidth * .76)
+              .clamp(0.0, (bounds.maxHeight * .52 * aspectRatio)
+                  .clamp(0.0, 360.0).toDouble()).toDouble();
+          final logoHeight = logoWidth / aspectRatio;
+
+          return Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    SizedBox(
+                      key: const Key('splash_logo_container'),
                       width: logoWidth,
                       height: logoHeight,
-                    )
-                  : Lottie.asset(
-                      lottieAsset,
-                      key: const Key('splash_lottie_animation'),
-                      controller: _controller,
-                      fit: BoxFit.contain,
-                      width: logoWidth,
-                      height: logoHeight,
-                      onLoaded: (composition) {
-                        _controller.duration = composition.duration;
-                        // Force start from frame 0 explicitly to play complete animation
-                        _controller.forward(from: 0.0).then((_) {
-                          _onAnimationFinished();
-                        });
-                      },
-                      errorBuilder: (context, error, stackTrace) {
-                        // Fallback to static logo on load failure
-                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                          _onAnimationFinished();
-                        });
-                        return Image.asset(
-                          fallbackAsset,
-                          key: const Key('splash_static_logo'),
-                          fit: BoxFit.contain,
-                          width: logoWidth,
-                          height: logoHeight,
-                        );
-                      },
+                      child: disableAnimations
+                          ? Image.asset(
+                              fallbackAsset,
+                              key: const Key('splash_static_logo'),
+                              fit: BoxFit.contain,
+                              width: logoWidth,
+                              height: logoHeight,
+                            )
+                          : Lottie.asset(
+                              lottieAsset,
+                              key: const Key('splash_lottie_animation'),
+                              controller: _controller,
+                              fit: BoxFit.contain,
+                              width: logoWidth,
+                              height: logoHeight,
+                              onLoaded: (composition) {
+                                _controller.duration = composition.duration;
+                                // Force start from frame 0 explicitly to play complete animation
+                                _controller.forward(from: 0.0).then((_) {
+                                  _onAnimationFinished();
+                                });
+                              },
+                              errorBuilder: (context, error, stackTrace) {
+                                // Fallback to static logo on load failure
+                                WidgetsBinding.instance.addPostFrameCallback((_) {
+                                  _onAnimationFinished();
+                                });
+                                return Image.asset(
+                                  fallbackAsset,
+                                  key: const Key('splash_static_logo'),
+                                  fit: BoxFit.contain,
+                                  width: logoWidth,
+                                  height: logoHeight,
+                                );
+                              },
+                            ),
                     ),
+                    if (showErrorUI) ...[
+                      const SizedBox(height: 24.0),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 32.0),
+                        child: Text(
+                          _errorMessage ?? 'تعذر تحميل البيانات',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colors.mutedText,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16.0),
+                      ElevatedButton.icon(
+                        key: const Key('splash_retry_button'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: colors.primary,
+                          foregroundColor: colors.onPrimary,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24.0,
+                            vertical: 12.0,
+                          ),
+                        ),
+                        onPressed: _startAppReadiness,
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('إعادة المحاولة'),
+                      ),
+                    ],
+                  ],
+                ),
             ),
-            if (showErrorUI) ...[
-              const SizedBox(height: 24.0),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 32.0),
-                child: Text(
-                  _errorMessage ?? 'تعذر تحميل البيانات',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colors.mutedText,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16.0),
-              ElevatedButton.icon(
-                key: const Key('splash_retry_button'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: colors.primary,
-                  foregroundColor: colors.onPrimary,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24.0,
-                    vertical: 12.0,
-                  ),
-                ),
-                onPressed: _startAppReadiness,
-                icon: const Icon(Icons.refresh),
-                label: const Text('إعادة المحاولة'),
-              ),
-            ],
-          ],
-        ),
+          );
+        }),
       ),
     );
   }

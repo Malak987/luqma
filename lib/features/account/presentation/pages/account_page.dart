@@ -14,6 +14,7 @@ import '../../../../core/storage/secure_storage_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/app_content_width.dart';
 import '../../../../core/widgets/app_section_feedback.dart';
 import '../../../address/domain/entities/address.dart';
 import '../../../address/presentation/cubit/address_setup_cubit.dart';
@@ -25,6 +26,7 @@ import '../../domain/repositories/account_deletion_repository.dart';
 import '../cubit/profile_cubit.dart';
 import '../cubit/profile_state.dart';
 import '../../../authentication/presentation/cubit/auth_session_cubit.dart';
+import '../../../catalog/domain/queries/catalog_identifiers.dart';
 
 /// Account tab: the signed-in user's profile, its editing, and preferences.
 ///
@@ -117,7 +119,7 @@ class _AccountPageState extends State<AccountPage> {
         AppSemanticColors.light;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent),
-      child: Material(color: colors.background, child: content),
+      child: Material(color: colors.background, child: AppContentWidth(child: content)),
     );
   }
 
@@ -219,6 +221,17 @@ class _AccountPageState extends State<AccountPage> {
                       : 'FCM token (Debug)',
                   onTap: () => _showDebugFcmToken(context),
                 ),
+              if (kDebugMode && !kIsWeb &&
+                  defaultTargetPlatform == TargetPlatform.android &&
+                  sl.isRegistered<SecureStorageService>())
+                _AccountTile(
+                  key: const Key('account_debug_customer_id'),
+                  icon: Icons.copy_outlined,
+                  title: l10n.locale.languageCode == 'ar'
+                      ? 'نسخ معرّف العميل (التصحيح)'
+                      : 'Copy customer UUID (Debug)',
+                  onTap: () => _copyDebugCustomerId(context),
+                ),
               if (sl.isRegistered<AccountDeletionRepository>())
                 _AccountTile(
                   key: const Key('account_delete_tile'),
@@ -243,6 +256,32 @@ class _AccountPageState extends State<AccountPage> {
         ),
       ],
     );
+  }
+
+  Future<void> _copyDebugCustomerId(BuildContext context) async {
+    if (!kDebugMode || kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.android) return;
+
+    final session = context.read<AuthSessionCubit?>();
+    if (session?.state.isAuthenticated != true) return;
+    final ar = AppLocalizations.of(context).locale.languageCode == 'ar';
+    var copied = false;
+    try {
+      final id = (await sl<SecureStorageService>().getUserId())?.trim();
+      if (!context.mounted || session?.state.isAuthenticated != true) return;
+      if (id != null && isCatalogId(id)) {
+        await Clipboard.setData(ClipboardData(text: id));
+        copied = true;
+      }
+    } catch (_) {
+      // Storage and clipboard failures are surfaced without dumping session data.
+    }
+
+    if (!context.mounted) return;
+    final message = copied
+        ? (ar ? 'تم نسخ معرّف العميل' : 'Customer UUID copied')
+        : (ar ? 'تعذر نسخ معرّف العميل' : 'Could not copy customer UUID');
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _showDebugFcmToken(BuildContext context) async {
@@ -529,7 +568,7 @@ class _ProfileHeroState extends State<_ProfileHero> {
 
     return BrandHeaderSurface(child: SafeArea(bottom: false, child: Padding(
       padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.xl),
+          AppSpacing.md, AppSpacing.md, AppSpacing.md, AppSpacing.lg),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(copy.title,
             style: theme.textTheme.headlineSmall?.copyWith(
@@ -557,10 +596,10 @@ class _ProfileHeroState extends State<_ProfileHero> {
                         color: colors.onPrimary.withValues(alpha: .20))),
                 child: Row(children: [
                   CircleAvatar(
-                      radius: 34,
+                      radius: 24,
                       backgroundColor: colors.onPrimary.withValues(alpha: .18),
                       child: Icon(Icons.person_outline,
-                          color: colors.onPrimary, size: 32)),
+                          color: colors.onPrimary, size: 24)),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
                       child: Column(
