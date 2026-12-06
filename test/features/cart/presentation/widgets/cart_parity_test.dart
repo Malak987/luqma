@@ -17,6 +17,15 @@ import 'package:luqma_app/features/favorites/presentation/cubit/favorites_state.
 import 'package:luqma_app/features/favorites/presentation/pages/favorites_page.dart';
 import '../../support/cart_fixtures.dart';
 
+Future<void> _chooseLineAction(WidgetTester tester, String id, String action) async {
+  final menu = find.byKey(Key('cart_more_$id'));
+  await tester.scrollUntilVisible(menu, 100);
+  await tester.tap(menu);
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(Key('cart_${action}_$id')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   for (final locale in [const Locale('ar'), const Locale('en')]) {
     for (final dark in [false, true]) {
@@ -77,19 +86,16 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           home: const CartPage(),
         )));
-    await tester.tap(find.byKey(Key('cart_remove_${first.id}')));
-    await tester.pumpAndSettle();
-    expect(repo.lastUpdate, isNull);
-    await tester.tap(find.byKey(const Key('cart_remove_confirm')));
-    await tester.pump();
+    await _chooseLineAction(tester, first.id, 'remove');
     expect(repo.lastUpdate?.menuItemId, first.menuItemId);
     expect(repo.lastUpdate?.menuItemOptionId, first.menuItemOptionId);
     expect(repo.lastUpdate?.addonIds, [cartAddonId]);
     expect(repo.lastUpdate?.quantity, 0);
     expect(cubit.state.items.any((line) => line.id == second.id), isTrue);
+    repo.currentCart = cart(items: [second]);
     waiting.complete(const CartUpdateResult(isRemoved: true));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(CartCubit.reconcileDelay);
     expect(cubit.state.items.map((line) => line.id), [second.id]);
     expect(repo.clearCalls, 0);
     expect(tester.takeException(), isNull);
@@ -116,20 +122,20 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           home: const CartPage(),
         )));
-    await tester.tap(find.byKey(Key('cart_edit_${first.id}')));
-    await tester.pumpAndSettle();
+    await _chooseLineAction(tester, first.id, 'edit');
     expect(find.textContaining('Rice'), findsWidgets);
     final modal = find.byType(BottomSheet);
     final increase = find.descendant(
         of: modal,
-        matching:
-            find.byTooltip(AppLocalizations(const Locale('en')).cart.increase));
+        matching: find.byKey(const Key('cart_step_increase')));
     await tester.tap(increase);
     await tester.tap(find.byKey(const Key('cart_edit_save')));
     await tester.pumpAndSettle();
     expect(repo.lastUpdate?.menuItemOptionId, cartOptionId);
     expect(repo.lastUpdate?.addonIds, [cartAddonId]);
     expect(repo.lastUpdate?.quantity, 3);
+    repo.currentCart = cart(items: [cartLine(quantity: 3, addons: first.addons)]);
+    await tester.pump(CartCubit.reconcileDelay);
     expect(repo.clearCalls, 0);
     expect(tester.takeException(), isNull);
   });
@@ -152,12 +158,10 @@ void main() {
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: const CartPage())));
-    await tester.tap(find.byKey(Key('cart_edit_${first.id}')));
-    await tester.pumpAndSettle();
+    await _chooseLineAction(tester, first.id, 'edit');
     final increase = find.descendant(
         of: find.byType(BottomSheet),
-        matching:
-            find.byTooltip(AppLocalizations(const Locale('en')).cart.increase));
+        matching: find.byKey(const Key('cart_step_increase')));
     await tester.tap(increase);
     repo.currentCart =
         cart(items: [cartLine(id: otherCartLineId, quantity: 2)]);
@@ -206,11 +210,7 @@ void main() {
               home: const CartPage(),
             )));
         await tester.pumpAndSettle();
-        final edit = find.byKey(Key('cart_edit_${line.id}'));
-        await tester.ensureVisible(edit);
-        await tester.pumpAndSettle();
-        await tester.tap(edit);
-        await tester.pumpAndSettle();
+        await _chooseLineAction(tester, line.id, 'edit');
         final save = find.byKey(const Key('cart_edit_save'));
         await tester.ensureVisible(save);
         await tester.pumpAndSettle();

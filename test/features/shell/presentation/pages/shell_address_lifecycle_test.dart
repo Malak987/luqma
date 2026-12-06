@@ -13,7 +13,6 @@ import 'package:luqma_app/features/address/domain/entities/address.dart';
 import 'package:luqma_app/features/address/domain/entities/address_draft.dart';
 import 'package:luqma_app/features/address/domain/entities/address_label.dart';
 import 'package:luqma_app/features/address/domain/repositories/address_repository.dart';
-import 'package:luqma_app/features/address/domain/usecases/get_my_addresses_use_case.dart';
 import 'package:luqma_app/features/address/presentation/cubit/address_setup_cubit.dart';
 import 'package:luqma_app/features/address/presentation/pages/address_gate.dart';
 import 'package:luqma_app/features/shell/presentation/pages/main_shell_page.dart';

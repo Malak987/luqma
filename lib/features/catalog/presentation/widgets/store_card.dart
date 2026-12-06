@@ -196,20 +196,20 @@ class StoreCard extends StatelessWidget {
         _StoreMetaItem(
           icon: Icons.timer_outlined,
           iconColor: colors.primary,
-          text: copy.deliveryMinutes(deliveryTime!),
-          semanticsLabel: copy.deliveryMinutes(deliveryTime!),
+          text: copy.deliveryMinutes(deliveryTime),
+          semanticsLabel: copy.deliveryMinutes(deliveryTime),
         ),
       if (hasDeliveryFee)
         _StoreMetaItem(
           icon: Icons.delivery_dining_outlined,
           iconColor: colors.primary,
-          text: copy.deliveryFee(deliveryFee!),
-          semanticsLabel: copy.deliveryFee(deliveryFee!),
+          text: copy.deliveryFee(deliveryFee),
+          semanticsLabel: copy.deliveryFee(deliveryFee),
         ),
       if (hasRating)
         _StarRating(
           color: colors.accent,
-          label: copy.number(double.parse(rating!.toStringAsFixed(1))),
+          label: copy.number(double.parse(rating.toStringAsFixed(1))),
         ),
     ];
   }
@@ -275,14 +275,12 @@ class _StoreMetaItem extends StatelessWidget {
     required this.iconColor,
     required this.text,
     required this.semanticsLabel,
-    this.strong = false,
   });
 
   final IconData icon;
   final Color iconColor;
   final String text;
   final String semanticsLabel;
-  final bool strong;
 
   @override
   Widget build(BuildContext context) {
@@ -301,7 +299,7 @@ class _StoreMetaItem extends StatelessWidget {
               text,
               style: theme.textTheme.labelMedium?.copyWith(
                 color: colors.bodyText,
-                fontWeight: strong ? FontWeight.w800 : FontWeight.w600,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],
