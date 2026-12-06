@@ -37,9 +37,20 @@ void main() {
       home: const OrderDetailsPage(order),
     ));
     final disclosure = find.widgetWithText(ListTile, l.orders.receipt);
-    await tester.scrollUntilVisible(disclosure, 180);
-    await tester.tap(disclosure);
-    await tester.pumpAndSettle();
+    final trackingScroll = find.descendant(
+      of: find.byType(OrderDetailsPage),
+      matching: find.byType(Scrollable),
+    );
+    Future<void> openReceipt() async {
+      await tester.scrollUntilVisible(disclosure, 120, scrollable: trackingScroll);
+      await Scrollable.ensureVisible(tester.element(disclosure), alignment: 0.5);
+      await tester.pumpAndSettle();
+      expect(disclosure.hitTestable(), findsOneWidget);
+      await tester.tap(disclosure.hitTestable());
+      await tester.pumpAndSettle();
+    }
+
+    await openReceipt();
 
     final sheet = find.byType(BottomSheet);
     expect(sheet, findsOneWidget);
@@ -56,8 +67,7 @@ void main() {
     expect(sheet, findsNothing);
     expect(find.text(l.cart.total), findsNothing);
 
-    await tester.tap(disclosure);
-    await tester.pumpAndSettle();
+    await openReceipt();
     expect(sheet, findsOneWidget);
     expect(tester.takeException(), isNull);
   });

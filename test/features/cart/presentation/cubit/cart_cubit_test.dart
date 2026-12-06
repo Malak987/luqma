@@ -150,8 +150,10 @@ void main() {
     await syncStarted.future;
 
     expect(cubit.state.items.single.quantity, 3);
-    expect(cubit.state.items.single.lineTotal, line.lineTotal);
-    expect(cubit.state.subTotal, line.lineTotal);
+    final projectedTotal = cartLine(quantity: 3).lineTotal;
+    expect(cubit.state.items.single.lineTotal, projectedTotal);
+    expect(cubit.state.subTotal, projectedTotal);
+    expect(cubit.state.pricesAreStale, isTrue);
     expect(cubit.state.isSynchronizing, isTrue);
     syncCart.complete(
       cart(items: <CartLine>[cartLine(quantity: 3)]),
@@ -222,7 +224,8 @@ void main() {
     await syncStarted.future;
 
     expect(cubit.state.items, <CartLine>[existingLine, addedLine]);
-    expect(cubit.state.subTotal, existingLine.lineTotal);
+    expect(cubit.state.subTotal, existingLine.lineTotal + addedLine.lineTotal);
+    expect(cubit.state.pricesAreStale, isTrue);
     syncCart.complete(cart(items: <CartLine>[existingLine, addedLine]));
     await waitForBackgroundSynchronization();
   });
@@ -372,7 +375,7 @@ void main() {
       ..currentCount = cartCount(linesCount: 1, totalQuantity: 4);
     secondUpdate.complete(const CartUpdateResult(isRemoved: false));
     expect(await first, CartMutationResult.success);
-    expect(await repeatedTap, CartMutationResult.success);
+    expect(await repeatedTap, CartMutationResult.busy);
     expect(cubit.state.items.single.quantity, 4);
     await waitForBackgroundSynchronization();
   });
@@ -555,7 +558,7 @@ void main() {
     final second = cubit.updateLineQuantity(line, 0);
     gate.complete(const CartUpdateResult(isRemoved: true));
     expect(await first, CartMutationResult.success);
-    expect(await second, CartMutationResult.success);
+    expect(await second, CartMutationResult.busy);
     await waitForBackgroundSynchronization();
     expect(updateCalls, 1);
     expect(repository.lastUpdate?.quantity, 0);
@@ -1114,7 +1117,7 @@ void main() {
     repository.currentCount = cartCount(linesCount: 1, totalQuantity: 4);
     secondUpdate.complete(const CartUpdateResult(isRemoved: false));
     expect(await first, CartMutationResult.success);
-    expect(await second, CartMutationResult.success);
+    expect(await second, CartMutationResult.busy);
     expect(cubit.state.items.single.quantity, 4);
   });
 
