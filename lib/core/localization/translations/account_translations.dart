@@ -13,6 +13,13 @@ class AccountTranslations {
       ? 'إدارة حسابك ومظهر التطبيق من مكان واحد.'
       : 'Manage your account and appearance from one place.';
   String get overview => _isArabic ? 'نظرة على الحساب' : 'Account overview';
+  String get deleteAccount => _isArabic ? 'حذف الحساب' : 'Delete account';
+  String get deleteAccountMessage => _isArabic
+      ? 'سيُحذف حساب لقمة المرتبط بهذا البريد نهائيًا، وسيتم تسجيل خروجك. لا يمكنك التراجع عن الحذف.'
+      : 'This permanently deletes the Luqma account linked to this email and signs you out. It cannot be undone.';
+  String get deleteAccountFailed => _isArabic
+      ? 'تعذّر تأكيد حذف الحساب.'
+      : 'Could not confirm account deletion.';
   String get accountSection => _isArabic ? 'الحساب' : 'Account';
 
   // ------------------------------------------------------------

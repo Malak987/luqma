@@ -59,6 +59,7 @@ abstract final class ApiConstants {
   static const String loginWithApple = '$account/LoginWithApple';
   static const String loginWithGoogle = '$account/LoginWithGoogle';
   static const String saveFcmToken = '$account/SaveFcmToken';
+  static const String deleteAccount = '$account/DeleteAccount';
   static const String logout = '$account/Logout';
 
   // Email verification

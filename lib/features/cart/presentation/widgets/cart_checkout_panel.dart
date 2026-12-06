@@ -51,7 +51,22 @@ class CartPriceBreakdown extends StatelessWidget {
         _SummaryRow(label: copy.deliveryShipping,
           value: fee == null ? copy.deliveryAtCheckout : copy.amount(fee), muted: true),
       if (discount != null && discount > 0)
-        _SummaryRow(label: l.offers.estimatedDiscount, value: '− ${copy.amount(discount)}'),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: (Theme.of(context).extension<AppSemanticColors>() ??
+                    AppSemanticColors.light).iconSurface,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+            child: _SummaryRow(
+              label: l.offers.estimatedDiscount,
+              value: '− ${copy.amount(discount)}',
+              valueKey: const Key('checkout_offer_discount'),
+              strong: true,
+            ),
+          ),
+        ),
       const Divider(),
       _SummaryRow(
         label: dineIn ? l.offers.dineInPricing : estimatedTotal ? (l.orders.ar ? 'الإجمالي التقديري' : 'Estimated total') : copy.total,

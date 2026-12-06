@@ -1,3 +1,6 @@
+import '../../features/account/data/repositories/account_deletion_repository_impl.dart';
+import '../../features/account/domain/repositories/account_deletion_repository.dart';
+
 import '../../features/offers/data/store_offers_repository_impl.dart';
 import '../../features/offers/domain/store_offers_repository.dart';
 
@@ -359,10 +362,17 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
     );
   }
 
+  if (!sl.isRegistered<AccountDeletionRepository>()) {
+    sl.registerLazySingleton<AccountDeletionRepository>(
+      () => AccountDeletionRepositoryImpl(sl<DioClient>()),
+    );
+  }
+
   if (!sl.isRegistered<AuthSessionCubit>()) {
     sl.registerLazySingleton<AuthSessionCubit>(
       () => AuthSessionCubit(
         secureStorageService: sl<SecureStorageService>(),
+        accountDeletion: sl<AccountDeletionRepository>(),
         onSessionEnding: () {
           if (sl.isRegistered<PushNotificationsService>()) {
             sl<PushNotificationsService>().sessionEnding();

@@ -21,6 +21,7 @@ import '../../../address/presentation/cubit/address_setup_state.dart';
 import '../../../address/presentation/widgets/address_manager_sheet.dart';
 import '../../../../core/presentation/cubit/app_settings_cubit.dart';
 import '../../domain/entities/user_profile.dart';
+import '../../domain/repositories/account_deletion_repository.dart';
 import '../cubit/profile_cubit.dart';
 import '../cubit/profile_state.dart';
 import '../../../authentication/presentation/cubit/auth_session_cubit.dart';
@@ -42,6 +43,7 @@ class AccountPage extends StatefulWidget {
 
 class _AccountPageState extends State<AccountPage> {
   ProfileCubit? _profileCubit;
+  bool _deletingAccount = false;
 
   @override
   void initState() {
@@ -217,12 +219,24 @@ class _AccountPageState extends State<AccountPage> {
                       : 'FCM token (Debug)',
                   onTap: () => _showDebugFcmToken(context),
                 ),
+              if (sl.isRegistered<AccountDeletionRepository>())
+                _AccountTile(
+                  key: const Key('account_delete_tile'),
+                  icon: Icons.delete_outline,
+                  title: l10n.account.deleteAccount,
+                  destructive: true,
+                  trailing: _deletingAccount
+                      ? const SizedBox.square(dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2))
+                      : null,
+                  onTap: _deletingAccount ? null : _confirmDeleteAccount,
+                ),
               _AccountTile(
                 key: const Key('account_logout_tile'),
                 icon: Icons.logout,
                 title: l10n.account.logout,
                 destructive: true,
-                onTap: () => _confirmLogout(context),
+                onTap: _deletingAccount ? null : () => _confirmLogout(context),
               ),
             ],
           ),
@@ -274,6 +288,48 @@ class _AccountPageState extends State<AccountPage> {
     }
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  Future<void> _confirmDeleteAccount() async {
+    if (_deletingAccount) return;
+    final l10n = AppLocalizations.of(context);
+    final session = context.read<AuthSessionCubit>();
+    setState(() => _deletingAccount = true);
+    try {
+      await session.deleteAccount(confirm: () async {
+        if (!mounted) return false;
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            scrollable: true,
+            title: Text(l10n.account.deleteAccount),
+            content: Text(l10n.account.deleteAccountMessage),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(l10n.common.cancel),
+              ),
+              FilledButton(
+                key: const Key('account_delete_confirm'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(dialogContext).colorScheme.error,
+                  foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+                ),
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(l10n.account.deleteAccount),
+              ),
+            ],
+          ),
+        );
+        return confirmed == true && mounted;
+      });
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.account.deleteAccountFailed)),
+      );
+    } finally {
+      if (mounted) setState(() => _deletingAccount = false);
     }
   }
 
@@ -714,7 +770,7 @@ class _AccountTile extends StatelessWidget {
   final String? subtitle;
   final Widget? trailing;
   final bool destructive;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {

@@ -42,11 +42,45 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
   String? _offerStore;
   StoreOffer? _selectedOffer;
   Future<List<StoreOffer>>? _offers;
+  bool _confirming = false;
 
   @override
   void dispose() {
     _notes.dispose();
     super.dispose();
+  }
+
+  Future<bool> _confirmSend() async {
+    if (_confirming) return false;
+    _confirming = true;
+    final l = AppLocalizations.of(context);
+    try {
+      return await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          scrollable: true,
+          constraints: const BoxConstraints(maxWidth: 360),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          icon: Icon(Icons.shopping_bag_outlined,
+            color: Theme.of(dialogContext).colorScheme.primary),
+          title: Text(l.orders.confirmSendTitle),
+          content: Text(l.orders.confirmSendMessage, textAlign: TextAlign.center),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l.common.cancel),
+            ),
+            FilledButton(
+              key: const Key('checkout_send_confirm'),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(l.orders.submit),
+            ),
+          ],
+        ),
+      ) ?? false;
+    } finally {
+      _confirming = false;
+    }
   }
 
   @override
@@ -108,11 +142,29 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
             child: FilledButton.icon(
               icon: const Icon(Icons.check_circle_outline),
               label: Text(l.orders.submit),
-              onPressed: !ready || checkout.busy ? null : () {
+              onPressed: !ready || checkout.busy ? null : () async {
+                final method = _method;
+                final table = dineIn ? _table : null;
+                final notes = _notes.text;
+                final quoted = _quote;
+                if (!await _confirmSend() || !mounted || cubit.isClosed ||
+                    cartCubit.isClosed || cubit.state.busy) return;
+                final addressState = context.read<AddressSetupCubit?>()?.state;
+                final latestAddress = delivery && addressState?.isPopulated == true
+                    ? addressState?.selectedAddress : null;
+                if (cartCubit.state.cart != cart || cartCubit.storeHint != storeId ||
+                    _method != method || (dineIn && _table != table) ||
+                    _selectedOffer != offer || latestAddress != address ||
+                    _notes.text != notes || _quote != quoted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(l.orders.reviewedOrderChanged)),
+                  );
+                  return;
+                }
                 _submittedAddress = address;
                 _submittedCart = cart;
-                cubit.submit(cartCubit, cart, _method, addressId: address?.id,
-                    table: dineIn ? _table : null, notes: _notes.text,
+                await cubit.submit(cartCubit, cart, method, addressId: address?.id,
+                    table: table, notes: notes,
                     reviewedDeliveryFee: quote?.estimatedFee, offer: offer);
               },
             ),
@@ -179,6 +231,7 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
             CheckoutOfferPicker(
               key: ValueKey(storeId),
               offers: _offers, selected: offer, delivery: delivery,
+              subTotal: state.pricesAreStale ? null : cart.subTotal,
               onSelected: checkout.busy ? null : (value) => setState(() {
                 _selectedOffer = value;
               }),

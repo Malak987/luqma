@@ -12,6 +12,13 @@ class OrderTranslations {
   String get receipt => ar ? 'تفاصيل الطلب' : 'Order details';
   String get success => ar ? 'تم تأكيد طلبك' : 'Order confirmed';
   String get submit => ar ? 'تأكيد وإرسال الطلب' : 'Place order';
+  String get confirmSendTitle => ar ? 'إرسال الطلب؟' : 'Send this order?';
+  String get confirmSendMessage => ar
+      ? 'هيتم إرسال طلبك للمطعم. بعد الإرسال، مش هتقدر تتراجع من صفحة إتمام الطلب.'
+      : 'Your order will be sent to the restaurant. Once sent, you cannot undo it from checkout.';
+  String get reviewedOrderChanged => ar
+      ? 'تفاصيل الطلب اتغيّرت. راجعها قبل ما تأكّد الإرسال.'
+      : 'The order details changed. Review them before confirming.';
   String get cash => ar ? 'الدفع نقدًا' : 'Pay in cash';
   String get chooseTable => ar ? 'اختار طاولتك' : 'Choose your table';
   String get method => ar ? 'طريقة استلام الطلب' : 'Order method';

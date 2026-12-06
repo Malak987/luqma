@@ -93,19 +93,21 @@ class CheckoutOrderItems extends StatelessWidget {
 class CheckoutOfferPicker extends StatelessWidget {
   const CheckoutOfferPicker({
     required this.offers, required this.selected, required this.delivery,
-    required this.onSelected, required this.onRefresh, super.key,
+    required this.onSelected, required this.onRefresh,
+    required this.subTotal, super.key,
   });
 
   final Future<List<StoreOffer>>? offers;
   final StoreOffer? selected;
   final bool delivery;
+  final num? subTotal;
   final ValueChanged<StoreOffer?>? onSelected;
   final VoidCallback? onRefresh;
 
   @override
   Widget build(BuildContext context) {
-    if (offers == null) return const SizedBox.shrink();
     final l = AppLocalizations.of(context);
+    if (offers == null) return Text(l.offers.storeRequired);
     return FutureBuilder<List<StoreOffer>>(
       future: offers,
       builder: (context, snapshot) {
@@ -119,26 +121,30 @@ class CheckoutOfferPicker extends StatelessWidget {
         final now = DateTime.now();
         final eligible = snapshot.data?.where((offer) => offer.isAvailableAt(now) &&
             (delivery || offer.discountPercentage > 0)).toList() ?? const <StoreOffer>[];
-        if (eligible.isEmpty && selected == null) return const SizedBox.shrink();
+        if (eligible.isEmpty && selected == null) return Text(l.offers.noEligible);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(l.offers.choose, style: Theme.of(context).textTheme.titleMedium),
             for (final offer in eligible)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                selected: selected?.id == offer.id,
-                leading: const Icon(Icons.confirmation_number_outlined),
-                title: Text(offerBenefits(l, offer, includeDelivery: delivery)),
-                subtitle: Text(offer.title(l.offers.ar)),
-                trailing: Icon(selected?.id == offer.id
-                    ? Icons.check_circle : Icons.radio_button_unchecked),
-                onTap: onSelected == null ? null : () => onSelected!(offer),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: StoreOfferTicket(
+                  key: ValueKey(offer.id),
+                  offer: offer,
+                  includeDelivery: delivery,
+                  selected: selected?.id == offer.id,
+                  actionLabel: selected?.id == offer.id ? l.offers.applied : l.offers.apply,
+                  savingLabel: subTotal != null && offer.discountPercentage > 0
+                      ? l.offers.saving(l.cart.amount(offer.estimatedDiscount(subTotal!)))
+                      : null,
+                  onTap: onSelected == null ? null : () => onSelected!(offer),
+                ),
               ),
             if (selected != null)
               TextButton(
                 onPressed: onSelected == null ? null : () => onSelected!(null),
-                child: Text(l.offers.noOffer),
+                child: Text(l.offers.remove),
               ),
             TextButton(onPressed: onRefresh, child: Text(l.cart.retry)),
           ],
