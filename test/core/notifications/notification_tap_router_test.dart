@@ -61,7 +61,7 @@ void main() {
             : const OrdersPage([_order], 2, false);
       },
       getStore: (_) async => throw StateError('Unexpected store lookup'),
-      findProduct: (_, _) async => throw StateError('Unexpected product lookup'),
+      findProduct: (productId, storeId) async => throw StateError('Unexpected product lookup'),
     );
     final router = NotificationTapRouter(resolve: resolver.resolve);
     final routes = <RouteSettings?>[];
@@ -118,7 +118,7 @@ void main() {
       getMyOrders: (_) async => const OrdersPage(
         [CustomerOrder(id: _orderId, userId: _otherOwner, items: [])], 1, false),
       getStore: (_) async => throw StateError('Store unavailable'),
-      findProduct: (_, _) async => null,
+      findProduct: (productId, storeId) async => null,
     );
     final routes = <RouteSettings?>[];
     final router = NotificationTapRouter(resolve: resolver.resolve);
@@ -134,7 +134,9 @@ void main() {
   testWidgets('clearing the queue during an in-flight lookup prevents stale navigation',
       (tester) async {
     final lookup = Completer<RouteSettings?>();
-    final router = NotificationTapRouter(resolve: (_, _, _) => lookup.future);
+    final router = NotificationTapRouter(
+      resolve: (destination, owner, isCurrent) => lookup.future,
+    );
     final routes = <RouteSettings?>[];
     addTearDown(router.attach(routes.add));
     router.open(_payload('order_status', {'orderId': _orderId}), owner: _owner, isCurrent: () => true);

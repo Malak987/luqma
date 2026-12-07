@@ -189,7 +189,7 @@ void main() {
     const owner = '10000000-0000-4000-8000-000000000001';
     const order = '20000000-0000-4000-8000-000000000001';
     final resolved = <NotificationDestination>[];
-    final router = NotificationTapRouter(resolve: (destination, _, _) async {
+    final router = NotificationTapRouter(resolve: (destination, owner, isCurrent) async {
       resolved.add(destination);
       return null;
     });
