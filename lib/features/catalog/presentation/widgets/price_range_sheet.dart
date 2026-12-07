@@ -14,6 +14,7 @@ class PriceRangeSheet extends StatefulWidget {
 
   /// The stops the track snaps to.
   static const int minimum = 50;
+  static const int defaultCeiling = 1000;
   final num ceiling;
 
   List<num> get stops => <num>{
@@ -296,11 +297,15 @@ class _SteppedTrack extends StatelessWidget {
         return _pad + (width - 2 * _pad) * (rtl ? 1 - fraction : fraction);
       }
 
+      final canIncrease = index < stops.length - 1;
+      final canDecrease = index > 0;
       return Semantics(
         slider: true,
-        onIncrease: index < stops.length - 1 ? () => onChanged(index + 1) : null,
-        onDecrease: index > 0 ? () => onChanged(index - 1) : null,
         value: labelFor(stops[index]),
+        increasedValue: canIncrease ? labelFor(stops[index + 1]) : null,
+        decreasedValue: canDecrease ? labelFor(stops[index - 1]) : null,
+        onIncrease: canIncrease ? () => onChanged(index + 1) : null,
+        onDecrease: canDecrease ? () => onChanged(index - 1) : null,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTapDown: (details) => pick(details.localPosition.dx),

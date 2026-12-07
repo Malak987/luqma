@@ -117,7 +117,8 @@ class _StoreDiscoveryViewState extends State<StoreDiscoveryView> {
               child: BlocListener<StoreDiscoveryCubit, StoreDiscoveryState>(
                 listenWhen: (previous, current) =>
                     previous.selectedCuisineId != current.selectedCuisineId ||
-                    previous.openNowOnly != current.openNowOnly,
+                    previous.openNowOnly != current.openNowOnly ||
+                    previous.priceRange != current.priceRange,
                 listener: (_, __) => _resetScroll(),
                 child: CustomScrollView(
                   key: const PageStorageKey('store_discovery_scroll'),

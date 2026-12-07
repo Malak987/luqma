@@ -11,10 +11,12 @@ import 'package:luqma_app/features/catalog/domain/repositories/store_route_dista
 import 'package:luqma_app/features/catalog/domain/queries/store_filters.dart';
 import 'package:luqma_app/features/catalog/domain/usecases/get_active_cuisines_use_case.dart';
 import 'package:luqma_app/features/catalog/domain/usecases/get_stores_use_case.dart';
+import 'package:luqma_app/features/catalog/domain/usecases/get_menu_items_use_case.dart';
 import 'package:luqma_app/features/catalog/presentation/cubit/store_discovery_cubit.dart';
 import 'package:luqma_app/features/catalog/presentation/cubit/store_discovery_state.dart';
 
 import '../../support/catalog_fixtures.dart';
+import '../../support/menu_fixtures.dart' as menu;
 
 const _network = FailureException(Failure(FailureCode.network));
 
@@ -25,11 +27,13 @@ void main() {
 
   StoreDiscoveryCubit makeCubit(
           {String category = categoryId,
-          CatalogPaging paging = const CatalogPaging()}) =>
+          CatalogPaging paging = const CatalogPaging(),
+          GetMenuItemsUseCase? getMenuItems}) =>
       StoreDiscoveryCubit(
         mainCategoryId: category,
         getActiveCuisines: GetActiveCuisinesUseCase(repository),
-        getStores: GetStoresUseCase(repository, routeDistance: routes),
+        getStores: GetStoresUseCase(repository,
+            routeDistance: routes, getMenuItems: getMenuItems),
         paging: paging,
       );
 
@@ -113,7 +117,7 @@ void main() {
     expect(repository.queries, hasLength(2));
   });
 
-  test('budget ceiling includes later pages and budgets filter the listing',
+  test('budget uses loaded prices and stays applied on later store pages',
       () async {
     const lower = Store(id: storeId, mainCategoryId: categoryId,
         nameAr: 'مطعم', nameEn: 'Restaurant', isActive: true,
@@ -126,7 +130,10 @@ void main() {
         : storePage(items: [higher], number: 2, pages: 2);
 
     await cubit.load();
-    expect(await cubit.loadPriceCeiling(), 675);
+    expect(cubit.publishedPriceCeiling, 150);
+    expect(repository.queries, hasLength(1));
+    await cubit.loadNextPage();
+    expect(cubit.publishedPriceCeiling, 675);
     await cubit.applyFilters(
       cuisineId: null,
       openNowOnly: false,
@@ -135,6 +142,44 @@ void main() {
       orderMode: StoreOrderMode.delivery,
     );
     expect(cubit.state.visibleStores, [lower]);
+    await cubit.loadNextPage();
+    expect(cubit.state.visibleStores, [lower]);
+    expect(cubit.state.stores.hasNextPage, isFalse);
+  });
+
+  test('looks for a matching menu item when store prices are missing',
+      () async {
+    final available = store();
+    final tooExpensive = store(id: otherStoreId);
+    final menus = menu.FakeMenuRepository()
+      ..onItems = (query) async => menu.menuPage(
+        items: [
+          menu.menuItem(price: query.storeId == available.id ? 75 : 175),
+        ],
+      );
+    await cubit.close();
+    cubit = makeCubit(getMenuItems: GetMenuItemsUseCase(menus));
+    repository.onStores = (_) async => storePage(items: [available, tooExpensive]);
+
+    await cubit.load();
+    expect(cubit.publishedPriceCeiling, isNull);
+    expect(menus.queries, isEmpty);
+    await cubit.applyFilters(
+      cuisineId: null,
+      openNowOnly: false,
+      priceRange: const StorePriceRange(min: 50, max: 100),
+      sort: StoreSort.recommended,
+      orderMode: StoreOrderMode.delivery,
+    );
+    expect(cubit.state.visibleStores, [available]);
+    expect(menus.queries.map((query) => query.storeId),
+        unorderedEquals([available.id, tooExpensive.id]));
+    expect(menus.queries.every((query) => query.pageSize == 1 &&
+        query.filters.minPrice == 50 && query.filters.maxPrice == 100), isTrue);
+
+    await cubit.clearAllFilters();
+    expect(cubit.state.visibleStores, [available, tooExpensive]);
+    expect(menus.queries, hasLength(2));
   });
 
   test('initial states have All selected and Open Now OFF', () {

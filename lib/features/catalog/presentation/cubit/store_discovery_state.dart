@@ -130,23 +130,17 @@ class StoreDiscoveryState extends Equatable {
   bool get hasActiveFilters =>
       hasServerFilters || priceRange != null || sort != StoreSort.recommended;
 
-  /// Loaded stores narrowed by [searchQuery] and [priceRange], then ordered by
-  /// [sort]. Same list instance when nothing applies, so list widgets can
-  /// rely on identity. Price, rating and distance are only used for stores
-  /// that actually carry them.
+  /// The listing already reflects the selected price range. Apply local name
+  /// search and sorting here, reusing the list when neither is active.
   List<Store> get visibleStores {
     final query = searchQuery.toLowerCase();
-    final range = priceRange;
-    if (query.isEmpty && range == null && sort == StoreSort.recommended) {
+    if (query.isEmpty && sort == StoreSort.recommended) {
       return stores.items;
     }
     var result = stores.items.where((store) {
-      final matchesName = query.isEmpty ||
+      return query.isEmpty ||
           store.nameAr.toLowerCase().contains(query) ||
           store.nameEn.toLowerCase().contains(query);
-      final matchesPrice =
-          range == null || store.matchesPriceRange(range.min, range.max);
-      return matchesName && matchesPrice;
     }).toList(growable: false);
     if (sort == StoreSort.recommended) return result;
 

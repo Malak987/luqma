@@ -81,7 +81,7 @@ class StoreDiscoveryCubit extends Cubit<StoreDiscoveryState> {
   }
 
   /// Applies the whole filter sheet in one go: one state change and, only if a
-  /// server-side filter changed, one reload.
+  /// listing filter changed, one reload.
   Future<void> applyFilters({
     required String? cuisineId,
     required bool openNowOnly,
@@ -89,13 +89,13 @@ class StoreDiscoveryCubit extends Cubit<StoreDiscoveryState> {
     required StoreSort sort,
     required StoreOrderMode orderMode,
   }) async {
-    if (isClosed) return;
+    if (isClosed || priceRange?.isValid == false) return;
     final knownCuisine = cuisineId == null ||
         (isCatalogId(cuisineId) &&
             state.cuisines.items.any((item) => _sameId(item.id, cuisineId)));
     final nextCuisine = knownCuisine ? cuisineId : state.selectedCuisineId;
-    final serverChanged = !_sameId(nextCuisine, state.selectedCuisineId) ||
-        openNowOnly != state.openNowOnly;
+    final listingChanged = !_sameId(nextCuisine, state.selectedCuisineId) ||
+        openNowOnly != state.openNowOnly || priceRange != state.priceRange;
     final next = state.copyWith(
       selectedCuisineId: nextCuisine,
       clearCuisine: nextCuisine == null,
@@ -105,21 +105,21 @@ class StoreDiscoveryCubit extends Cubit<StoreDiscoveryState> {
       sort: sort,
       orderMode: orderMode,
     );
-    if (!serverChanged) {
+    if (!listingChanged) {
       emit(next);
     } else {
       await _reloadStores(stateOverride: next);
+      await searchRemainingPages();
     }
-    if (priceRange != null) await searchRemainingPages();
   }
 
   /// Clears every filter and the search text.
   Future<void> clearAllFilters() async {
     if (isClosed) return;
-    final hadServerFilters = state.hasServerFilters;
+    final hadListingFilters = state.hasServerFilters || state.priceRange != null;
     final hadClientFilters = state.hasActiveFilters ||
         state.orderMode != StoreOrderMode.delivery;
-    if (!hadServerFilters && !hadClientFilters && state.searchQuery.isEmpty) {
+    if (!hadListingFilters && !hadClientFilters && state.searchQuery.isEmpty) {
       return;
     }
 
@@ -131,7 +131,7 @@ class StoreDiscoveryCubit extends Cubit<StoreDiscoveryState> {
       sort: StoreSort.recommended,
       orderMode: StoreOrderMode.delivery,
     );
-    if (!hadServerFilters) {
+    if (!hadListingFilters) {
       emit(clearedState);
       return;
     }
@@ -142,31 +142,23 @@ class StoreDiscoveryCubit extends Cubit<StoreDiscoveryState> {
   /// the pages already on screen. Stop when the customer changes scope.
   Future<void> searchRemainingPages() => _loadRemainingPages();
 
-  /// Upper bound from the published menu price bands in this listing scope.
-  Future<num?> loadPriceCeiling() async {
-    final generation = _generation;
-    await _loadRemainingPages(forPriceCeiling: true);
-    if (isClosed || generation != _generation ||
-        state.stores.hasNextPage || state.stores.nextPageFailure != null) {
-      return null;
-    }
+  /// Largest published price on the loaded pages. Opening the budget picker
+  /// never fetches the remaining listing or waits on menu requests.
+  num? get publishedPriceCeiling {
     num? ceiling;
     for (final store in state.stores.items) {
-      final price = store.priceTo ?? store.priceFrom;
-      if (price != null && price.isFinite && (ceiling == null || price > ceiling)) {
-        ceiling = price;
-      }
+      if (!store.hasPriceRange) continue;
+      final price = store.priceTo!;
+      if (ceiling == null || price > ceiling) ceiling = price;
     }
     return ceiling;
   }
 
-  Future<void> _loadRemainingPages({bool forPriceCeiling = false}) async {
+  Future<void> _loadRemainingPages() async {
     final generation = _generation;
     final query = state.searchQuery;
-    final price = state.priceRange;
-    if (!forPriceCeiling && query.isEmpty && price == null) return;
-    while (!isClosed && generation == _generation &&
-        query == state.searchQuery && price == state.priceRange) {
+    if (query.isEmpty) return;
+    while (!isClosed && generation == _generation && query == state.searchQuery) {
       final listing = state.stores;
       if (listing.status == CatalogStatus.loading || listing.isLoadingMore) {
         await stream.firstWhere((next) => next.stores != listing ||
@@ -251,6 +243,7 @@ class StoreDiscoveryCubit extends Cubit<StoreDiscoveryState> {
       origin: _origin,
       cuisineId: filters.selectedCuisineId,
       openNowOnly: filters.openNowOnly,
+      priceRange: filters.priceRange,
       pageNumber: page,
       pageSize: _paging.pageSize,
     );
@@ -274,7 +267,8 @@ class StoreDiscoveryCubit extends Cubit<StoreDiscoveryState> {
         stores: StoreListingState(status: CatalogStatus.loading)));
     try {
       var page = await _getStores(query);
-      while (_origin != null && page.items.isEmpty && page.hasNextPage &&
+      while ((query.origin != null || query.priceRange != null) &&
+          page.items.isEmpty && page.hasNextPage &&
           !isClosed && generation == _generation) {
         page = await _getStores(_query(page.pageNumber + 1));
       }

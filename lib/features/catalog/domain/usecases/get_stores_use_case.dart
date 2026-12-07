@@ -4,15 +4,27 @@ import '../../../../core/error/failures.dart';
 import '../entities/catalog_page.dart';
 import '../entities/store.dart';
 import '../queries/catalog_identifiers.dart';
+import '../queries/catalog_paging.dart';
+import '../queries/menu_item_filters.dart';
+import '../queries/menu_item_query.dart';
+import '../queries/store_filters.dart';
 import '../queries/store_query.dart';
 import '../repositories/store_discovery_repository.dart';
 import '../repositories/store_route_distance.dart';
+import 'get_menu_items_use_case.dart';
 
 class GetStoresUseCase {
-  const GetStoresUseCase(this._repository, {StoreRouteDistance? routeDistance})
-      : _routeDistance = routeDistance;
+  const GetStoresUseCase(this._repository, {
+    StoreRouteDistance? routeDistance,
+    GetMenuItemsUseCase? getMenuItems,
+    CatalogPaging menuPaging = const CatalogPaging(),
+  }) : _routeDistance = routeDistance,
+       _getMenuItems = getMenuItems,
+       _menuPaging = menuPaging;
   final StoreDiscoveryRepository _repository;
   final StoreRouteDistance? _routeDistance;
+  final GetMenuItemsUseCase? _getMenuItems;
+  final CatalogPaging _menuPaging;
 
   static const int maximumDeliveryMeters = 5000;
 
@@ -52,6 +64,7 @@ class GetStoresUseCase {
     final origin = query.origin;
     if ((origin != null && !isValidStoreOrigin(origin)) || !isCatalogId(query.mainCategoryId) ||
         (query.cuisineId != null && !isCatalogId(query.cuisineId!)) ||
+        query.priceRange?.isValid == false ||
         query.pageNumber < 0 ||
         query.pageSize <= 0) {
       throw const FailureException(Failure(
@@ -72,9 +85,23 @@ class GetStoresUseCase {
         debugMessage: 'Store page does not match the requested scope',
       ));
     }
-    if (origin == null) return page;
+    final range = query.priceRange;
+    if (origin == null && range == null) return page;
+    final nearby = origin == null ? page.items : await _nearby(page.items, origin);
+    final qualified = range == null ? nearby : await _withinBudget(nearby, range);
+    return CatalogPage(
+      items: qualified,
+      pageNumber: page.pageNumber,
+      totalPages: page.totalPages,
+      totalCount: page.totalCount,
+      hasPreviousPage: page.hasPreviousPage,
+      hasNextPage: page.hasNextPage,
+    );
+  }
+
+  Future<List<Store>> _nearby(List<Store> stores, StoreOrigin origin) async {
     final candidates = <Store, StoreOrigin>{
-      for (final store in page.items)
+      for (final store in stores)
         if (store.hasUsableCoordinates)
           store: (latitude: store.latitude!, longitude: store.longitude!),
     };
@@ -88,14 +115,38 @@ class GetStoresUseCase {
         qualified.add(entry.key.withDistanceKm(meters / 1000));
       }
     }
-    return CatalogPage(
-      items: qualified,
-      pageNumber: page.pageNumber,
-      totalPages: page.totalPages,
-      totalCount: page.totalCount,
-      hasPreviousPage: page.hasPreviousPage,
-      hasNextPage: page.hasNextPage,
-    );
+    return qualified;
+  }
+
+  Future<List<Store>> _withinBudget(List<Store> stores, StorePriceRange range) async {
+    final qualified = <Store>[];
+    const parallelLookups = 4;
+    for (var start = 0; start < stores.length; start += parallelLookups) {
+      final batch = stores.skip(start).take(parallelLookups);
+      final matches = await Future.wait(batch.map((store) async {
+        final matches = store.hasPriceRange
+            ? store.matchesPriceRange(range.min, range.max)
+            : await _menuMatchesBudget(store.id, range);
+        return matches ? store : null;
+      }));
+      qualified.addAll(matches.nonNulls);
+    }
+    return qualified;
+  }
+
+  Future<bool> _menuMatchesBudget(String storeId, StorePriceRange range) async {
+    final getMenuItems = _getMenuItems;
+    if (getMenuItems == null) return false;
+    // The menu endpoint supports inclusive price bounds. Only a matching
+    // active item is needed; preserve the original store and page cursors.
+    final page = await getMenuItems(MenuItemQuery(
+      storeId: storeId,
+      pageNumber: _menuPaging.firstPage,
+      pageSize: 1,
+      filters: MenuItemFilters(minPrice: range.min, maxPrice: range.max),
+    ));
+    return page.items.any((item) =>
+        item.price.isFinite && item.price >= range.min && item.price <= range.max);
   }
 
   // Haversine great-circle distance. Compare before rounding for display.

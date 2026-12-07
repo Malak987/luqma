@@ -110,6 +110,23 @@ void main() {
     await tester.pump();
   }
 
+  Future<Finder> revealCategoryTab(WidgetTester tester, String label) async {
+    await showProducts(tester);
+    final rail = find.byKey(const PageStorageKey('menu_category_tabs'));
+    final scrollable = find.descendant(
+      of: rail,
+      matching: find.byType(Scrollable),
+    );
+    final position = tester.state<ScrollableState>(scrollable).position;
+    position.jumpTo(position.minScrollExtent);
+    await tester.pump();
+    final tab = find.descendant(of: rail, matching: find.text(label));
+    await tester.scrollUntilVisible(tab, 80, scrollable: scrollable);
+    await tester.pump();
+    expect(tab.hitTestable(), findsOneWidget);
+    return tab.hitTestable();
+  }
+
   Future<Finder> revealProduct(WidgetTester tester) async {
     await showProducts(tester);
     final row = find.byKey(ValueKey('menu_item_$menuItemId'));
@@ -165,10 +182,8 @@ void main() {
     await pumpMenu(tester, repository);
     await showProducts(tester);
     expect(find.byKey(const Key('menu_products_error')), findsOneWidget);
-    final tabs = find.byType(MenuCategoryTabs);
-    expect(find.descendant(of: tabs, matching: find.text('Starters')), findsOneWidget);
-    expect(find.descendant(of: tabs, matching: find.text(menuCategory().nameEn)),
-        findsOneWidget);
+    await revealCategoryTab(tester, 'Starters');
+    await revealCategoryTab(tester, menuCategory().nameEn);
     repository.onItems = (_) async => menuPage();
     await tester.ensureVisible(find.byKey(const Key('menu_products_retry')));
     await tester.tap(find.byKey(const Key('menu_products_retry')));
@@ -193,12 +208,7 @@ void main() {
       final (cubit, _) =
           await pumpMenu(tester, repository, reducedMotion: reduced);
       final anchor = tester.element(productsAnchor);
-      final choice = find.descendant(
-        of: find.byType(MenuCategoryTabs),
-        matching: find.text(menuCategory().nameEn),
-      );
-      await tester.ensureVisible(choice);
-      await tester.pumpAndSettle();
+      final choice = await revealCategoryTab(tester, menuCategory().nameEn);
       await tester.tap(choice);
       await tester.pump();
       await tester
@@ -214,6 +224,39 @@ void main() {
       expect(repository.categoryStores, [storeId, storeId]);
       next.complete(menuPage(items: [menuItem()]));
       await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final locale in [const Locale('ar'), const Locale('en')]) {
+    testWidgets('reopens an offscreen category at 320px and 200% text ($locale)',
+        (tester) async {
+      final repository = readyRepository();
+      final other = menuItem(id: otherMenuItemId, category: otherMenuCategoryId);
+      repository.onItems = (query) async => menuPage(
+        items: [menuItem(), if (query.filters.menuCategoryId == null) other],
+      );
+      final (cubit, _) = await pumpMenu(tester, repository,
+          locale: locale, scale: 2, size: const Size(320, 640));
+      final category = menuCategory();
+      final label = locale.languageCode == 'ar'
+          ? category.nameAr : category.nameEn;
+      final all = AppLocalizations(locale).catalog.allCategories;
+
+      for (var visit = 0; visit < 2; visit++) {
+        await tester.tap(await revealCategoryTab(tester, label));
+        await tester.pumpAndSettle();
+        expect(cubit.state.filters.menuCategoryId, menuCategoryId);
+        expect(cubit.state.products.items.map((item) => item.id), [menuItemId]);
+        expect(find.byKey(const ValueKey('menu_item_$otherMenuItemId')),
+            findsNothing);
+
+        await tester.tap(await revealCategoryTab(tester, all));
+        await tester.pumpAndSettle();
+        expect(cubit.state.filters.menuCategoryId, isNull);
+        expect(cubit.state.products.items.map((item) => item.id),
+            [menuItemId, otherMenuItemId]);
+      }
       expect(tester.takeException(), isNull);
     });
   }
@@ -396,6 +439,14 @@ void main() {
 
     await tester.tap(find.byKey(const Key('menu_price_range')));
     await tester.pumpAndSettle();
+    final slider = tester.widget<Semantics>(find.byWidgetPredicate(
+      (widget) => widget is Semantics && widget.properties.slider == true,
+    ));
+    final copy = AppLocalizations(const Locale('en')).catalog;
+    expect(slider.properties.value, copy.grouped(175));
+    expect(slider.properties.decreasedValue, copy.grouped(100));
+    expect(slider.properties.onDecrease, isNotNull);
+    expect(slider.properties.onIncrease, isNull);
     await tester.tap(find.byKey(const Key('price_range_apply')));
     await tester.pumpAndSettle();
     expect(cubit.state.filters.minPrice, 50);

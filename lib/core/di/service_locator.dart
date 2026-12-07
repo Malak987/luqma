@@ -715,6 +715,8 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
       () => GetStoresUseCase(
         sl<StoreDiscoveryRepository>(),
         routeDistance: routesUrl.isEmpty ? null : sl<GoogleStoreRouteDistance>(),
+        getMenuItems: sl<GetMenuItemsUseCase>(),
+        menuPaging: sl<CatalogPaging>(),
       ),
     );
   }

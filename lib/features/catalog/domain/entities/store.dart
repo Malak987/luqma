@@ -113,8 +113,15 @@ class Store extends Equatable {
     return true;
   }
 
-  /// True when the store's price band overlaps [min]..[max]. A store that
-  /// publishes no price data cannot match an explicit budget.
+  /// The published budget is usable only when both bounds are known.
+  bool get hasPriceRange {
+    final low = priceFrom;
+    final high = priceTo;
+    return low != null && high != null && low.isFinite && high.isFinite &&
+        low >= 0 && high >= low && high > 0;
+  }
+
+  /// True when the store's price band overlaps [min]..[max].
   bool matchesPriceRange(num min, num max) {
     if (priceFrom == null && priceTo == null) return false;
     final low = priceFrom ?? priceTo!;

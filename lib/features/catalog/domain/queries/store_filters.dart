@@ -14,6 +14,8 @@ class StorePriceRange extends Equatable {
   final num min;
   final num max;
 
+  bool get isValid => min.isFinite && max.isFinite && min >= 0 && max >= min;
+
   @override
   List<Object?> get props => <Object?>[min, max];
 }

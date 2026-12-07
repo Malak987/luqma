@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -94,21 +96,18 @@ class _DiscoveryFilterSheetState extends State<DiscoveryFilterSheet> {
     _sort = state.sort;
   }
 
-  bool _loadingPrices = false;
-
   Future<void> _pickPrice() async {
-    if (_loadingPrices) return;
     final cubit = context.read<StoreDiscoveryCubit>();
-    setState(() => _loadingPrices = true);
-    final ceiling = await cubit.loadPriceCeiling();
-    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
-    setState(() => _loadingPrices = false);
-    if (ceiling == null || ceiling < PriceRangeSheet.minimum) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(AppLocalizations.of(context).catalog.priceRangeUnavailable),
-      ));
-      return;
-    }
+    final listing = cubit.state.stores;
+    final publishedCeiling = cubit.publishedPriceCeiling;
+    final hasUnpricedStores = listing.items.any((store) => !store.hasPriceRange);
+    final needsDefault = publishedCeiling == null ||
+        listing.hasNextPage || hasUnpricedStores;
+    final ceiling = math.max(
+      math.max(publishedCeiling ?? 0,
+          needsDefault ? PriceRangeSheet.defaultCeiling : PriceRangeSheet.minimum),
+      _price?.max ?? 0,
+    );
     final result = await PriceRangeSheet.show(
       context, initial: _price, ceiling: ceiling,
     );
@@ -198,11 +197,10 @@ class _DiscoveryFilterSheetState extends State<DiscoveryFilterSheet> {
                 shrinkWrap: true,
                 children: [
                   _SectionLabel(copy.priceRange),
-                  if (_loadingPrices) const LinearProgressIndicator(),
                   CatalogPriceFilterRow(
                     key: const Key('filters_price_row'),
                     range: _price,
-                    onTap: _loadingPrices ? null : _pickPrice,
+                    onTap: _pickPrice,
                     onClear: () => setState(() => _price = null),
                   ),
                   const SizedBox(height: AppSpacing.sm),

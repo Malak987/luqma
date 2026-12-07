@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import 'store_filters.dart';
+
 typedef StoreOrigin = ({double latitude, double longitude});
 
 bool isValidStoreOrigin(StoreOrigin origin) =>
@@ -15,12 +17,15 @@ class StoreQuery extends Equatable {
     this.cuisineId,
     this.origin,
     this.openNowOnly = false,
+    this.priceRange,
   });
 
   final String mainCategoryId;
   final String? cuisineId;
   final StoreOrigin? origin;
   final bool openNowOnly;
+  /// Applied by the use case. Store/GetAll does not expose this filter.
+  final StorePriceRange? priceRange;
   final int pageNumber;
   final int pageSize;
 
@@ -30,6 +35,7 @@ class StoreQuery extends Equatable {
         cuisineId,
         origin,
         openNowOnly,
+        priceRange,
         pageNumber,
         pageSize,
       ];
