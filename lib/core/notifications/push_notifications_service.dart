@@ -473,18 +473,34 @@ class PushNotificationsService with WidgetsBindingObserver {
         fcmDebug(FcmDebugStage.received, 'foreground_skipped reason=duplicate_message');
         return;
       }
+      NotificationDestination? destination;
       if (_android) {
         fcmDebugData(FcmDebugStage.parse, 'foreground_audience', message.data,
             authenticatedOwner: binding.user);
-        if (parseNotificationDestination(message.data, binding.user) == null) return;
+        destination = parseNotificationDestination(message.data, binding.user);
+        if (destination == null) return;
       }
       _foregroundUpdates.add(null);
-      // Without a verified recipient contract, a queued push can belong to the
-      // previous account even after the new token was accepted. A refresh hint
-      // fetches only the current customer's orders, so it remains safe.
-      if (_android && (_preferences.getString(_firstAndroidOwnerKey) != binding.user ||
+      if (destination != null && destination.isLegacyOrder) {
+        // Verify ownership before presenting text without a recipient UUID.
+        // This lookup never queues navigation. The tap does a fresh lookup.
+        bool isCurrent() => _isCurrent(epoch) && !_rotating &&
+            _androidForegroundBinding == binding &&
+            _preferences.getString(_ownerKey) == binding.user &&
+            _preferences.getBool(_rotateKey) != true;
+        final mayPresent =
+            await _router.canPresentLegacyOrder(destination, binding.user, isCurrent);
+        if (!mayPresent || await _session(epoch) != session || !isCurrent()) {
+          fcmDebug(FcmDebugStage.received,
+              'foreground_skipped reason=legacy_order_ownership_unverified');
+          return;
+        }
+      } else if (_android && (isUnversionedOrderNotification(message.data) ||
+          _preferences.getString(_firstAndroidOwnerKey) != binding.user ||
           _preferences.getBool(_androidAccountChangedKey) == true)) {
-        fcmDebug(FcmDebugStage.received, 'foreground_skipped reason=account_history_guard');
+        fcmDebug(FcmDebugStage.received, isUnversionedOrderNotification(message.data)
+            ? 'foreground_skipped reason=malformed_legacy_order'
+            : 'foreground_skipped reason=account_history_guard');
         return;
       }
       fcmDebug(FcmDebugStage.received, 'foreground_serialization_started');
@@ -607,7 +623,12 @@ class PushNotificationsService with WidgetsBindingObserver {
         fcmDebug(FcmDebugStage.tap, 'verified_tap_rejected reason=duplicate_message');
         return;
       }
-      _router.open(data, owner: owner, isCurrent: isCurrent);
+      _router.open(
+        data,
+        owner: owner,
+        isCurrent: isCurrent,
+        confirmSession: () async => await _session(epoch) == session,
+      );
     } catch (_) {
       fcmDebug(FcmDebugStage.tap, 'verified_tap_failed');
     }

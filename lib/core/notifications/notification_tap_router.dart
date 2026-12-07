@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import '../routing/app_routes.dart';
 import 'notification_destination_resolver.dart';
 import 'notification_debug_log.dart';
 
@@ -12,12 +13,19 @@ typedef NotificationRouteResolver = Future<RouteSettings?> Function(
 );
 
 class _PendingTap {
-  const _PendingTap(this.destination, this.owner, this.isCurrent);
+  const _PendingTap(
+    this.destination, this.owner, this.isCurrent, this.confirmSession,
+  );
 
   final NotificationDestination destination;
   final String owner;
   final bool Function() isCurrent;
+  final Future<bool> Function()? confirmSession;
 }
+
+bool _sameTarget(NotificationDestination a, NotificationDestination b) =>
+    a.kind == b.kind && a.orderId == b.orderId &&
+    a.restaurantId == b.restaurantId && a.productId == b.productId;
 
 /// Queues verified Android taps until the authenticated shell can navigate.
 class NotificationTapRouter {
@@ -46,6 +54,7 @@ class NotificationTapRouter {
   void open(Map<String, dynamic> data, {
     required String owner,
     required bool Function() isCurrent,
+    Future<bool> Function()? confirmSession,
   }) {
     if (!isCurrent()) {
       _logQueue('tap_rejected reason=tap_no_longer_current');
@@ -57,19 +66,35 @@ class NotificationTapRouter {
     if (destination == null) return;
     final pending = _pending;
     if (pending != null && pending.owner == owner &&
-        pending.destination == destination && pending.isCurrent()) {
+        _sameTarget(pending.destination, destination) && pending.isCurrent()) {
       _logQueue('tap_rejected reason=duplicate_pending_destination');
       return;
     }
     final last = _lastOpened;
-    if (last != null && last.owner == owner && last.destination == destination &&
+    if (last != null && last.owner == owner && _sameTarget(last.destination, destination) &&
         _clock.elapsed - last.time < const Duration(seconds: 2)) {
       _logQueue('tap_rejected reason=duplicate_recent_destination');
       return;
     }
-    _pending = _PendingTap(destination, owner, isCurrent);
+    _pending = _PendingTap(destination, owner, isCurrent, confirmSession);
     _logQueue('tap_queued kind=${destination.kind.name} replaced=${pending != null}');
     _schedule();
+  }
+
+  /// Checks ownership for a foreground notice without queuing navigation.
+  Future<bool> canPresentLegacyOrder(
+    NotificationDestination destination,
+    String owner,
+    bool Function() isCurrent,
+  ) async {
+    if (!destination.isLegacyOrder || !isCurrent()) return false;
+    try {
+      final route = await _resolve?.call(destination, owner, isCurrent);
+      return isCurrent() && route?.name == AppRoutes.orderDetails;
+    } catch (_) {
+      fcmDebug(FcmDebugStage.route, 'legacy_order_ownership_rejected reason=lookup_failed');
+      return false;
+    }
   }
 
   void clear() {
@@ -112,6 +137,23 @@ class NotificationTapRouter {
         } catch (_) {
           // Unavailable or rejected destination: return to the shell's Home.
           _logQueue('resolver_failed fallback=home reason=resolver_exception');
+          if (tap.destination.isLegacyOrder) {
+            _logQueue('legacy_order_ownership_rejected reason=lookup_failed');
+          }
+        }
+        final confirm = tap.confirmSession;
+        if (tap.destination.isLegacyOrder && confirm != null && isCurrent()) {
+          var confirmed = false;
+          try {
+            confirmed = await confirm();
+          } catch (_) {
+            // Fail closed if the current credentials cannot be read.
+          }
+          if (!confirmed) {
+            if (identical(_pending, tap)) _pending = null;
+            _logQueue('tap_dropped reason=legacy_session_revalidation_failed');
+            continue;
+          }
         }
         if (!identical(_pending, tap)) {
           _logQueue('resolver_result_discarded reason=pending_tap_replaced_or_cleared');

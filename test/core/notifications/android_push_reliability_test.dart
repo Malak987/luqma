@@ -16,8 +16,28 @@ import 'package:luqma_app/core/notifications/notification_tap_router.dart';
 import 'package:luqma_app/core/notifications/push_notification_platform.dart';
 import 'package:luqma_app/core/notifications/push_notifications_service.dart';
 import 'package:luqma_app/core/storage/secure_storage_service.dart';
+import 'package:luqma_app/core/routing/app_routes.dart';
 import 'package:luqma_app/features/authentication/presentation/cubit/auth_session_cubit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:luqma_app/features/orders/domain/customer_order.dart';
+
+const _legacyOwner = '10000000-0000-4000-8000-000000000001';
+const _legacyOrderId = '20000000-0000-4000-8000-000000000001';
+const _legacyData = {
+  'orderId': _legacyOrderId,
+  'type': 'backend-test-event',
+  'status': '3',
+};
+const _currentOrder = CustomerOrder(
+  id: _legacyOrderId, userId: _legacyOwner, status: 5, items: [],
+);
+
+NotificationTapRouter _orderRouter(Future<OrdersPage> Function(int) getMyOrders) =>
+    NotificationTapRouter(resolve: NotificationDestinationResolver(
+      getMyOrders: getMyOrders,
+      getStore: (id) async => throw StateError('Unexpected store lookup'),
+      findProduct: (productId, storeId) async => null,
+    ).resolve);
 
 void main() {
   testWidgets('initialization reports a safe category without the error text', (tester) async {
@@ -214,6 +234,89 @@ void main() {
     await tester.pump();
     expect(resolved.single.orderId, order);
     expect(routes, hasLength(1));
+  });
+
+  for (final path in ['foreground', 'background', 'cold_remote', 'cold_local']) {
+    testWidgets('legacy $path tap opens current authorized order', (tester) async {
+      final pages = <int>[];
+      final router = _orderRouter((page) async {
+        pages.add(page);
+        return const OrdersPage([_currentOrder], 1, false);
+      });
+      final setup = await _Setup.create(tester, router: router,
+          previousOwner: _legacyOwner);
+      await setup.storage.saveAndroidPushBinding(_legacyOwner, 'device-a');
+      final routes = <RouteSettings?>[];
+      const remote = RemoteMessage(messageId: 'legacy', data: _legacyData);
+      if (path == 'cold_remote') setup.platform.coldRemote = remote;
+      if (path == 'cold_local') {
+        setup.platform.coldLocal = jsonEncode({
+          'owner': _legacyOwner, 'id': 'legacy', 'data': _legacyData,
+        });
+      }
+      await setup.start();
+      expect(pages, isEmpty);
+      await setup.signIn(_legacyOwner);
+      expect(routes, isEmpty);
+      addTearDown(router.attach(routes.add));
+
+      if (path == 'foreground') {
+        setup.platform.send('legacy', data: _legacyData);
+        await tester.pump();
+        expect(setup.platform.shown, hasLength(1));
+        expect(routes, isEmpty);
+        expect(pages, [1]);
+        setup.platform.onLocalTap!(setup.platform.lastShownPayload);
+        setup.platform.onLocalTap!(setup.platform.lastShownPayload);
+      } else if (path == 'background') {
+        setup.platform.opened.add(remote);
+      }
+      await tester.pump();
+
+      expect(routes.single?.name, AppRoutes.orderDetails);
+      expect(routes.single?.arguments, same(_currentOrder));
+      expect(pages, path == 'foreground' ? [1, 1] : [1]);
+    });
+  }
+
+  testWidgets('unverified legacy order text is withheld in the foreground',
+      (tester) async {
+    final router = _orderRouter((page) async => const OrdersPage([], 1, false));
+    final routes = <RouteSettings?>[];
+    addTearDown(router.attach(routes.add));
+    final setup = await _Setup.create(tester, router: router);
+    await setup.signIn(_legacyOwner);
+    await setup.start();
+
+    setup.platform.send('unknown-legacy-order', data: _legacyData);
+    await tester.pump();
+    expect(setup.platform.shown, isEmpty);
+    expect(routes, isEmpty);
+    expect(setup.logs, contains(contains('legacy_order_ownership_rejected')));
+  });
+
+  testWidgets('account switch discards a pending legacy lookup',
+      (tester) async {
+    final lookup = Completer<OrdersPage>();
+    final router = _orderRouter((page) => lookup.future);
+    final routes = <RouteSettings?>[];
+    addTearDown(router.attach(routes.add));
+    final setup = await _Setup.create(tester, router: router);
+    await setup.signIn(_legacyOwner);
+    await setup.start();
+
+    setup.platform.opened.add(
+      const RemoteMessage(messageId: 'old-legacy', data: _legacyData),
+    );
+    await tester.pump();
+    expect(setup.logs, contains(contains('resolver_started')));
+    await setup.auth.logout();
+    await tester.pump();
+    await setup.signIn('10000000-0000-4000-8000-000000000002');
+
+    lookup.complete(const OrdersPage([_currentOrder], 1, false));
+    await tester.pump();
+    expect(routes, isEmpty);
   });
 
   testWidgets('Android background tap opens using a trusted binding during an upload failure',

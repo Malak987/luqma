@@ -23,6 +23,12 @@ const _store = Store(id: _storeId, nameAr: 'مطعم', nameEn: 'Restaurant',
 Map<String, dynamic> _payload(String type, [Map<String, dynamic> fields = const {}]) =>
     {'version': '1', 'recipientUserId': _owner, 'type': type, ...fields};
 
+const _legacyPayload = {
+  'orderId': _orderId,
+  'type': 'backend-test-event',
+  'status': '3',
+};
+
 void main() {
   test('accepts all order types and bounds other payloads to a safe destination', () {
     for (final type in ['order_status', 'order_accepted', 'order_preparing',
@@ -30,6 +36,7 @@ void main() {
       final parsed = parseNotificationDestination(_payload(type, {'orderId': _orderId}), _owner);
       expect(parsed?.kind, NotificationDestinationKind.order);
       expect(parsed?.orderId, _orderId);
+      expect(parsed?.isLegacyOrder, isFalse);
     }
     for (final type in ['restaurant_offer', 'restaurant_new']) {
       final parsed = parseNotificationDestination(
@@ -50,6 +57,35 @@ void main() {
       _owner), notificationHome);
   });
 
+  test('recognizes only the narrow unversioned order shape', () {
+    for (final status in ['3', 3, 'OutForDelivery', 'Cancelled']) {
+      final parsed = parseNotificationDestination(
+        {..._legacyPayload, 'status': status}, _owner,
+      );
+      expect(parsed?.kind, NotificationDestinationKind.order);
+      expect(parsed?.orderId, _orderId);
+      expect(parsed?.isLegacyOrder, isTrue);
+    }
+    for (final malformed in [
+      {..._legacyPayload, 'orderId': 'not-a-uuid'},
+      {..._legacyPayload}..remove('status'),
+      {..._legacyPayload, 'status': '7'},
+      {..._legacyPayload, 'type': ' '},
+      {..._legacyPayload, 'type': 'product_offer'},
+      {..._legacyPayload, 'route': '/order-details'},
+      {..._legacyPayload, 'version': '1'},
+      {..._legacyPayload, 'version': '2', 'recipientUserId': _owner},
+      {..._legacyPayload, 'version': null},
+    ]) {
+      expect(parseNotificationDestination(malformed, _owner), notificationHome);
+    }
+    for (final recipient in [_otherOwner, 'invalid', null]) {
+      expect(parseNotificationDestination(
+        {..._legacyPayload, 'recipientUserId': recipient}, _owner,
+      ), isNull);
+    }
+  });
+
   testWidgets('opens the authorized order from a later page once the shell is ready',
       (tester) async {
     final reads = <int>[];
@@ -66,7 +102,7 @@ void main() {
     final router = NotificationTapRouter(resolve: resolver.resolve);
     final routes = <RouteSettings?>[];
     final data = _payload('order_status', {'orderId': _orderId});
-    router.open(data, owner: _owner, isCurrent: () => true);
+    router.open(_legacyPayload, owner: _owner, isCurrent: () => true);
     router.open(data, owner: _owner, isCurrent: () => true);
     await tester.pump();
     expect(reads, isEmpty);
@@ -123,12 +159,35 @@ void main() {
     final routes = <RouteSettings?>[];
     final router = NotificationTapRouter(resolve: resolver.resolve);
     addTearDown(router.attach(routes.add));
-    router.open(_payload('order_status', {'orderId': _orderId}), owner: _owner, isCurrent: () => true);
+    router.open(_legacyPayload, owner: _owner, isCurrent: () => true);
     await tester.pump();
     router.open(_payload('restaurant_offer', {'restaurantId': _storeId}), owner: _owner, isCurrent: () => true);
     await tester.pump();
     expect(routes.first?.name, AppRoutes.myOrders);
     expect(routes.last, isNull);
+  });
+
+  testWidgets('legacy navigation rechecks the session after the order lookup',
+      (tester) async {
+    final lookup = Completer<OrdersPage>();
+    final resolver = NotificationDestinationResolver(
+      getMyOrders: (page) => lookup.future,
+      getStore: (id) async => throw StateError('Unexpected store lookup'),
+      findProduct: (productId, storeId) async => null,
+    );
+    final router = NotificationTapRouter(resolve: resolver.resolve);
+    final routes = <RouteSettings?>[];
+    addTearDown(router.attach(routes.add));
+    var sessionValid = true;
+    router.open(_legacyPayload,
+        owner: _owner,
+        isCurrent: () => true,
+        confirmSession: () async => sessionValid);
+    await tester.pump();
+    sessionValid = false;
+    lookup.complete(const OrdersPage([_order], 1, false));
+    await tester.pump();
+    expect(routes, isEmpty);
   });
 
   testWidgets('clearing the queue during an in-flight lookup prevents stale navigation',
@@ -139,7 +198,7 @@ void main() {
     );
     final routes = <RouteSettings?>[];
     addTearDown(router.attach(routes.add));
-    router.open(_payload('order_status', {'orderId': _orderId}), owner: _owner, isCurrent: () => true);
+    router.open(_legacyPayload, owner: _owner, isCurrent: () => true);
     await tester.pump();
     router.clear();
     lookup.complete(const RouteSettings(name: AppRoutes.orderDetails, arguments: _order));
