@@ -206,26 +206,22 @@ void main() {
       ),
     ];
 
-    await pumpCategories(
-      tester,
-      const HomeCategories(categories: categories),
-    );
-
-    // Each category resolves to its own transparent-background illustration.
-    expect(find.byType(SvgPicture), findsOneWidget);
-    for (final asset in <String>[
+    const assets = <String>[
       AppAssets.categoryPharmacy,
       AppAssets.categoryDrinks,
       'assets/category_icons/vegetables.svg',
       AppAssets.categoryDesserts,
       AppAssets.categoryFastFood,
-    ]) {
-      expect(find.byKey(ValueKey<String>(asset)), findsOneWidget,
-          reason: 'missing artwork for $asset');
+    ];
+    for (final (index, category) in categories.indexed) {
+      await pumpCategories(tester, HomeCategories(categories: [category]));
+      final asset = assets[index];
+      expect(find.byKey(ValueKey<String>(asset)), findsOneWidget);
+      expect(asset.endsWith('.svg') ? find.byType(SvgPicture) : find.byType(Image),
+          findsOneWidget);
+      expect(find.byIcon(Icons.restaurant_menu_rounded), findsNothing);
+      expect(tester.takeException(), isNull);
     }
-    expect(find.byType(Image), findsNWidgets(4));
-    expect(find.byIcon(Icons.restaurant_menu_rounded), findsNothing);
-    expect(tester.takeException(), isNull);
   });
 
   testWidgets('prefers the API category image when a valid URL is supplied',
@@ -256,7 +252,9 @@ void main() {
       await pumpCategories(
         tester,
         // Default fixture id, so the key lookup below uses the same id.
-        HomeCategories(categories: [homeCategory()]),
+        HomeCategories(categories: [
+          homeCategory(nameAr: 'خضروات', nameEn: 'Vegetables', iconUrl: null),
+        ]),
         theme: theme,
       );
 

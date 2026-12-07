@@ -94,7 +94,8 @@ void main() {
   Finder field(String key) => find.descendant(
       of: find.byKey(Key(key)), matching: find.byType(TextField));
   Future<void> showProducts(WidgetTester tester) async {
-    await tester.ensureVisible(find.byKey(const Key('menu_products_anchor')));
+    final anchor = find.byKey(const Key('menu_products_anchor'));
+    await tester.scrollUntilVisible(anchor, 120, scrollable: verticalScrollable());
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
   }
@@ -126,9 +127,12 @@ void main() {
     await tester.pumpAndSettle();
     await showProducts(tester);
     expect(find.byType(MenuItemCard), findsOneWidget);
-    await tester.ensureVisible(find.byKey(const Key('menu_categories_retry')));
+    final retry = find.byKey(const Key('menu_categories_retry'));
+    expect(retry, findsOneWidget);
+    await tester.ensureVisible(retry);
+    await tester.pump();
     repository.onCategories = null;
-    await tester.tap(find.byKey(const Key('menu_categories_retry')));
+    await tester.tap(retry.hitTestable());
     await tester.pumpAndSettle();
     expect(repository.menuQueries.length, 1);
     expect(repository.categoryStores.length, 2);

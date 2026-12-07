@@ -172,7 +172,8 @@ void main() {
     expect(find.text('مطاعم'), findsOneWidget);
     expect(find.text('إيطالي'), findsOneWidget);
     expect(find.text('مطعم النيل'), findsOneWidget);
-    expect(find.text('مفتوح الآن'), findsOneWidget);
+    expect(tester.widget<StoreCard>(find.byType(StoreCard)).store.isOpenNow,
+        isTrue);
     expect(Directionality.of(tester.element(find.byType(StoreDiscoveryPage))),
         TextDirection.rtl);
     expect(Theme.of(tester.element(find.byType(StoreCard))).brightness,

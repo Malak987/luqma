@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:luqma_app/features/catalog/presentation/widgets/store_card.dart';
 import 'package:luqma_app/core/localization/app_localizations.dart';
 import 'package:luqma_app/core/theme/app_radius.dart';
 import 'package:luqma_app/core/theme/app_theme.dart';
@@ -49,12 +50,10 @@ void main() {
         expect(find.text('${copy.promoTitle} ${copy.promoHighlight}'), findsOneWidget);
         expect(find.text(copy.promoSubtitle), findsOneWidget);
         expect(find.text(copy.promoCta), findsOneWidget);
-        expect(
-          find.byIcon(locale.languageCode == 'ar'
-              ? Icons.arrow_back
-              : Icons.arrow_forward),
-          findsOneWidget,
-        );
+        final arrow = find.byIcon(Icons.arrow_forward_rounded);
+        expect(arrow, findsOneWidget);
+        expect(Directionality.of(tester.element(arrow)),
+            locale.languageCode == 'ar' ? TextDirection.rtl : TextDirection.ltr);
         expect(tester.takeException(), isNull);
       }
     });
@@ -131,9 +130,8 @@ void main() {
       ));
       await tester.pump();
       expect(find.text('Nile Kitchen'), findsOneWidget);
-      // Once for the section title, once for the card's category line.
-      expect(find.text('Restaurants'), findsNWidgets(2));
-      expect(find.text('Sohag'), findsOneWidget);
+      expect(find.text('Restaurants'), findsOneWidget);
+      expect(tester.widget<StoreCard>(find.byType(StoreCard)).store, testStore);
     });
 
     testWidgets('supports Arabic RTL', (tester) async {

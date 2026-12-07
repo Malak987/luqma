@@ -272,9 +272,6 @@ class _HomePageState extends State<HomePage> {
                       status: state.categoriesStatus,
                       onRetry: context.read<HomeCubit>().retryCategories,
                       onCategoryTap: (category) {
-                        unawaited(context
-                            .read<HomeCubit>()
-                            .loadCategories(forceRefresh: true));
                         AppRouter.pushNamed<void>(
                           context,
                           AppRoutes.storeDiscovery,

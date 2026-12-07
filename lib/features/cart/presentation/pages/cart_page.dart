@@ -404,43 +404,58 @@ class CartPageContent extends StatelessWidget {
       sheetAnimationStyle: media.disableAnimations || media.accessibleNavigation
           ? AnimationStyle.noAnimation
           : null,
+      constraints: const BoxConstraints(maxWidth: 480),
+      showDragHandle: true,
       builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, setSheetState) => SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+        builder: (sheetContext, setSheetState) => SafeArea(
+          top: false,
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(copy.editQuantity,
-                  style: Theme.of(sheetContext).textTheme.titleLarge),
-              const SizedBox(height: AppSpacing.sm),
-              Text(line.nameFor(arabic),
-                  style: Theme.of(sheetContext).textTheme.titleMedium),
-              if (option != null && option.trim().isNotEmpty) ...<Widget>[
-                const SizedBox(height: AppSpacing.xs),
-                Text('${copy.options}: $option'),
-              ],
-              if (addons.isNotEmpty) ...<Widget>[
-                const SizedBox(height: AppSpacing.xs),
-                Text('${copy.addons}: $addons'),
-              ],
-              const SizedBox(height: AppSpacing.md),
-              CartQuantityStepper(
-                quantity: target,
-                canDecrease: target > 1,
-                canIncrease: line.isAvailable && target < kMaxCartLineQuantity,
-                onDecrease: () => setSheetState(() => target--),
-                onIncrease: () => setSheetState(() => target++),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(copy.editQuantity,
+                        style: Theme.of(sheetContext).textTheme.titleLarge),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(line.nameFor(arabic),
+                        style: Theme.of(sheetContext).textTheme.titleMedium),
+                      if (option != null && option.trim().isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        Text('${copy.options}: $option'),
+                      ],
+                      if (addons.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        Text('${copy.addons}: $addons'),
+                      ],
+                      const SizedBox(height: AppSpacing.sm),
+                      CartQuantityStepper(
+                        quantity: target,
+                        canDecrease: target > 1,
+                        canIncrease: line.isAvailable && target < kMaxCartLineQuantity,
+                        onDecrease: () => setSheetState(() => target--),
+                        onIncrease: () => setSheetState(() => target++),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              const SizedBox(height: AppSpacing.md),
-              AppButton(
-                key: const Key('cart_edit_save'),
-                text: copy.saveChanges,
-                onPressed: () {
-                  if (submitted) return;
-                  submitted = true;
-                  Navigator.of(sheetContext).pop(target);
-                },
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
+                child: AppButton(
+                  key: const Key('cart_edit_save'),
+                  text: copy.saveChanges,
+                  onPressed: () {
+                    if (submitted) return;
+                    submitted = true;
+                    Navigator.of(sheetContext).pop(target);
+                  },
+                ),
               ),
             ],
           ),

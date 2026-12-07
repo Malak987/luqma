@@ -24,11 +24,14 @@ class DiscoveryFilterBar extends StatelessWidget {
     final copy = AppLocalizations.of(context).catalog;
     return BlocSelector<StoreDiscoveryCubit, StoreDiscoveryState, bool>(
       selector: (state) => state.openNowOnly,
-      builder: (context, available) => SwitchListTile.adaptive(
-        key: const Key('open_now_filter'),
-        title: Text(copy.availableStores),
-        value: available,
-        onChanged: context.read<StoreDiscoveryCubit>().setOpenNowOnly,
+      builder: (context, available) => Material(
+        type: MaterialType.transparency,
+        child: SwitchListTile.adaptive(
+          key: const Key('open_now_filter'),
+          title: Text(copy.availableStores),
+          value: available,
+          onChanged: context.read<StoreDiscoveryCubit>().setOpenNowOnly,
+        ),
       ),
     );
   }
@@ -138,11 +141,10 @@ class _DiscoveryFilterSheetState extends State<DiscoveryFilterSheet> {
 
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: height * .92),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        ),
+      child: Material(
+        color: colors.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        clipBehavior: Clip.antiAlias,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -161,15 +163,15 @@ class _DiscoveryFilterSheetState extends State<DiscoveryFilterSheet> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
+                    child: Wrap(
+                      spacing: AppSpacing.xs,
+                      runSpacing: AppSpacing.xxs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(copy.filters,
                             style: theme.textTheme.headlineSmall?.copyWith(
                                 color: colors.headingText,
                                 fontWeight: FontWeight.w800)),
-                        const SizedBox(width: AppSpacing.xs),
                         Text(copy.filterSubtitle,
                             style: theme.textTheme.bodySmall
                                 ?.copyWith(color: colors.mutedText)),

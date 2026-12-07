@@ -13,9 +13,6 @@ import 'package:luqma_app/features/address/domain/entities/address_label.dart';
 import 'package:luqma_app/features/address/domain/repositories/address_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:luqma_app/features/address/domain/usecases/get_my_addresses_use_case.dart';
-import 'package:luqma_app/features/address/domain/usecases/create_address_use_case.dart';
-import 'package:luqma_app/features/address/presentation/cubit/address_form_cubit.dart';
-import 'package:luqma_app/features/address/presentation/cubit/address_form_request.dart';
 import 'package:luqma_app/features/address/presentation/cubit/address_setup_cubit.dart';
 import 'package:luqma_app/features/address/presentation/cubit/address_setup_state.dart';
 import 'package:luqma_app/features/address/presentation/pages/address_details_page.dart';
@@ -23,16 +20,10 @@ import 'package:luqma_app/features/address/presentation/pages/address_setup_page
 import 'package:luqma_app/features/location/domain/entities/location_coordinates.dart';
 import 'package:luqma_app/core/routing/app_router.dart';
 
+import '../../../../support/offline_dio.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-
-  setUp(() async {
-    await sl.reset();
-    FlutterSecureStorage.setMockInitialValues({});
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    await configureDependencies(preferences: prefs);
-  });
 
   tearDown(() async {
     await sl.reset();
@@ -46,51 +37,18 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
-    await configureDependencies(preferences: prefs);
-
-    if (sl.isRegistered<AddressRepository>())
-      sl.unregister<AddressRepository>();
-    if (sl.isRegistered<GetMyAddressesUseCase>())
-      sl.unregister<GetMyAddressesUseCase>();
-    if (sl.isRegistered<CreateAddressUseCase>())
-      sl.unregister<CreateAddressUseCase>();
-    if (sl.isRegistered<AddressSetupCubit>())
-      sl.unregister<AddressSetupCubit>();
-
-    final fakeRepo = _SequencedAddressRepository(
-      initial: initialAddresses,
-      afterCreate: afterCreateAddresses,
-    );
-    sl.registerLazySingleton<AddressRepository>(() => fakeRepo);
-    sl.registerLazySingleton<GetMyAddressesUseCase>(
-      () => GetMyAddressesUseCase(sl<AddressRepository>()),
-    );
-    sl.registerLazySingleton<CreateAddressUseCase>(
-      () => CreateAddressUseCase(sl<AddressRepository>()),
-    );
-    sl.registerFactory<AddressSetupCubit>(
-      () =>
-          AddressSetupCubit(getMyAddressesUseCase: sl<GetMyAddressesUseCase>()),
-    );
-    // AddressFormCubit via factoryParam already registered in service_locator,
-    // but we need to ensure it uses the same fake CreateAddressUseCase
-    if (sl.isRegistered<AddressFormCubit>()) sl.unregister<AddressFormCubit>();
-    // Re-register with updated dependencies
-    // Need to re-register AddressFormCubit factoryParam
-    // Unregister previous if exists and register new
-    try {
-      sl.unregister<AddressFormCubit>();
-    } catch (_) {}
-    sl.registerFactoryParam<AddressFormCubit, AddressFormRequest, void>(
-      (request, _) => AddressFormCubit(
-        createAddressUseCase: sl<CreateAddressUseCase>(),
-        coordinates: request.initialCoordinates,
+    sl.registerSingleton<AddressRepository>(
+      _SequencedAddressRepository(
+        initial: initialAddresses,
+        afterCreate: afterCreateAddresses,
       ),
     );
+    registerOfflineDio();
+    await configureDependencies(preferences: prefs);
   }
 
   testWidgets(
-      'full flow: empty gate -> map picker -> details -> success -> gate refresh to Home',
+      'creating an address from a picked point refreshes the empty gate state',
       (tester) async {
     final createdAddress = Address(
       id: '1',
@@ -111,6 +69,8 @@ void main() {
 
     // Start at address setup (gate empty)
     final cubit = sl<AddressSetupCubit>();
+    addTearDown(cubit.close);
+    await cubit.load();
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
@@ -119,7 +79,7 @@ void main() {
         locale: const Locale('en'),
         onGenerateRoute: AppRouter.onGenerateRoute,
         home: BlocProvider<AddressSetupCubit>.value(
-          value: cubit..emitEmptyForTest(),
+          value: cubit,
           child: const AddressSetupPage(),
         ),
       ),
@@ -127,10 +87,7 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('address_empty_state')), findsOneWidget);
 
-    // Tap add -> should push map picker (we verify via navigation)
-    // Instead of tapping real UI which would require map, we simulate the
-    // typed navigation handler directly by pushing details with known coords
-    // and verifying gate refresh logic.
+    // Supply the coordinates the map picker would return.
     final testCoords = LocationCoordinates.fromMapSelection(
       latitude: 26.557,
       longitude: 31.694,
@@ -164,7 +121,10 @@ void main() {
     await tester.enterText(
         find.byKey(const Key('address_details_details_field')), 'Building 1');
 
-    await tester.tap(find.byKey(const Key('address_details_submit')));
+    final submit = find.byKey(const Key('address_details_submit'));
+    await tester.ensureVisible(submit);
+    await tester.pump();
+    await tester.tap(submit);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
@@ -175,12 +135,9 @@ void main() {
     expect(repo.lastDraft!.latitude, 26.557);
     expect(repo.lastDraft!.isDefault, isTrue);
 
-    // Simulate gate refresh after success
-    await cubit.load();
-    await tester.pump();
-    expect(repo.getMyAddressesCalls, greaterThanOrEqualTo(1));
-
-    await cubit.close();
+    expect(repo.getMyAddressesCalls, 2);
+    expect(cubit.state.status, AddressSetupStatus.populated);
+    expect(cubit.state.addresses.single.id, createdAddress.id);
   });
 
   testWidgets('gate reacts correctly to updated address state after creation',

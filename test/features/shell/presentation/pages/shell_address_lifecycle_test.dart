@@ -20,6 +20,8 @@ import 'package:luqma_app/features/location/domain/entities/location_coordinates
 import 'package:luqma_app/features/home/domain/repositories/main_category_repository.dart';
 import '../../../home/support/main_category_fixtures.dart';
 
+import '../../../../support/offline_dio.dart';
+
 const address = Address(
     id: 'home-1',
     label: AddressLabel.home,
@@ -57,6 +59,7 @@ void main() {
         sl.registerLazySingleton<MainCategoryRepository>(
             FakeMainCategoryRepository.new);
         sl.registerSingleton<AddressRepository>(repo);
+        registerOfflineDio();
         await configureDependencies(
             preferences: await SharedPreferences.getInstance());
         addTearDown(() async => sl.reset());
@@ -172,6 +175,8 @@ void main() {
         expect(
             find.byKey(const Key('address_populated_state')), findsOneWidget);
         expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
       });
     }
   }

@@ -50,9 +50,9 @@ void main() {
     });
 
     test('loads the persisted display name alongside the catalog', () async {
-      final states = <HomeCategoriesStatus>[];
+      final states = <HomeStatus>[];
       final subscription = cubit.stream
-          .map((state) => state.categoriesStatus)
+          .map((state) => state.status)
           .distinct()
           .listen(states.add);
       addTearDown(subscription.cancel);
@@ -60,7 +60,7 @@ void main() {
       await cubit.load();
       await pumpEventQueue();
 
-      expect(states.first.status, HomeStatus.loading);
+      expect(states, <HomeStatus>[HomeStatus.loading, HomeStatus.loaded]);
       expect(cubit.state.status, HomeStatus.loaded);
       expect(cubit.state.userName, 'Malak');
       expect(cubit.state.categoriesStatus, HomeCategoriesStatus.empty);
@@ -135,8 +135,11 @@ void main() {
         () async {
       const failure = Failure(FailureCode.network, debugMessage: 'offline');
       repository.exception = const FailureException(failure);
-      final states = <HomeState>[];
-      final subscription = cubit.stream.listen(states.add);
+      final states = <HomeCategoriesStatus>[];
+      final subscription = cubit.stream
+          .map((state) => state.categoriesStatus)
+          .distinct()
+          .listen(states.add);
       addTearDown(subscription.cancel);
 
       await cubit.loadCategories();

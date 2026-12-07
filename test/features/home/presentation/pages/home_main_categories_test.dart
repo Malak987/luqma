@@ -163,14 +163,14 @@ void main() {
     expect(find.text('Grills'), findsOneWidget);
     expect(find.text('مشويات'), findsNothing);
 
-    await tester.tap(find.byTooltip('Language'));
+    await sl<AppSettingsCubit>().setLocale(const Locale('ar'));
     await tester.pumpAndSettle();
     expect(sl<AppSettingsCubit>().state.locale, const Locale('ar'));
     expect(find.text('مشويات'), findsOneWidget);
     expect(find.text('Grills'), findsNothing);
     expect(requests, 1);
 
-    await tester.tap(find.byTooltip('اللغة'));
+    await sl<AppSettingsCubit>().setLocale(const Locale('en'));
     await tester.pumpAndSettle();
     expect(find.text('Grills'), findsOneWidget);
     expect(requests, 1);

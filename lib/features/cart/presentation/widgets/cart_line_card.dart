@@ -134,11 +134,14 @@ class _MoreMenu extends StatelessWidget {
     final copy = AppLocalizations.of(context).cart;
     final colors = Theme.of(context).extension<AppSemanticColors>() ??
         AppSemanticColors.light;
+    final viewportWidth = MediaQuery.sizeOf(context).width;
     return PopupMenuButton<CartLineMenuAction>(
       key: ValueKey<String>('cart_more_${line.id}'),
       tooltip: copy.moreActions,
       padding: EdgeInsets.zero,
-      constraints: const BoxConstraints(minWidth: 44),
+      constraints: BoxConstraints(
+        maxWidth: (viewportWidth - 32).clamp(0.0, 280.0).toDouble(),
+      ),
       icon: Icon(Icons.more_horiz_rounded, color: colors.bodyText),
       shape: RoundedRectangleBorder(borderRadius: AppRadius.largeRadius),
       onSelected: onSelected,

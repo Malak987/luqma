@@ -24,6 +24,9 @@ Future<void> _chooseLineAction(WidgetTester tester, String id, String action) as
     matching: find.byType(Scrollable),
   ).first;
   await tester.scrollUntilVisible(menu, 100, scrollable: list);
+  await Scrollable.ensureVisible(tester.element(menu), alignment: 0.5);
+  await tester.pump();
+  expect(menu.hitTestable(), findsOneWidget);
   await tester.tap(menu.hitTestable());
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 350));
@@ -219,10 +222,25 @@ void main() {
             )));
         await tester.pumpAndSettle();
         await _chooseLineAction(tester, line.id, 'edit');
-        final save = find.byKey(const Key('cart_edit_save'));
-        await tester.ensureVisible(save);
+        final sheet = find.byType(BottomSheet);
+        final save = find.descendant(
+          of: sheet, matching: find.byKey(const Key('cart_edit_save')),
+        );
+        final increase = find.descendant(
+          of: sheet, matching: find.byKey(const Key('cart_step_increase')),
+        );
+        expect(save.hitTestable(), findsOneWidget);
+        await tester.ensureVisible(increase);
         await tester.pumpAndSettle();
-        expect(save, findsOneWidget);
+        await tester.tap(increase.hitTestable());
+        await tester.pumpAndSettle();
+        await tester.tap(save.hitTestable());
+        await tester.pump();
+        expect(repo.lastUpdate?.quantity, 3);
+        repo.currentCart = cart(items: [line.copyWith(
+          quantity: 3, lineTotal: line.lineTotal / line.quantity * 3,
+        )]);
+        await tester.pump(CartCubit.reconcileDelay);
         expect(tester.takeException(), isNull);
       });
     }

@@ -25,6 +25,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../../home/support/main_category_fixtures.dart';
 
+import '../../../../support/offline_dio.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -35,6 +37,7 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     sl.registerLazySingleton<MainCategoryRepository>(
         FakeMainCategoryRepository.new);
+    registerOfflineDio();
     await configureDependencies(preferences: prefs);
   });
 
@@ -235,16 +238,17 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       sl.registerLazySingleton<MainCategoryRepository>(
           FakeMainCategoryRepository.new);
+      registerOfflineDio();
       await configureDependencies(preferences: prefs);
 
       // Override AddressRepository with controllable fake
       if (sl.isRegistered<AddressRepository>())
-        sl.unregister<AddressRepository>();
+        await sl.unregister<AddressRepository>();
       if (sl.isRegistered<GetMyAddressesUseCase>()) {
-        sl.unregister<GetMyAddressesUseCase>();
+        await sl.unregister<GetMyAddressesUseCase>();
       }
       if (sl.isRegistered<AddressSetupCubit>())
-        sl.unregister<AddressSetupCubit>();
+        await sl.unregister<AddressSetupCubit>();
 
       final fakeRepo = _FakeAddressRepository(
         addresses: addresses,
@@ -271,15 +275,16 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       sl.registerLazySingleton<MainCategoryRepository>(
           FakeMainCategoryRepository.new);
+      registerOfflineDio();
       await configureDependencies(preferences: prefs);
 
       if (sl.isRegistered<AddressRepository>())
-        sl.unregister<AddressRepository>();
+        await sl.unregister<AddressRepository>();
       if (sl.isRegistered<GetMyAddressesUseCase>()) {
-        sl.unregister<GetMyAddressesUseCase>();
+        await sl.unregister<GetMyAddressesUseCase>();
       }
       if (sl.isRegistered<AddressSetupCubit>())
-        sl.unregister<AddressSetupCubit>();
+        await sl.unregister<AddressSetupCubit>();
 
       final fakeRepo = _CompleterAddressRepository(completer);
       sl.registerLazySingleton<AddressRepository>(() => fakeRepo);
@@ -406,13 +411,14 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       sl.registerLazySingleton<MainCategoryRepository>(
           FakeMainCategoryRepository.new);
+      registerOfflineDio();
       await configureDependencies(preferences: prefs);
       if (sl.isRegistered<AddressRepository>())
-        sl.unregister<AddressRepository>();
+        await sl.unregister<AddressRepository>();
       if (sl.isRegistered<GetMyAddressesUseCase>())
-        sl.unregister<GetMyAddressesUseCase>();
+        await sl.unregister<GetMyAddressesUseCase>();
       if (sl.isRegistered<AddressSetupCubit>())
-        sl.unregister<AddressSetupCubit>();
+        await sl.unregister<AddressSetupCubit>();
 
       final togglingRepo = _TogglingAddressRepository(
         onCall: () => callCount++,
@@ -466,13 +472,14 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       sl.registerLazySingleton<MainCategoryRepository>(
           FakeMainCategoryRepository.new);
+      registerOfflineDio();
       await configureDependencies(preferences: prefs);
       if (sl.isRegistered<AddressRepository>())
-        sl.unregister<AddressRepository>();
+        await sl.unregister<AddressRepository>();
       if (sl.isRegistered<GetMyAddressesUseCase>())
-        sl.unregister<GetMyAddressesUseCase>();
+        await sl.unregister<GetMyAddressesUseCase>();
       if (sl.isRegistered<AddressSetupCubit>())
-        sl.unregister<AddressSetupCubit>();
+        await sl.unregister<AddressSetupCubit>();
       sl.registerLazySingleton<AddressRepository>(
         () => _CompleterAddressRepository(completer),
       );
@@ -524,13 +531,14 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       sl.registerLazySingleton<MainCategoryRepository>(
           FakeMainCategoryRepository.new);
+      registerOfflineDio();
       await configureDependencies(preferences: prefs);
       if (sl.isRegistered<AddressRepository>())
-        sl.unregister<AddressRepository>();
+        await sl.unregister<AddressRepository>();
       if (sl.isRegistered<GetMyAddressesUseCase>())
-        sl.unregister<GetMyAddressesUseCase>();
+        await sl.unregister<GetMyAddressesUseCase>();
       if (sl.isRegistered<AddressSetupCubit>())
-        sl.unregister<AddressSetupCubit>();
+        await sl.unregister<AddressSetupCubit>();
       sl.registerLazySingleton<AddressRepository>(
         () => _FakeAddressRepository(addresses: [_address()]),
       );

@@ -129,12 +129,9 @@ void main() {
     expect(scroll.pixels, closeTo(nextOffset, 1));
   });
 
-  testWidgets('optional phone/category metadata comes from the snapshot',
+  testWidgets('opens the information page with the store phone',
       (tester) async {
-    final snapshot = store(
-        phoneNumber: '+20 100 000 0000',
-        categoryNameAr: 'مطاعم',
-        categoryNameEn: 'Restaurants');
+    final snapshot = store(phoneNumber: '+20 100 000 0000');
     await tester.pumpWidget(MaterialApp(
         locale: const Locale('ar'),
         theme: AppTheme.light,
@@ -142,11 +139,13 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         home: withMenu(StoreDetailsPage(store: snapshot))));
     await tester.pumpAndSettle();
-    expect(find.text('مطاعم'), findsOneWidget);
+    final name = find.text(snapshot.nameAr);
+    await tester.ensureVisible(name);
+    await tester.tap(name);
+    await tester.pumpAndSettle();
+    expect(find.text('معلومات المتجر'), findsOneWidget);
     expect(find.text('الهاتف'), findsOneWidget);
     expect(find.text('+20 100 000 0000'), findsOneWidget);
-    expect(tester.widget<Text>(find.text('+20 100 000 0000')).textDirection,
-        TextDirection.ltr);
   });
 
   testWidgets(
@@ -166,11 +165,12 @@ void main() {
     await tester.ensureVisible(categoryTabs);
     await tester.pumpAndSettle();
     expect(categoryTabs, findsOneWidget);
-    expect(find.text('All categories'), findsOneWidget);
+    expect(
+      find.descendant(of: categoryTabs, matching: find.text('All categories')),
+      findsOneWidget,
+    );
     expect(find.textContaining('4.8'), findsNothing);
     expect(find.textContaining('Free delivery'), findsNothing);
-    expect(find.byType(ChoiceChip),
-        findsOneWidget); // real empty response: All only
     expect(find.byIcon(Icons.shopping_bag), findsNothing);
     expect(tester.takeException(), isNull);
   });

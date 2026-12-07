@@ -44,10 +44,12 @@ void main() {
     await configureDependencies(preferences: prefs);
 
     if (sl.isRegistered<AddressRepository>())
-      sl.unregister<AddressRepository>();
+      await sl.unregister<AddressRepository>();
     if (sl.isRegistered<CreateAddressUseCase>())
-      sl.unregister<CreateAddressUseCase>();
-    if (sl.isRegistered<AddressFormCubit>()) sl.unregister<AddressFormCubit>();
+      await sl.unregister<CreateAddressUseCase>();
+    if (sl.isRegistered<AddressFormCubit>()) {
+      await sl.unregister<AddressFormCubit>();
+    }
 
     final fakeRepo = _FakeAddressRepository(failure: failure, delay: delay);
     sl.registerLazySingleton<AddressRepository>(() => fakeRepo);
@@ -413,13 +415,17 @@ void main() {
         ),
       );
 
+      var created = false;
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('en'),
-          home: AddressDetailsPage(coordinates: testCoords),
+          home: AddressDetailsPage(
+            coordinates: testCoords,
+            onAddressCreated: () => created = true,
+          ),
         ),
       );
       await tester.pump();
@@ -446,37 +452,18 @@ void main() {
       expect(
           find.byKey(const Key('address_details_error_retry')), findsOneWidget);
 
-      // Fix failure and retry
-      await sl.reset();
-      await configureWithFakeCreate(); // success now
-      // Need to rebuild widget with new fake - pump again with same coords
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          locale: const Locale('en'),
-          home: AddressDetailsPage(coordinates: testCoords),
-        ),
-      );
+      final repo = sl<AddressRepository>() as _FakeAddressRepository;
+      expect(repo.createCalls, 1);
+      repo.failure = null;
+      final retry = find.byKey(const Key('address_details_error_retry'));
+      await tester.ensureVisible(retry);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-      await tester.enterText(
-          find.byKey(const Key('address_details_title_field')), 'Title');
-      await tester.enterText(
-          find.byKey(const Key('address_details_district_field')), 'District');
-      await tester.enterText(
-          find.byKey(const Key('address_details_city_field')), 'City');
-      await tester.enterText(
-          find.byKey(const Key('address_details_details_field')), 'Details');
-      await tester
-          .ensureVisible(find.byKey(const Key('address_details_submit')));
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('address_details_submit')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      // Should not show error after retry success in this re-pumped instance
-      // (original error test already verified)
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+
+      expect(repo.createCalls, 2);
+      expect(created, isTrue);
+      expect(find.byKey(const Key('address_details_error')), findsNothing);
     });
 
     testWidgets('successful creation pops with true only after server confirms',
@@ -549,7 +536,7 @@ class _FakeAddressRepository implements AddressRepository {
 
   _FakeAddressRepository({this.failure, this.delay});
 
-  final FailureException? failure;
+  FailureException? failure;
   final Duration? delay;
   int createCalls = 0;
   AddressDraft? lastDraft;

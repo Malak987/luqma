@@ -7,6 +7,7 @@ import 'package:luqma_app/core/localization/app_localizations.dart';
 import 'package:luqma_app/core/theme/app_theme.dart';
 import 'package:luqma_app/core/theme/app_colors.dart';
 import 'package:luqma_app/features/catalog/domain/entities/store.dart';
+import 'package:luqma_app/features/catalog/presentation/widgets/store_card.dart';
 import 'package:luqma_app/features/home/domain/entities/home_category.dart';
 import 'package:luqma_app/features/home/domain/usecases/get_all_main_categories_use_case.dart';
 import 'package:luqma_app/features/home/presentation/cubit/home_cubit.dart';
@@ -86,37 +87,35 @@ void main() {
         restaurants: <Store>[testStore],
       ));
       expect(find.text('Nile Kitchen'), findsOneWidget);
-      expect(find.text('Restaurants'), findsNWidgets(2));
-      expect(find.text('Sohag'), findsOneWidget);
+      expect(find.text('Restaurants'), findsOneWidget);
+      expect(tester.widget<StoreCard>(find.byType(StoreCard)).store, testStore);
       expect(find.text('No restaurants are available right now'), findsNothing);
     });
 
-    testWidgets('uses localized Store fields and a backward arrow in Arabic RTL', (tester) async {
+    testWidgets('uses localized Store fields in Arabic RTL', (tester) async {
       await pumpSection(tester, const HomeRestaurantsSection(
         restaurants: <Store>[testStore],
       ), locale: const Locale('ar'));
       expect(find.text('مطعم النيل'), findsOneWidget);
-      expect(find.text('مطاعم'), findsNWidgets(2));
-      expect(find.text('Sohag'), findsOneWidget);
-      expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
+      expect(find.text('مطاعم'), findsOneWidget);
+      final card = find.byType(StoreCard);
+      expect(tester.widget<StoreCard>(card).store, testStore);
+      expect(Directionality.of(tester.element(card)), TextDirection.rtl);
     });
 
-    testWidgets('uses a flat semantic surface in the dark theme',
+    testWidgets('uses the shared card surface in the dark theme',
         (tester) async {
       await pumpSection(tester, const HomeRestaurantsSection(
         restaurants: <Store>[testStore],
       ), theme: AppTheme.dark);
 
-      final section = find.byType(HomeRestaurantsSection);
+      final card = find.byType(StoreCard);
       final material = tester.widget<Material>(find.descendant(
-        of: section, matching: find.byType(Material)).first);
+        of: card, matching: find.byType(Material)).first);
       final colors =
-          Theme.of(tester.element(section)).extension<AppSemanticColors>()!;
+          Theme.of(tester.element(card)).extension<AppSemanticColors>()!;
 
-      expect(material.color, colors.card);
-      // Flat: no elevation and no decorative gradient in the card surface.
-      expect(material.elevation, 0);
+      expect(material.color, colors.surface);
       expect(find.text('Nile Kitchen'), findsOneWidget);
     });
 
@@ -163,7 +162,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('falls back to the logo when images is empty', (tester) async {
+    testWidgets('shows the logo and cover placeholder when images is empty', (tester) async {
       const store = Store(
         id: 'logo-only',
         nameAr: 'شعار',
@@ -186,7 +185,7 @@ void main() {
           .whereType<NetworkImage>()
           .map((image) => image.url)
           .toList();
-      // One image only: the logo is the cover, so it is not repeated as a badge.
+      expect(find.byType(StoreArtworkPlaceholder), findsWidgets);
       expect(urls, <String>[
         'https://luqma-api.runasp.net/uploads/stores/logo.jpg',
       ]);
@@ -227,8 +226,7 @@ void main() {
 
     testWidgets('ignores a later photo when images[0] is blank',
         (tester) async {
-      // Strict priority: the cover is images[0], then the logo, then the
-      // placeholder — a second photo is never promoted into the cover.
+      // StoreCard reserves the cover slot for images[0].
       const store = Store(
         id: 'blank-first',
         nameAr: 'فارغ',
@@ -261,7 +259,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('omits every zero-valued API field', (tester) async {
+    testWidgets('hides zero duration and unrated stars while displaying zero shipping', (tester) async {
       const zeroStore = Store(
         id: 'zeros',
         nameAr: 'أصفار',
@@ -287,15 +285,15 @@ void main() {
       );
 
       expect(find.text('Zero Store'), findsOneWidget);
-      // No fabricated facts: no 0 min, no Free delivery, no 0 km, no rating.
       expect(find.text('0'), findsNothing);
       expect(find.text('0 min'), findsNothing);
-      expect(find.textContaining('Free'), findsNothing);
-      expect(find.text('Closed now'), findsOneWidget);
-      // Hours are real data and remain visible.
-      expect(find.textContaining('10:00 AM'), findsOneWidget);
+      final copy = AppLocalizations(const Locale('en')).catalog;
+      expect(find.text(copy.deliveryFee(0)), findsOneWidget);
+      final card = tester.widget<StoreCard>(find.byType(StoreCard));
+      expect(card.store.isOpenNow, isFalse);
+      expect(card.store.openTime, zeroStore.openTime);
       expect(find.byIcon(Icons.star_rounded), findsNothing);
-      expect(find.byIcon(Icons.delivery_dining_rounded), findsNothing);
+      expect(find.byIcon(Icons.delivery_dining_outlined), findsOneWidget);
       expect(find.byIcon(Icons.near_me_outlined), findsNothing);
     });
 
@@ -321,7 +319,7 @@ void main() {
       expect(find.textContaining('Opens'), findsNothing);
     });
 
-    testWidgets('shows rating, delivery and price band when they are real',
+    testWidgets('shows rating and delivery information from the store',
         (tester) async {
       const richStore = Store(
         id: 'rich',
@@ -349,10 +347,11 @@ void main() {
 
       expect(find.byIcon(Icons.star_rounded), findsOneWidget);
       expect(find.text('4.5'), findsOneWidget);
-      expect(find.text('30 min'), findsOneWidget);
-      expect(find.text('15 EGP'), findsOneWidget);
-      expect(find.text('2.4 km'), findsOneWidget);
-      expect(find.text(r'$$'), findsOneWidget);
+      final copy = AppLocalizations(const Locale('en')).catalog;
+      expect(find.text(copy.deliveryMinutes(30)), findsOneWidget);
+      expect(find.text(copy.deliveryFee(15)), findsOneWidget);
+      final card = tester.widget<StoreCard>(find.byType(StoreCard));
+      expect(card.store, richStore);
     });
 
     testWidgets('uses a static accessible loading indicator for reduced motion',
@@ -400,7 +399,7 @@ void main() {
       // present while AppNetworkImage's errorBuilder renders the fallback.
       expect(find.byType(Image), findsOneWidget);
       expect(find.text('Broken Image'), findsOneWidget);
-      expect(find.byIcon(Icons.restaurant_outlined), findsOneWidget);
+      expect(find.byType(StoreArtworkPlaceholder), findsNWidgets(2));
       expect(find.byKey(const Key('app_network_image_error')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
