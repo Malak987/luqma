@@ -2,6 +2,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import 'notification_debug_log.dart';
+
 typedef PushProject = ({String? projectId, String messagingSenderId});
 
 /// Flutter plugin boundary for the notification lifecycle.
@@ -28,7 +30,11 @@ class PushNotificationPlatform {
         iOS: DarwinInitializationSettings(requestAlertPermission: false,
           requestBadgePermission: false, requestSoundPermission: false),
       ),
-      onDidReceiveNotificationResponse: (response) => onLocalTap(response.payload),
+      onDidReceiveNotificationResponse: (response) {
+        fcmDebug(FcmDebugStage.tap,
+            'local_callback hasPayload=${response.payload?.isNotEmpty == true}');
+        onLocalTap(response.payload);
+      },
     );
     await _local.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
         ?.createNotificationChannel(const AndroidNotificationChannel(
@@ -48,6 +54,9 @@ class PushNotificationPlatform {
 
   Future<String?> localLaunchPayload() async {
     final launch = await _local.getNotificationAppLaunchDetails();
+    fcmDebug(FcmDebugStage.tap, 'local_launch_details '
+        'didLaunch=${launch?.didNotificationLaunchApp == true} '
+        'hasPayload=${launch?.notificationResponse?.payload?.isNotEmpty == true}');
     return launch?.didNotificationLaunchApp == true
         ? launch?.notificationResponse?.payload : null;
   }
