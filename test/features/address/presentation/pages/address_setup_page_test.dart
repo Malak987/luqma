@@ -570,6 +570,7 @@ void main() {
       expect(find.byType(HomePage), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
+      await tester.idle();
       await sl.reset();
     });
   });

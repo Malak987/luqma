@@ -49,7 +49,6 @@ void main() {
         paging: const CatalogPaging());
     final key = GlobalKey<_TestAppState>();
     addTearDown(() async {
-      await tester.pumpWidget(const SizedBox.shrink());
       if (!cubit.isClosed) await cubit.close();
     });
     await tester.pumpWidget(withTestCart(BlocProvider<StoreMenuCubit>.value(
@@ -94,8 +93,14 @@ void main() {
   Finder field(String key) => find.descendant(
       of: find.byKey(Key(key)), matching: find.byType(TextField));
   Future<void> showProducts(WidgetTester tester) async {
+    final scrollView = tester.widget<CustomScrollView>(
+      find.byKey(const PageStorageKey('store_details_scroll')),
+    );
     final anchor = find.byKey(const Key('menu_products_anchor'));
-    await tester.scrollUntilVisible(anchor, 120, scrollable: verticalScrollable());
+    expect(anchor, findsOneWidget);
+    await scrollView.controller!.position.ensureVisible(
+      tester.renderObject(anchor),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
   }
@@ -299,8 +304,7 @@ void main() {
     };
     await pumpMenu(tester, repository);
     await showProducts(tester);
-    await tester.ensureVisible(find.byKey(const Key('pagination_more')));
-    await tester.tap(find.byKey(const Key('pagination_more')));
+    // The short first page reaches the prefetch threshold during layout.
     await tester.pumpAndSettle();
     expect(find.text('Nile dish'), findsOneWidget);
     expect(find.textContaining('More products could not load'), findsOneWidget);

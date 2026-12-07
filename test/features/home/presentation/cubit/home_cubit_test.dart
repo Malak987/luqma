@@ -214,14 +214,15 @@ void main() {
 
       final first = cubit.load();
       await cubit.load();
-      await cubit.loadCategories();
-      await cubit.retryCategories();
+      final duplicate = cubit.loadCategories();
+      final retry = cubit.retryCategories();
 
+      expect(identical(duplicate, retry), isTrue);
       expect(storage.reads, 1);
       expect(repository.calls, 1);
       storage.pendingName!.complete('Malak');
       repository.pendingResult!.complete(<HomeCategory>[]);
-      await first;
+      await Future.wait([first, duplicate, retry]);
       expect(cubit.state.status, HomeStatus.loaded);
       expect(cubit.state.categoriesStatus, HomeCategoriesStatus.empty);
     });
@@ -287,12 +288,12 @@ void main() {
       expect(stores.repository.calls, 1);
       expect(stores.repository.lastQuery?.mainCategoryId, mainCategoryId);
       expect(stores.repository.lastQuery?.pageNumber, 1);
-      expect(stores.repository.lastQuery?.pageSize, 6);
+      expect(stores.repository.lastQuery?.pageSize, 3);
       expect(cubit.state.restaurants, const <Store>[testStore]);
       expect(cubit.state.restaurantsStatus, HomeRestaurantsStatus.success);
     });
 
-    test('caps preview at configured page size when below the preview limit', () async {
+    test('uses the configured page size when below the preview limit', () async {
       final categories = FakeMainCategoryRepository(
         categories: <HomeCategory>[homeCategory()],
       );
@@ -301,12 +302,12 @@ void main() {
         secureStorageService: storage,
         getAllMainCategoriesUseCase: GetAllMainCategoriesUseCase(categories),
         getStoresUseCase: storeDependencies.useCase,
-        catalogPaging: const CatalogPaging(firstPage: 0, pageSize: 4),
+        catalogPaging: const CatalogPaging(firstPage: 0, pageSize: 2),
       );
       addTearDown(pagingCubit.close);
       await pagingCubit.loadCategories();
       expect(storeDependencies.repository.lastQuery?.pageNumber, 0);
-      expect(storeDependencies.repository.lastQuery?.pageSize, 4);
+      expect(storeDependencies.repository.lastQuery?.pageSize, 2);
     });
 
     test('successful empty Store response has the empty status', () async {
@@ -346,9 +347,11 @@ void main() {
       repository.categories = <HomeCategory>[homeCategory()];
       final pending = Completer<CatalogPage<Store>>();
       stores.repository.pending = (_) => pending.future;
-      await cubit.loadCategories();
+      final categories = cubit.loadCategories();
+      await pumpEventQueue();
       final first = cubit.loadRestaurants();
       final second = cubit.loadRestaurants(forceRefresh: true);
+      expect(identical(first, second), isTrue);
       expect(stores.repository.calls, 1);
       pending.complete(CatalogPage<Store>(
         items: const <Store>[testStore],
@@ -358,7 +361,7 @@ void main() {
         hasPreviousPage: false,
         hasNextPage: false,
       ));
-      await Future.wait<void>(<Future<void>>[first, second]);
+      await Future.wait<void>(<Future<void>>[categories, first, second]);
       expect(cubit.state.restaurantsStatus, HomeRestaurantsStatus.success);
     });
 

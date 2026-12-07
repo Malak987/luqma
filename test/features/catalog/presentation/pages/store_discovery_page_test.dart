@@ -27,6 +27,7 @@ import 'package:luqma_app/features/catalog/domain/repositories/store_details_rep
 import 'package:luqma_app/features/catalog/domain/usecases/get_store_details_use_case.dart';
 import 'package:luqma_app/features/catalog/domain/usecases/has_store_offers_use_case.dart';
 import 'package:luqma_app/features/catalog/presentation/cubit/store_offers_cubit.dart';
+import '../../support/cart_test_provider.dart';
 import '../../support/menu_fixtures.dart';
 
 void main() {
@@ -53,7 +54,7 @@ void main() {
       await cubit.close();
       await sl.reset();
     });
-    await tester.pumpWidget(_TestApp(key: key, cubit: cubit));
+    await tester.pumpWidget(withTestCart(_TestApp(key: key, cubit: cubit)));
     await tester.pump();
     if (settle) await tester.pumpAndSettle();
     return (cubit, key);
@@ -234,7 +235,7 @@ void main() {
     expect(menuRequest.filters.menuCategoryId, isNull);
     expect(
         repository.queries.length, 1); // no Store/GetById or discovery reload
-    await tester.pageBack();
+    await tester.tap(find.byKey(const Key('store_back')));
     await tester.pumpAndSettle();
     expect(cubit.isClosed, isFalse);
     expect(detailsCubit!.isClosed, isTrue);
