@@ -29,7 +29,8 @@ import '../widgets/store_details_header.dart';
 /// Store page: hero + info card, pinned category chips, the menu, and the cart
 /// bar above the persistent navigation bar.
 class StoreDetailsPage extends StatefulWidget {
-  const StoreDetailsPage({required this.store, this.onOpenCart, this.initialItem, super.key});
+  const StoreDetailsPage(
+      {required this.store, this.onOpenCart, this.initialItem, super.key});
   final Store store;
   final MenuItem? initialItem;
 
@@ -90,6 +91,8 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
           ModalRoute.of(context)?.isCurrent == false ||
           !TickerMode.of(context)) return;
       unawaited(context.read<StoreMenuCubit>().refreshCategoriesSilently());
+      final details = context.read<StoreDetailsCubit?>();
+      if (details != null) unawaited(details.load(force: true));
     });
   }
 
@@ -223,13 +226,20 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
         final store = details?.state.store ?? widget.store;
         final sheet = MenuItemDetailsSheet(
           item: item,
+          canOrder: store.isActive && store.isOpenNow == true,
+          orderUnavailableMessage: store.isActive && store.isOpenNow == null
+              ? AppLocalizations.of(context).orders.storeAvailabilityUnknown
+              : null,
           onShare: () {
-            final arabic = AppLocalizations.of(context).locale.languageCode == 'ar';
-            unawaited(shareText(context, [
-              arabic ? item.nameAr : item.nameEn,
-              arabic ? store.nameAr : store.nameEn,
-              if (item.imageUrl.isNotEmpty) item.imageUrl,
-            ].join('\n')));
+            final arabic =
+                AppLocalizations.of(context).locale.languageCode == 'ar';
+            unawaited(shareText(
+                context,
+                [
+                  arabic ? item.nameAr : item.nameEn,
+                  arabic ? store.nameAr : store.nameEn,
+                  if (item.imageUrl.isNotEmpty) item.imageUrl,
+                ].join('\n')));
           },
         );
         return details == null
@@ -276,12 +286,18 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
     // Success is silent: the stepper on the row and the cart bar already show
     // it. Only a problem gets a message.
     if (result == CartMutationResult.success) return;
-    final copy = AppLocalizations.of(context).cart;
-    final message = result == CartMutationResult.storeConflict
-            ? copy.storeConflict
-            : cart.state.items.isNotEmpty
-                ? copy.addFailedWithCart
-                : copy.actionFailed;
+    final l10n = AppLocalizations.of(context);
+    final copy = l10n.cart;
+    final availability = cart.state.failure?.backendCode;
+    final message = availability == 'store_closed'
+        ? l10n.orders.storeClosed
+        : availability == 'store_availability_unknown'
+            ? l10n.orders.storeAvailabilityUnknown
+            : result == CartMutationResult.storeConflict
+                ? copy.storeConflict
+                : cart.state.items.isNotEmpty
+                    ? copy.addFailedWithCart
+                    : copy.actionFailed;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
@@ -324,7 +340,8 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
       backgroundColor: colors.background,
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value: Theme.of(context).brightness == Brightness.dark
-            ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark,
         child: SafeArea(bottom: false, child: _buildBody()),
       ),
     );
@@ -371,11 +388,13 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
                     ),
                   ),
                   SliverToBoxAdapter(
-                    child: StoreOffers(onOpenItem: _openItem, onViewAll: () {
-                      final menu = context.read<StoreMenuCubit>();
-                      unawaited(menu.showOffers());
-                      _revealProducts();
-                    }),
+                    child: StoreOffers(
+                        onOpenItem: _openItem,
+                        onViewAll: () {
+                          final menu = context.read<StoreMenuCubit>();
+                          unawaited(menu.showOffers());
+                          _revealProducts();
+                        }),
                   ),
                   const SliverToBoxAdapter(child: _MenuCacheNotice()),
                   MenuItemResultsSliver(
@@ -398,10 +417,15 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
             alignment: Alignment.bottomCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 760),
-              child: CartBar(onTap: widget.onOpenCart == null ? null : () {
-                context.read<CartCubit>().rememberStore(widget.store.id);
-                widget.onOpenCart!();
-              }),
+              child: CartBar(
+                  onTap: widget.onOpenCart == null
+                      ? null
+                      : () {
+                          context
+                              .read<CartCubit>()
+                              .rememberStore(widget.store.id);
+                          widget.onOpenCart!();
+                        }),
             ),
           ),
         ),
@@ -416,8 +440,7 @@ class _DetailsHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<StoreDetailsCubit?>();
-    if (cubit == null)
-      return StoreDetailsHeader(store: fallback);
+    if (cubit == null) return StoreDetailsHeader(store: fallback);
     return BlocBuilder<StoreDetailsCubit, StoreDetailsState>(
       bloc: cubit,
       builder: (context, state) {

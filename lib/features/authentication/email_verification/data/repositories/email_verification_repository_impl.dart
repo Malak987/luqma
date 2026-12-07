@@ -53,6 +53,8 @@ class EmailVerificationRepositoryImpl implements EmailVerificationRepository {
         Failure(
           error.code,
           debugMessage: error.message,
+          backendCode: error.backendCode,
+          retryAfter: error.retryAfter,
         ),
       );
     } on FailureException {

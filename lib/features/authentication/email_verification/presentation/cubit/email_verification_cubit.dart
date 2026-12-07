@@ -6,6 +6,8 @@ import '../../../../../core/error/failures.dart';
 import '../../domain/usecases/confirm_email_use_case.dart';
 import '../../domain/usecases/resend_otp_use_case.dart';
 import 'email_verification_state.dart';
+import '../../domain/entities/email_verification_result.dart';
+import '../../../shared/domain/verification_resend_limiter.dart';
 
 class EmailVerificationCubit extends Cubit<EmailVerificationState> {
   EmailVerificationCubit({
@@ -13,7 +15,9 @@ class EmailVerificationCubit extends Cubit<EmailVerificationState> {
     required ResendOtpUseCase resendOtpUseCase,
     Duration resendCooldown = defaultResendCooldown,
     DateTime Function()? now,
-  })  : _confirmEmailUseCase = confirmEmailUseCase,
+    VerificationResendLimiter? resendLimiter,
+  })  : _resendLimiter = resendLimiter,
+        _confirmEmailUseCase = confirmEmailUseCase,
         _resendOtpUseCase = resendOtpUseCase,
         _resendCooldown = resendCooldown,
         _now = now ?? DateTime.now,
@@ -21,12 +25,13 @@ class EmailVerificationCubit extends Cubit<EmailVerificationState> {
     // Register already sent the first OTP, so the cooldown starts on entry to
     // the screen rather than after the user's first tap. This also means the
     // screen never triggers a resend by itself.
-    _cooldownEndsAt = _now().add(_resendCooldown);
-    _startCooldownTimer();
+    if (_resendLimiter == null) {
+      _cooldownEndsAt = _now().add(_resendCooldown);
+      _startCooldownTimer();
+    }
   }
 
-  /// Matches the 60-second local cooldown required by the product rules. The
-  /// backend has no throttling of its own, so this is the only protection.
+  /// Default when a persisted limiter is not supplied.
   static const Duration defaultResendCooldown = Duration(seconds: 60);
 
   final ConfirmEmailUseCase _confirmEmailUseCase;
@@ -36,6 +41,16 @@ class EmailVerificationCubit extends Cubit<EmailVerificationState> {
 
   Timer? _cooldownTimer;
   DateTime? _cooldownEndsAt;
+  final VerificationResendLimiter? _resendLimiter;
+  static const _operation = VerificationOperation.emailVerification;
+
+  VerificationLimit limitFor(String email) =>
+      _resendLimiter?.status(_operation, email) ??
+      (seconds: resendCooldownRemaining, remaining: -1, locked: false);
+
+  Future<void> startFlow(String email) async {
+    await _resendLimiter?.begin(_operation, email);
+  }
 
   /// Whole seconds remaining before another resend is allowed.
   int get resendCooldownRemaining {
@@ -71,6 +86,7 @@ class EmailVerificationCubit extends Cubit<EmailVerificationState> {
 
     try {
       final result = await _confirmEmailUseCase(email: email, otp: otp);
+      await _resendLimiter?.complete(_operation, email);
       if (!isClosed) {
         emit(
           state.copyWith(
@@ -113,26 +129,43 @@ class EmailVerificationCubit extends Cubit<EmailVerificationState> {
   Future<void> resend({required String email}) async {
     // Blocked while a request is in flight and during the local cooldown,
     // which also guarantees this is never fired automatically.
-    if (state.isBusy || !canResend) {
-      return;
-    }
-
-    emit(state.copyWith(isResending: true, clearFailure: true));
+    final limiter = _resendLimiter;
+    if (isClosed || state.isBusy || (limiter == null && !canResend)) return;
+    emit(state.copyWith(
+        isResending: true, clearFailure: true, clearLastAction: true));
 
     try {
-      final result = await _resendOtpUseCase(email: email);
-      if (!isClosed) {
+      Future<EmailVerificationResult> request() async {
+        try {
+          return await _resendOtpUseCase(email: email);
+        } on FailureException catch (error) {
+          if (limiter == null ||
+              error.failure.code != FailureCode.validation ||
+              error.failure.backendCode == 'verification_throttled') rethrow;
+          return const EmailVerificationResult(message: '');
+        }
+      }
+
+      await limiter?.begin(_operation, email);
+      final result = limiter == null
+          ? await request()
+          : await limiter.send(_operation, email, request);
+      if (isClosed) return;
+      if (result == null) {
+        emit(state.copyWith(isResending: false));
+        return;
+      }
+      if (limiter == null) {
         _cooldownEndsAt = _now().add(_resendCooldown);
         _startCooldownTimer();
-        emit(
-          state.copyWith(
-            isResending: false,
-            message: result.message,
-            lastAction: EmailVerificationAction.resend,
-            clearFailure: true,
-          ),
-        );
       }
+      emit(state.copyWith(
+        isResending: false,
+        message: limiter == null ? result.message : null,
+        clearMessage: limiter != null,
+        lastAction: EmailVerificationAction.resend,
+        clearFailure: true,
+      ));
     } on FailureException catch (error) {
       if (!isClosed) {
         emit(

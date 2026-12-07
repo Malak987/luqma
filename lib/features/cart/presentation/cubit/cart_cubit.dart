@@ -10,6 +10,7 @@ import '../../domain/usecases/add_to_cart_use_case.dart';
 import '../../domain/usecases/clear_cart_use_case.dart';
 import '../../domain/usecases/get_my_cart_use_case.dart';
 import '../../domain/usecases/update_to_cart_use_case.dart';
+import '../../../catalog/domain/usecases/ensure_store_open_use_case.dart';
 import 'cart_state.dart';
 
 /// `busy` means "nothing to report": the tap was merged into a change that is
@@ -38,12 +39,19 @@ class CartCubit extends Cubit<CartState> {
     required UpdateToCartUseCase updateToCartUseCase,
     required ClearCartUseCase clearCartUseCase,
     required GetMyCartUseCase getMyCartUseCase,
-  })  : _addToCartUseCase = addToCartUseCase,
+    EnsureStoreOpenUseCase? ensureOpen,
+    Future<void> Function(String, Cart)? verifyCartStore,
+  })  : _ensureOpen = ensureOpen,
+        _verifyCartStore = verifyCartStore,
+        _addToCartUseCase = addToCartUseCase,
         _updateToCartUseCase = updateToCartUseCase,
         _clearCartUseCase = clearCartUseCase,
         _getMyCartUseCase = getMyCartUseCase,
         super(const CartState.initial());
 
+  final EnsureStoreOpenUseCase? _ensureOpen;
+  final Future<void> Function(String, Cart)? _verifyCartStore;
+  final _knownItemStores = <String, String>{};
   final AddToCartUseCase _addToCartUseCase;
   final UpdateToCartUseCase _updateToCartUseCase;
   final ClearCartUseCase _clearCartUseCase;
@@ -81,21 +89,29 @@ class CartCubit extends Cubit<CartState> {
 
   /// Freeze local mutations while validating exactly what the customer saw.
   /// Checkout consumes the authenticated server cart, never a client item list.
-  Future<T> submitReviewedCart<T>(Cart reviewed, Future<T> Function() submit) async {
-    const changed = FailureException(Failure(FailureCode.validation,
-        backendCode: 'review_cart'));
-    if (isClosed || _placingOrder || state.isMutating || state.isSynchronizing ||
-        reviewed.isEmpty || state.pricesAreStale) throw changed;
+  Future<T> submitReviewedCart<T>(
+      Cart reviewed, Future<T> Function() submit) async {
+    const changed = FailureException(
+        Failure(FailureCode.validation, backendCode: 'review_cart'));
+    if (isClosed ||
+        _placingOrder ||
+        state.isMutating ||
+        state.isSynchronizing ||
+        reviewed.isEmpty ||
+        state.pricesAreStale) throw changed;
     _placingOrder = true;
     _reconcileTimer?.cancel();
     try {
       await _fetchAuthoritative();
       if (isClosed) throw changed;
       if (state.isSynchronizationFailure || state.hasError) {
-        throw FailureException(state.failure ?? const Failure(FailureCode.network));
+        throw FailureException(
+            state.failure ?? const Failure(FailureCode.network));
       }
-      if (_base != reviewed || reviewed.items.any((line) =>
-          line.isRemoved || !line.isAvailable || line.quantity < 1)) throw changed;
+      if (_base != reviewed ||
+          reviewed.items.any((line) =>
+              line.isRemoved || !line.isAvailable || line.quantity < 1))
+        throw changed;
       final receipt = await submit();
       // Never clear the server cart: it may already contain newer items.
       if (!isClosed) {
@@ -136,14 +152,14 @@ class CartCubit extends Cubit<CartState> {
     String? menuItemOptionId,
     List<String> addonIds = const <String>[],
   }) {
-    if (isClosed || _placingOrder || _isClearing) return _result(CartMutationResult.busy);
+    if (isClosed || _placingOrder || _isClearing)
+      return _result(CartMutationResult.busy);
     if (menuItemId.trim().isEmpty ||
         quantity < 1 ||
         quantity > kMaxCartLineQuantity ||
         addonIds.any((id) => id.trim().isEmpty)) {
       return _result(CartMutationResult.failed);
     }
-    if (storeId != null) rememberStore(storeId);
     final key = cartMutationKey(menuItemId, menuItemOptionId, addonIds);
     final current = _jobs[key]?.target ?? _confirmedQuantity(key);
     if (current >= kMaxCartLineQuantity) {
@@ -155,6 +171,7 @@ class CartCubit extends Cubit<CartState> {
     return _setTarget(
       key,
       target,
+      storeId: storeId,
       menuItemId: menuItemId,
       menuItemOptionId: menuItemOptionId,
       addonIds: addonIds,
@@ -172,7 +189,8 @@ class CartCubit extends Cubit<CartState> {
         (!line.isAvailable && quantity >= line.quantity)) {
       return _result(CartMutationResult.failed);
     }
-    if (isClosed || _placingOrder || _isClearing) return _result(CartMutationResult.busy);
+    if (isClosed || _placingOrder || _isClearing)
+      return _result(CartMutationResult.busy);
     return _setTarget(
       cartLineMutationKey(line),
       quantity,
@@ -239,6 +257,7 @@ class CartCubit extends Cubit<CartState> {
   Future<CartMutationResult> _setTarget(
     String key,
     int target, {
+    String? storeId,
     required String menuItemId,
     required String? menuItemOptionId,
     required List<String> addonIds,
@@ -256,6 +275,7 @@ class CartCubit extends Cubit<CartState> {
       return _result(CartMutationResult.success);
     }
     final job = _LineJob(
+      storeId: storeId,
       menuItemId: menuItemId,
       menuItemOptionId: menuItemOptionId,
       addonIds: List<String>.unmodifiable(addonIds),
@@ -279,6 +299,17 @@ class CartCubit extends Cubit<CartState> {
         final target = job.target;
         final confirmed = _confirmedQuantity(key);
         if (target == confirmed) break;
+        final ensureOpen = _ensureOpen;
+        if (target > confirmed && ensureOpen != null) {
+          final knownStore = job.storeId ?? _knownItemStores[job.menuItemId];
+          final storeId = knownStore ?? _storeHint;
+          if (storeId == null) throw EnsureStoreOpenUseCase.unavailable;
+          if (knownStore == null) await _verifyCartStore?.call(storeId, _base!);
+          if (isClosed) break;
+          await ensureOpen(storeId);
+          if (isClosed) break;
+          if (job.target != target) continue;
+        }
 
         if (confirmed == 0) {
           // The line is not in the cart yet: AddToCart returns the one
@@ -297,6 +328,10 @@ class CartCubit extends Cubit<CartState> {
             break;
           }
           _base = _withLine(_base!, key, added);
+          if (job.storeId case final storeId?) {
+            _knownItemStores[job.menuItemId] = storeId;
+            rememberStore(storeId);
+          }
         } else {
           final updated = await _updateToCartUseCase(
             CartMutation(
@@ -505,12 +540,14 @@ class CartCubit extends Cubit<CartState> {
 
 class _LineJob {
   _LineJob({
+    required this.storeId,
     required this.menuItemId,
     required this.menuItemOptionId,
     required this.addonIds,
     required this.target,
   });
 
+  final String? storeId;
   final String menuItemId;
   final String? menuItemOptionId;
   final List<String> addonIds;

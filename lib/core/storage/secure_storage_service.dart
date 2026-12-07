@@ -72,8 +72,13 @@ class SecureStorageService {
     if (value == null) return null;
     try {
       final fields = jsonDecode(value);
-      if (fields is Map && fields['user'] is String && fields['token'] is String) {
-        return (user: fields['user'] as String, token: fields['token'] as String);
+      if (fields is Map &&
+          fields['user'] is String &&
+          fields['token'] is String) {
+        return (
+          user: fields['user'] as String,
+          token: fields['token'] as String
+        );
       }
     } on FormatException {
       return null;
@@ -81,11 +86,20 @@ class SecureStorageService {
     return null;
   }
 
-  Future<void> saveAndroidPushBinding(String user, String token) => _storage.write(
-    key: _pushBindingKey, value: jsonEncode({'user': user, 'token': token}),
-  );
+  Future<void> saveAndroidPushBinding(String user, String token) =>
+      _storage.write(
+        key: _pushBindingKey,
+        value: jsonEncode({'user': user, 'token': token}),
+      );
 
-  Future<void> clearAndroidPushBinding() => _storage.delete(key: _pushBindingKey);
+  Future<void> clearAndroidPushBinding() =>
+      _storage.delete(key: _pushBindingKey);
+
+  Future<String?> readVerificationLimits() =>
+      _storage.read(key: 'verification_resend_limits_v1');
+
+  Future<void> writeVerificationLimits(String value) =>
+      _storage.write(key: 'verification_resend_limits_v1', value: value);
 
   Future<bool> hasToken() async {
     final token = await getToken();

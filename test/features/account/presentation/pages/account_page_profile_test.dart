@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:luqma_app/core/storage/secure_storage_service.dart';
+import 'package:luqma_app/features/authentication/presentation/cubit/auth_session_cubit.dart';
 import 'package:luqma_app/core/error/failures.dart';
 import 'package:luqma_app/core/localization/app_localizations.dart';
 import 'package:luqma_app/core/presentation/cubit/app_settings_cubit.dart';
@@ -33,6 +36,32 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
+  testWidgets('deletion requires the phrase and can be cancelled',
+      (tester) async {
+    final session = AuthSessionCubit(
+      secureStorageService: SecureStorageService(const FlutterSecureStorage()),
+    );
+    addTearDown(session.close);
+    await _pumpAccount(tester, _FakeProfileCubit(profile: _profile()),
+        session: session);
+    final tile = find.byKey(const Key('account_delete_tile'));
+    await tester.ensureVisible(tile);
+    await tester.tap(tile);
+    await _settle(tester);
+    final confirm = find.byKey(const Key('account_delete_confirm'));
+    final phrase = find.byKey(const Key('account_delete_phrase'));
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    await tester.enterText(phrase, 'DELETE');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    await tester.enterText(phrase, 'DELETE ACCOUNT');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+    await tester.tap(find.text('Cancel'));
+    await _settle(tester);
+    expect(confirm, findsNothing);
+  });
+
   testWidgets('shows the profile loaded from GetProfile', (tester) async {
     await _pumpAccount(tester, _FakeProfileCubit(profile: _profile()));
 
@@ -59,7 +88,8 @@ void main() {
     expect(find.text('Email verified'), findsNothing);
   });
 
-  testWidgets('shows a loading state before the profile arrives', (tester) async {
+  testWidgets('shows a loading state before the profile arrives',
+      (tester) async {
     await _pumpAccount(tester, _FakeProfileCubit());
 
     await _openOverview(tester);
@@ -82,7 +112,8 @@ void main() {
     // A retry that succeeds replaces the error with the profile.
     cubit.load();
     await _settle(tester);
-    expect(find.textContaining('Your profile could not be loaded'), findsNothing);
+    expect(
+        find.textContaining('Your profile could not be loaded'), findsNothing);
     expect(find.text('Luqma User'), findsOneWidget);
   });
 
@@ -197,7 +228,8 @@ void main() {
 
 Future<void> _openOverview(WidgetTester tester) async {
   final overview = find.widgetWithText(
-    ExpansionTile, AppLocalizations(const Locale('en')).account.overview,
+    ExpansionTile,
+    AppLocalizations(const Locale('en')).account.overview,
   );
   await tester.ensureVisible(overview);
   await tester.tap(overview);
@@ -220,8 +252,9 @@ Future<void> _settle(WidgetTester tester) async {
 
 Future<void> _pumpAccount(
   WidgetTester tester,
-  ProfileCubit profileCubit,
-) async {
+  ProfileCubit profileCubit, {
+  AuthSessionCubit? session,
+}) async {
   await tester.binding.setSurfaceSize(const Size(800, 2000));
   addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -236,6 +269,8 @@ Future<void> _pumpAccount(
     MultiBlocProvider(
       providers: <BlocProvider<dynamic>>[
         BlocProvider<ProfileCubit>.value(value: profileCubit),
+        if (session != null)
+          BlocProvider<AuthSessionCubit>.value(value: session),
         BlocProvider<AppSettingsCubit>.value(value: settings),
       ],
       child: MaterialApp(
@@ -279,8 +314,7 @@ Future<void> _pumpAccount(
 
 /// A cubit that behaves like the real one for the states the page renders,
 /// without any Dio call.
-class _FakeProfileCubit extends Cubit<ProfileState>
-    implements ProfileCubit {
+class _FakeProfileCubit extends Cubit<ProfileState> implements ProfileCubit {
   _FakeProfileCubit({UserProfile? profile})
       : _profile = profile,
         super(const ProfileState.initial());

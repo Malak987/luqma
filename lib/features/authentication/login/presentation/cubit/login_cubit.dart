@@ -15,7 +15,7 @@ class LoginCubit extends Cubit<LoginState> {
     required String email,
     required String password,
   }) async {
-    if (state.isLoading) {
+    if (isClosed || state.isLoading) {
       return;
     }
 
@@ -32,15 +32,12 @@ class LoginCubit extends Cubit<LoginState> {
       if (!isClosed) {
         emit(LoginState(status: LoginStatus.failure, failure: error.failure));
       }
-    } catch (error) {
+    } catch (_) {
       if (!isClosed) {
         emit(
           LoginState(
             status: LoginStatus.failure,
-            failure: Failure(
-              FailureCode.unknown,
-              debugMessage: error.toString(),
-            ),
+            failure: const Failure(FailureCode.unknown),
           ),
         );
       }
@@ -48,6 +45,6 @@ class LoginCubit extends Cubit<LoginState> {
   }
 
   void reset() {
-    emit(const LoginState.initial());
+    if (!isClosed && !state.isLoading) emit(const LoginState.initial());
   }
 }

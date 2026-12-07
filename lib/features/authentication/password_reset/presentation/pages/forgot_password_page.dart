@@ -1,3 +1,4 @@
+import '../../../shared/domain/verification_resend_limiter.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -43,7 +44,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
 
   /// Mirrors `PasswordResetCubit.requestCooldownRemaining` so the countdown
   /// label repaints without the cubit emitting a state every second.
-  late int _cooldownRemaining;
+  late VerificationLimit _limit;
   Timer? _cooldownTicker;
 
   @override
@@ -58,8 +59,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     // have left a success or failure behind. Clear the UI state, but keep the
     // cooldown so re-entering cannot be used to bypass it.
     context.read<PasswordResetCubit>().resetForNewRequest();
-    _cooldownRemaining =
-        context.read<PasswordResetCubit>().requestCooldownRemaining;
+    _limit = context.read<PasswordResetCubit>().limitFor(_emailController.text);
     _startCooldownTicker();
   }
 
@@ -118,28 +118,41 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                 onSubmitted: (_) => _submit(),
               ),
               const SizedBox(height: AppSpacing.lg),
-              // The countdown label depends on `_cooldownRemaining`, which the
+              // The countdown label depends on `_limit`, which the
               // ticker updates with `setState`. A `BlocSelector` would freeze
               // it, because it only rebuilds its child when the selected value
               // changes, so the whole button is rebuilt with the page instead.
               BlocBuilder<PasswordResetCubit, PasswordResetState>(
                 builder: (context, state) {
                   final isRequesting = state.isRequesting;
-                  final coolingDown = _cooldownRemaining > 0;
-                  return PrimaryAuthButton(
-                    key: kForgotPasswordSubmitKey,
-                    text: coolingDown
-                        ? l10n.auth.resendIn(_cooldownRemaining)
-                        : l10n.auth.sendResetCode,
-                    loading: isRequesting,
-                    // Blocked during the cooldown: the backend applies no
-                    // throttling, so this is the only spam protection.
-                    enabled: !isRequesting && !coolingDown,
-                    semanticLabel: isRequesting
-                        ? l10n.auth.sendResetCodeLoading
-                        : l10n.auth.sendResetCode,
-                    onPressed: _submit,
-                  );
+                  final coolingDown = _limit.seconds > 0;
+                  return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (_limit.remaining >= 0)
+                          Text(
+                              l10n.auth.verificationAttempts(_limit.remaining)),
+                        PrimaryAuthButton(
+                          key: kForgotPasswordSubmitKey,
+                          text: _limit.locked
+                              ? l10n.auth.verificationLimitReached
+                              : coolingDown
+                                  ? (_limit.remaining < 0
+                                      ? l10n.auth.resendIn(_limit.seconds)
+                                      : l10n.auth
+                                          .verificationCooldown(_limit.seconds))
+                                  : l10n.auth.sendResetCode,
+                          loading: isRequesting,
+                          // Blocked during the cooldown: the backend applies no
+                          // throttling, so this is the only spam protection.
+                          enabled:
+                              !isRequesting && !coolingDown && !_limit.locked,
+                          semanticLabel: isRequesting
+                              ? l10n.auth.sendResetCodeLoading
+                              : l10n.auth.sendResetCode,
+                          onPressed: _submit,
+                        )
+                      ]);
                 },
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -170,7 +183,8 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     }
 
     if (state.isCodeSent && state.lastAction == PasswordResetAction.request) {
-      _showMessage(context, state.message ?? l10n.auth.sendResetCode);
+      _showMessage(
+          context, state.message ?? l10n.auth.verificationRequestAcknowledged);
       // Hand the address to the Reset screen. Replacing this route keeps the
       // stack at [Login, Reset] so finishing the reset returns to Login.
       AppRouter.replaceWithNamed(
@@ -216,11 +230,9 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
         _cooldownTicker?.cancel();
         return;
       }
-      final remaining =
-          context.read<PasswordResetCubit>().requestCooldownRemaining;
-      if (remaining != _cooldownRemaining) {
-        setState(() => _cooldownRemaining = remaining);
-      }
+      final limit =
+          context.read<PasswordResetCubit>().limitFor(_emailController.text);
+      if (limit != _limit) setState(() => _limit = limit);
     });
   }
 

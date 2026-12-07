@@ -138,6 +138,26 @@ class AuthTranslations {
       ? 'إعادة الإرسال بعد $seconds ثانية'
       : 'Resend available in ${seconds}s';
 
+  String verificationCooldown(int seconds) {
+    final minutes = (seconds ~/ 60).toString().padLeft(2, '0');
+    final rest = (seconds % 60).toString().padLeft(2, '0');
+    return _isArabic
+        ? 'يمكنك إعادة إرسال رمز التحقق بعد $minutes:$rest'
+        : 'You can resend the verification code in $minutes:$rest';
+  }
+
+  String verificationAttempts(int remaining) => _isArabic
+      ? 'محاولات الإرسال المتبقية: $remaining'
+      : 'Resend attempts remaining: $remaining';
+
+  String get verificationLimitReached => _isArabic
+      ? 'إعادة الإرسال غير متاحة. استخدم آخر رمز أو تواصل مع الدعم.'
+      : 'Resend is unavailable. Use the last code or contact support.';
+
+  String get verificationRequestAcknowledged => _isArabic
+      ? 'إذا كان البريد مؤهلًا، سيصلك رمز التحقق.'
+      : 'If the email is eligible, you’ll receive a verification code.';
+
   // ------------------------------------------------------------
   // Password reset
   // ------------------------------------------------------------

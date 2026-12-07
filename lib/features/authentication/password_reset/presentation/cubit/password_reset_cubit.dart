@@ -4,28 +4,27 @@ import '../../../../../core/error/failures.dart';
 import '../../domain/usecases/forgot_password_use_case.dart';
 import '../../domain/usecases/reset_password_use_case.dart';
 import 'password_reset_state.dart';
+import '../../domain/entities/password_reset_result.dart';
+import '../../../shared/domain/verification_resend_limiter.dart';
 
 /// Drives the whole password-reset flow from both screens.
 ///
-/// It is registered as a **singleton** in the composition root, not a factory,
-/// so the cooldown survives the Forgot → Reset navigation. The backend applies
-/// no throttling of its own, so this client-side cooldown is the only
-/// protection against repeated reset emails; recreating the cubit per page
-/// would silently reset it.
+/// The production composition root supplies a persisted verification limiter.
 class PasswordResetCubit extends Cubit<PasswordResetState> {
   PasswordResetCubit({
     required ForgotPasswordUseCase forgotPasswordUseCase,
     required ResetPasswordUseCase resetPasswordUseCase,
     Duration requestCooldown = defaultRequestCooldown,
     DateTime Function()? now,
-  })  : _forgotPasswordUseCase = forgotPasswordUseCase,
+    VerificationResendLimiter? resendLimiter,
+  })  : _resendLimiter = resendLimiter,
+        _forgotPasswordUseCase = forgotPasswordUseCase,
         _resetPasswordUseCase = resetPasswordUseCase,
         _requestCooldown = requestCooldown,
         _now = now ?? DateTime.now,
         super(const PasswordResetState.initial());
 
-  /// The backend has no rate limiting, so this local window is the only thing
-  /// preventing a flood of reset emails.
+  /// Default when a persisted limiter is not supplied.
   static const Duration defaultRequestCooldown = Duration(seconds: 60);
 
   final ForgotPasswordUseCase _forgotPasswordUseCase;
@@ -34,6 +33,12 @@ class PasswordResetCubit extends Cubit<PasswordResetState> {
   final DateTime Function() _now;
 
   DateTime? _cooldownEndsAt;
+  final VerificationResendLimiter? _resendLimiter;
+  static const _operation = VerificationOperation.passwordReset;
+
+  VerificationLimit limitFor(String email) =>
+      _resendLimiter?.status(_operation, email) ??
+      (seconds: requestCooldownRemaining, remaining: -1, locked: false);
 
   /// Bumped whenever a session ends.
   ///
@@ -69,9 +74,10 @@ class PasswordResetCubit extends Cubit<PasswordResetState> {
   }) async {
     // Blocked while anything is in flight and during the cooldown, which also
     // guarantees this can never fire automatically.
-    if (state.isBusy || !canRequest) {
-      return;
-    }
+    final limiter = _resendLimiter;
+    if (state.isBusy || isClosed || (limiter == null && !canRequest)) return;
+    final limit = limitFor(email);
+    if (limiter != null && (limit.locked || limit.seconds > 0)) return;
 
     final generation = _sessionGeneration;
 
@@ -85,26 +91,38 @@ class PasswordResetCubit extends Cubit<PasswordResetState> {
     );
 
     try {
-      final result = await _forgotPasswordUseCase(email: email);
-      if (!isClosed) {
-        // The email really was sent, so the cooldown starts even when the rest
-        // of the result is discarded because the session ended while this was
-        // in flight. The cooldown carries no account data, so keeping it cannot
-        // leak anything, and dropping it would leave one send uncovered.
-        _cooldownEndsAt = _now().add(_requestCooldown);
-        if (generation == _sessionGeneration) {
-          emit(
-            state.copyWith(
-              status: PasswordResetStatus.codeSent,
-              message: result.message,
-              lastAction: action,
-              email: email.trim(),
-              clearFailure: true,
-              clearPending: true,
-            ),
-          );
+      Future<PasswordResetResult> request() async {
+        try {
+          return await _forgotPasswordUseCase(email: email);
+        } on FailureException catch (error) {
+          if (limiter == null ||
+              error.failure.code != FailureCode.validation ||
+              error.failure.backendCode == 'verification_throttled') rethrow;
+          // The API can distinguish unknown accounts. Present the same
+          // acknowledgement and next screen for either outcome.
+          return const PasswordResetResult(message: '');
         }
       }
+
+      final result = limiter == null
+          ? await request()
+          : await limiter.send(_operation, email, request);
+      if (isClosed || generation != _sessionGeneration) return;
+      if (result == null) {
+        emit(state.copyWith(
+            status: PasswordResetStatus.idle, clearPending: true));
+        return;
+      }
+      if (limiter == null) _cooldownEndsAt = _now().add(_requestCooldown);
+      emit(state.copyWith(
+        status: PasswordResetStatus.codeSent,
+        message: limiter == null ? result.message : null,
+        clearMessage: limiter != null,
+        lastAction: action,
+        email: email.trim(),
+        clearFailure: true,
+        clearPending: true,
+      ));
     } on FailureException catch (error) {
       if (!isClosed && generation == _sessionGeneration) {
         emit(_failureState(error.failure, action));
@@ -151,6 +169,7 @@ class PasswordResetCubit extends Cubit<PasswordResetState> {
         otp: otp,
         newPassword: newPassword,
       );
+      await _resendLimiter?.complete(_operation, email);
       if (!isClosed && generation == _sessionGeneration) {
         emit(
           state.copyWith(

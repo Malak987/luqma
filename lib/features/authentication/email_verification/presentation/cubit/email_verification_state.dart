@@ -50,6 +50,7 @@ class EmailVerificationState extends Equatable {
     EmailVerificationAction? failedAction,
     String? message,
     EmailVerificationAction? lastAction,
+    bool clearLastAction = false,
     bool clearFailure = false,
     bool clearMessage = false,
   }) {
@@ -59,7 +60,7 @@ class EmailVerificationState extends Equatable {
       failure: clearFailure ? null : failure ?? this.failure,
       failedAction: clearFailure ? null : failedAction ?? this.failedAction,
       message: clearMessage ? null : message ?? this.message,
-      lastAction: lastAction ?? this.lastAction,
+      lastAction: clearLastAction ? null : lastAction ?? this.lastAction,
     );
   }
 

@@ -43,25 +43,24 @@ class CartPage extends StatelessWidget {
       key: const Key('cart_page'),
       backgroundColor: colors.background,
       body: AppContentWidth(
-        child: Stack(
-          children: [
-            const _CartGlow(),
-            SafeArea(
-              bottom: false,
-              child: BlocBuilder<CartCubit, CartState>(
-                buildWhen: _affectsVisibleUi,
-                builder: (context, state) => CartPageContent(
-                  state: state,
-                  storeId: context.read<CartCubit>().storeHint,
-                  onRetry: () => context.read<CartCubit>().refresh(force: true),
-                  onClearCart: context.read<CartCubit>().clearCart,
-                  onBrowseRestaurants: onBrowseRestaurants,
-                ),
+          child: Stack(
+        children: [
+          const _CartGlow(),
+          SafeArea(
+            bottom: false,
+            child: BlocBuilder<CartCubit, CartState>(
+              buildWhen: _affectsVisibleUi,
+              builder: (context, state) => CartPageContent(
+                state: state,
+                storeId: context.read<CartCubit>().storeHint,
+                onRetry: () => context.read<CartCubit>().refresh(force: true),
+                onClearCart: context.read<CartCubit>().clearCart,
+                onBrowseRestaurants: onBrowseRestaurants,
               ),
             ),
-          ],
-        )
-      ),
+          ),
+        ],
+      )),
     );
   }
 
@@ -162,7 +161,9 @@ class CartPageContent extends StatelessWidget {
     }
     if (state.isEmpty) {
       final header = _CartHeader(
-        state: state, onClearCart: null, onConfirmClear: null,
+        state: state,
+        onClearCart: null,
+        onConfirmClear: null,
       );
       final feedback = _CenteredFeedback(
         key: const Key('cart_empty_state'),
@@ -221,48 +222,55 @@ class CartPageContent extends StatelessWidget {
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
                 SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                  sliver: SliverToBoxAdapter(child: CartStoreBanner(
-                    storeId: storeId, cart: cart,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                  sliver: SliverToBoxAdapter(
+                      child: CartStoreBanner(
+                    storeId: storeId,
+                    cart: cart,
                   )),
                 ),
-                SliverToBoxAdapter(child: Padding(
+                SliverToBoxAdapter(
+                    child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
                   child: Text(AppLocalizations.of(context).orders.receipt,
                       style: Theme.of(context).textTheme.titleMedium),
                 )),
                 SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                  sliver: SliverList(delegate: SliverChildBuilderDelegate(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                  sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate(
                     (context, index) {
-                final line = cart.items[index];
-                final name = line.nameFor(
-                  AppLocalizations.of(context).locale.languageCode == 'ar',
-                );
-                return Padding(
-                  key: ValueKey<String>(cartLineMutationKey(line)),
-                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                  child: CartSwipeReveal(
-                  // Stable identity: a neighbour changing never rebuilds this
-                  // row's state (open/closed swipe, image).
-                  key: ValueKey<String>(cartLineMutationKey(line)),
-                  deleteLabel: copy.removeLine,
-                  onDelete: () => _removeLine(context, line, name),
-                  child: CartLineCard(
-                    line: line,
-                    isClearing: state.isClearing,
-                    onQuantityChanged: (delta) =>
-                        _changeQuantity(context, line, delta, name),
-                    onMenuAction: (action) {
-                      switch (action) {
-                        case CartLineMenuAction.edit:
-                          _editQuantity(context, line);
-                        case CartLineMenuAction.remove:
-                          _removeLine(context, line, name);
-                      }
-                    },
-                  ),
-                ));
+                      final line = cart.items[index];
+                      final name = line.nameFor(
+                        AppLocalizations.of(context).locale.languageCode ==
+                            'ar',
+                      );
+                      return Padding(
+                          key: ValueKey<String>(cartLineMutationKey(line)),
+                          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                          child: CartSwipeReveal(
+                            // Stable identity: a neighbour changing never rebuilds this
+                            // row's state (open/closed swipe, image).
+                            key: ValueKey<String>(cartLineMutationKey(line)),
+                            deleteLabel: copy.removeLine,
+                            onDelete: () => _removeLine(context, line, name),
+                            child: CartLineCard(
+                              line: line,
+                              isClearing: state.isClearing,
+                              onQuantityChanged: (delta) =>
+                                  _changeQuantity(context, line, delta, name),
+                              onMenuAction: (action) {
+                                switch (action) {
+                                  case CartLineMenuAction.edit:
+                                    _editQuantity(context, line);
+                                  case CartLineMenuAction.remove:
+                                    _removeLine(context, line, name);
+                                }
+                              },
+                            ),
+                          ));
                     },
                     childCount: cart.items.length,
                     findChildIndexCallback: (key) {
@@ -273,17 +281,18 @@ class CartPageContent extends StatelessWidget {
                   )),
                 ),
                 // Room so the last row is never hidden behind the button.
-                const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),
+                const SliverToBoxAdapter(
+                    child: SizedBox(height: AppSpacing.md)),
               ],
             ),
           ),
         ),
         // Only the checkout button, pinned at the bottom.
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md, AppSpacing.xs, AppSpacing.md, AppSpacing.md),
+        SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(16, AppSpacing.xs, 16, 16),
           child: CartCheckoutPanel(
-            onCheckout: () => Navigator.of(context).push<void>(
+            onCheckout: () async => await Navigator.of(context).push<void>(
               MaterialPageRoute(
                 builder: (_) => BlocProvider(
                   create: (_) => sl<CheckoutCubit>(),
@@ -338,6 +347,7 @@ class CartPageContent extends StatelessWidget {
     final cubit = context.read<CartCubit>();
     final messenger = ScaffoldMessenger.of(context);
     final copy = AppLocalizations.of(context).cart;
+    final orders = AppLocalizations.of(context).orders;
     final removesLine = cubit.quantityAfterDelta(line, delta) <= 0;
     // The new quantity is already on screen; only a failure needs a message.
     final pending = cubit.changeLineQuantityBy(line, delta);
@@ -346,7 +356,12 @@ class CartPageContent extends StatelessWidget {
     if (result != CartMutationResult.failed) return;
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(copy.actionFailed)));
+      ..showSnackBar(SnackBar(
+          content: Text(
+        _isAvailabilityFailure(cubit.state.failure)
+            ? orders.failure(cubit.state.failure!)
+            : copy.actionFailed,
+      )));
   }
 
   void _showUndo(
@@ -415,15 +430,16 @@ class CartPageContent extends StatelessWidget {
             children: [
               Flexible(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacing.md),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(copy.editQuantity,
-                        style: Theme.of(sheetContext).textTheme.titleLarge),
+                          style: Theme.of(sheetContext).textTheme.titleLarge),
                       const SizedBox(height: AppSpacing.sm),
                       Text(line.nameFor(arabic),
-                        style: Theme.of(sheetContext).textTheme.titleMedium),
+                          style: Theme.of(sheetContext).textTheme.titleMedium),
                       if (option != null && option.trim().isNotEmpty) ...[
                         const SizedBox(height: AppSpacing.xs),
                         Text('${copy.options}: $option'),
@@ -436,7 +452,8 @@ class CartPageContent extends StatelessWidget {
                       CartQuantityStepper(
                         quantity: target,
                         canDecrease: target > 1,
-                        canIncrease: line.isAvailable && target < kMaxCartLineQuantity,
+                        canIncrease:
+                            line.isAvailable && target < kMaxCartLineQuantity,
                         onDecrease: () => setSheetState(() => target--),
                         onIncrease: () => setSheetState(() => target++),
                       ),
@@ -446,7 +463,7 @@ class CartPageContent extends StatelessWidget {
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
+                    AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
                 child: AppButton(
                   key: const Key('cart_edit_save'),
                   text: copy.saveChanges,
@@ -480,8 +497,17 @@ class CartPageContent extends StatelessWidget {
     if (selected == matches.single.quantity) return;
     final result = await cubit.updateLineQuantity(matches.single, selected);
     if (!context.mounted || result != CartMutationResult.failed) return;
-    _showMessage(context, copy.actionFailed);
+    final failure = cubit.state.failure;
+    _showMessage(
+        context,
+        _isAvailabilityFailure(failure)
+            ? AppLocalizations.of(context).orders.failure(failure!)
+            : copy.actionFailed);
   }
+
+  bool _isAvailabilityFailure(Failure? failure) =>
+      failure?.backendCode == 'store_closed' ||
+      failure?.backendCode == 'store_availability_unknown';
 
   void _showMessage(BuildContext context, String message) {
     ScaffoldMessenger.of(context)

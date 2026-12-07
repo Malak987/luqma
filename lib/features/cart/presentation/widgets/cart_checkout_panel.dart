@@ -7,13 +7,31 @@ import '../../../../core/widgets/app_button.dart';
 
 /// The cart's only footer: the checkout button. The price breakdown lives on
 /// the checkout review page, where the delivery fee is known.
-class CartCheckoutPanel extends StatelessWidget {
+class CartCheckoutPanel extends StatefulWidget {
   const CartCheckoutPanel({
     this.onCheckout,
     super.key,
   });
 
-  final VoidCallback? onCheckout;
+  final Future<void> Function()? onCheckout;
+
+  @override
+  State<CartCheckoutPanel> createState() => _CartCheckoutPanelState();
+}
+
+class _CartCheckoutPanelState extends State<CartCheckoutPanel> {
+  bool _opening = false;
+
+  Future<void> _open() async {
+    final checkout = widget.onCheckout;
+    if (_opening || checkout == null) return;
+    setState(() => _opening = true);
+    try {
+      await checkout();
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -21,16 +39,23 @@ class CartCheckoutPanel extends StatelessWidget {
     return AppButton(
       key: const Key('cart_checkout_button'),
       text: copy.checkout,
+      width: double.infinity,
+      loading: _opening,
       icon: const Icon(Icons.arrow_forward_rounded),
-      onPressed: onCheckout,
+      onPressed: widget.onCheckout == null ? null : _open,
     );
   }
 }
 
 class CartPriceBreakdown extends StatelessWidget {
-  const CartPriceBreakdown({required this.subTotal, required this.stale,
-      this.deliveryRequested = true, this.estimatedFee,
-      this.dineIn = false, this.estimatedDiscount, super.key});
+  const CartPriceBreakdown(
+      {required this.subTotal,
+      required this.stale,
+      this.deliveryRequested = true,
+      this.estimatedFee,
+      this.dineIn = false,
+      this.estimatedDiscount,
+      super.key});
   final bool deliveryRequested, dineIn;
   final num subTotal;
   final num? estimatedFee, estimatedDiscount;
@@ -42,19 +67,25 @@ class CartPriceBreakdown extends StatelessWidget {
     final copy = l.cart;
     final fee = stale ? null : estimatedFee;
     final discount = stale ? null : estimatedDiscount;
-    final estimatedTotal = (deliveryRequested && fee != null) || discount != null;
+    final estimatedTotal =
+        (deliveryRequested && fee != null) || discount != null;
     final total = subTotal - (discount ?? 0) + (fee ?? 0);
     return Column(children: [
-      _SummaryRow(label: copy.subTotal, value: stale ? copy.pricesPending : copy.amount(subTotal),
+      _SummaryRow(
+          label: copy.subTotal,
+          value: stale ? copy.pricesPending : copy.amount(subTotal),
           valueKey: const Key('cart_subtotal')),
       if (deliveryRequested)
-        _SummaryRow(label: copy.deliveryShipping,
-          value: fee == null ? copy.deliveryAtCheckout : copy.amount(fee), muted: true),
+        _SummaryRow(
+            label: copy.deliveryShipping,
+            value: fee == null ? copy.deliveryAtCheckout : copy.amount(fee),
+            muted: true),
       if (discount != null && discount > 0)
         DecoratedBox(
           decoration: BoxDecoration(
             color: (Theme.of(context).extension<AppSemanticColors>() ??
-                    AppSemanticColors.light).iconSurface,
+                    AppSemanticColors.light)
+                .iconSurface,
             borderRadius: BorderRadius.circular(10),
           ),
           child: Padding(
@@ -69,9 +100,16 @@ class CartPriceBreakdown extends StatelessWidget {
         ),
       const Divider(),
       _SummaryRow(
-        label: dineIn ? l.offers.dineInPricing : estimatedTotal ? (l.orders.ar ? 'الإجمالي التقديري' : 'Estimated total') : copy.total,
-        value: stale ? copy.pricesPending
-            : !deliveryRequested || fee != null ? copy.amount(total) : copy.deliveryAtCheckout,
+        label: dineIn
+            ? l.offers.dineInPricing
+            : estimatedTotal
+                ? (l.orders.ar ? 'الإجمالي التقديري' : 'Estimated total')
+                : copy.total,
+        value: stale
+            ? copy.pricesPending
+            : !deliveryRequested || fee != null
+                ? copy.amount(total)
+                : copy.deliveryAtCheckout,
         strong: true,
       ),
     ]);

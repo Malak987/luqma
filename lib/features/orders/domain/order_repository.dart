@@ -6,18 +6,24 @@ import '../../catalog/domain/queries/catalog_identifiers.dart';
 import '../../catalog/domain/queries/catalog_paging.dart';
 import '../../catalog/domain/queries/menu_item_query.dart';
 import '../../catalog/domain/usecases/get_menu_items_use_case.dart';
+import '../../catalog/domain/usecases/ensure_store_open_use_case.dart';
 import 'customer_order.dart';
 
 /// Debug runs use the verified test mapping. Release builds require explicit codes.
 enum CheckoutMethod {
-  delivery(int.fromEnvironment('LUQMA_ORDER_TYPE_DELIVERY', defaultValue: kDebugMode ? 2 : -1)),
-  pickup(int.fromEnvironment('LUQMA_ORDER_TYPE_PICKUP', defaultValue: kDebugMode ? 0 : -1)),
-  dineIn(int.fromEnvironment('LUQMA_ORDER_TYPE_DINE_IN', defaultValue: kDebugMode ? 1 : -1));
+  delivery(int.fromEnvironment('LUQMA_ORDER_TYPE_DELIVERY',
+      defaultValue: kDebugMode ? 2 : -1)),
+  pickup(int.fromEnvironment('LUQMA_ORDER_TYPE_PICKUP',
+      defaultValue: kDebugMode ? 0 : -1)),
+  dineIn(int.fromEnvironment('LUQMA_ORDER_TYPE_DINE_IN',
+      defaultValue: kDebugMode ? 1 : -1));
 
   const CheckoutMethod(this.code);
   final int code;
 
-  bool get isConfirmed => code >= 0 && code <= 2 &&
+  bool get isConfirmed =>
+      code >= 0 &&
+      code <= 2 &&
       values.where((method) => method.code == code).length == 1;
 }
 
@@ -35,21 +41,41 @@ abstract interface class OrderRepository {
 }
 
 class PlaceOrderUseCase {
-  const PlaceOrderUseCase(this._orders);
+  const PlaceOrderUseCase(this._orders, {EnsureStoreOpenUseCase? ensureOpen})
+      : _ensureOpen = ensureOpen;
   final OrderRepository _orders;
+  final EnsureStoreOpenUseCase? _ensureOpen;
 
-  Future<CustomerOrder> call(CheckoutMethod method, {String? addressId,
-      String? storeId, RestaurantTable? table, String? offerId, String? notes}) {
+  Future<void>? verifyAvailability(String? storeId) =>
+      _ensureOpen?.call(storeId);
+
+  Future<CustomerOrder> call(CheckoutMethod method,
+      {String? addressId,
+      String? storeId,
+      RestaurantTable? table,
+      String? offerId,
+      String? notes,
+      bool Function()? canSubmit,
+      void Function()? onSending}) async {
     if (!method.isConfirmed ||
         (offerId != null && !isCatalogId(offerId)) ||
-        (method == CheckoutMethod.delivery && (addressId == null || !isCatalogId(addressId))) ||
-        (method == CheckoutMethod.dineIn && (table == null || table.storeId != storeId))) {
+        (method == CheckoutMethod.delivery &&
+            (addressId == null || !isCatalogId(addressId))) ||
+        (method == CheckoutMethod.dineIn &&
+            (table == null || table.storeId != storeId))) {
       throw const FailureException(Failure(FailureCode.validation));
     }
-    return _orders.checkout(method: method,
+    await verifyAvailability(storeId);
+    if (canSubmit?.call() == false) {
+      throw const FailureException(Failure(FailureCode.validation));
+    }
+    onSending?.call();
+    return _orders.checkout(
+        method: method,
         addressId: method == CheckoutMethod.delivery ? addressId : null,
         tableId: method == CheckoutMethod.dineIn ? table!.id : null,
-        offerId: offerId, notes: notes);
+        offerId: offerId,
+        notes: notes);
   }
 }
 
@@ -65,14 +91,15 @@ class GetStoreTablesUseCase {
   }
 
   Future<void> verifyCartStore(String storeId, Cart cart) async {
-    const mismatch = FailureException(Failure(FailureCode.validation,
-        backendCode: 'unknown_store'));
-    final remaining = cart.items.map((line) => line.menuItemId.toLowerCase()).toSet();
+    const mismatch = FailureException(
+        Failure(FailureCode.validation, backendCode: 'unknown_store'));
+    final remaining =
+        cart.items.map((line) => line.menuItemId.toLowerCase()).toSet();
     if (remaining.isEmpty || !isCatalogId(storeId)) throw mismatch;
     var number = _paging.firstPage;
     while (remaining.isNotEmpty) {
-      final page = await _menu(MenuItemQuery(storeId: storeId,
-          pageNumber: number, pageSize: _paging.pageSize));
+      final page = await _menu(MenuItemQuery(
+          storeId: storeId, pageNumber: number, pageSize: _paging.pageSize));
       remaining.removeAll(page.items.map((item) => item.id.toLowerCase()));
       if (remaining.isNotEmpty && !page.hasNextPage) throw mismatch;
       number++;

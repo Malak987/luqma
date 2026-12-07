@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,9 +15,11 @@ class _Storage extends SecureStorageService {
   _Storage() : super(const FlutterSecureStorage());
 
   String? token = 'test-session';
+  Completer<String?>? pendingToken;
 
   @override
-  Future<String?> getToken() async => token;
+  Future<String?> getToken() async =>
+      pendingToken == null ? token : await pendingToken!.future;
 
   @override
   Future<String?> getExpiresAt() async =>
@@ -53,13 +57,16 @@ void main() {
     session = AuthSessionCubit(
       secureStorageService: storage,
       accountDeletion: AccountDeletionRepositoryImpl(client),
-      onSessionCleared: () async { cleared++; },
+      onSessionCleared: () async {
+        cleared++;
+      },
     );
     addTearDown(session.close);
     await session.checkSession();
   });
 
-  test('confirmed deletion sends one authenticated DELETE and clears session', () async {
+  test('confirmed deletion sends one authenticated DELETE and clears session',
+      () async {
     await session.deleteAccount(confirm: () async => true);
     final request = calls.single;
     expect(request.method, 'DELETE');
@@ -82,9 +89,53 @@ void main() {
     expect(cleared, 0);
   });
 
+  test('a late credential read cannot restore an account after logout',
+      () async {
+    final read = storage.pendingToken = Completer<String?>();
+    final checking = session.checkSession();
+    await session.logout();
+    read.complete('test-session');
+    await checking;
+    expect(session.state.status, AuthSessionStatus.unauthenticated);
+    expect(storage.token, isNull);
+    expect(cleared, 1);
+  });
+
+  test('Dio drops a stale authenticated response after an account switch',
+      () async {
+    final dio = Dio(BaseOptions(baseUrl: 'https://example.test'));
+    addTearDown(() => dio.close(force: true));
+    final client = DioClient(storage, dio: dio);
+    final sent = Completer<RequestOptions>();
+    final response = Completer<void>();
+    dio.interceptors
+        .add(InterceptorsWrapper(onRequest: (request, handler) async {
+      sent.complete(request);
+      await response.future;
+      handler.resolve(
+          Response<Object?>(requestOptions: request, data: 'old'), true);
+    }));
+    final request = dio.get<Object?>('/private',
+        options: Options(extra: {
+          DioClient.requiresAuthenticationExtraKey: true,
+        }));
+    final failure = expectLater(
+        request,
+        throwsA(isA<DioException>()
+            .having((error) => error.type, 'type', DioExceptionType.cancel)));
+    final options = await sent.future;
+    client.endAuthenticatedSession();
+    expect(options.cancelToken?.isCancelled, isTrue);
+    storage.token = 'another-test-session';
+    client.startAuthenticatedSession();
+    response.complete();
+    await failure;
+  });
+
   test('rejected deletion preserves the active session', () async {
     succeeded = false;
-    await expectLater(session.deleteAccount(confirm: () async => true), throwsException);
+    await expectLater(
+        session.deleteAccount(confirm: () async => true), throwsException);
     expect(calls, hasLength(1));
     expect(storage.token, 'test-session');
     expect(cleared, 0);
