@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:luqma_app/core/error/failures.dart';
+import 'package:luqma_app/features/catalog/data/repositories/cached_store_menu_repository.dart';
 import 'package:luqma_app/features/catalog/domain/entities/catalog_page.dart';
 import 'package:luqma_app/features/catalog/domain/entities/menu_category.dart';
 import 'package:luqma_app/features/catalog/domain/entities/menu_item.dart';
@@ -172,6 +173,39 @@ void main() {
     await cubit.setPriceRange(double.nan, null);
     expect(repository.queries.length, count);
     expect(cubit.state.filters.menuCategoryId, menuCategoryId);
+  });
+
+  test('returning to cached All keeps the same category order after reopening',
+      () async {
+    final cached = CachedStoreMenuRepository(repository);
+    await cached.getActiveCategories(storeId);
+    repository.onItems = (query) async {
+      if (query.filters.menuCategoryId != null) {
+        return menuPage(items: [menuItem()]);
+      }
+      return menuPage(items: [
+        menuItem(id: otherMenuItemId, category: otherMenuCategoryId),
+        menuItem(),
+      ]);
+    };
+    final cachedCubit = StoreMenuCubit(
+      storeId: storeId,
+      getCategories: GetActiveMenuCategoriesUseCase(cached),
+      getItems: GetMenuItemsUseCase(cached),
+      paging: const CatalogPaging(),
+    );
+    addTearDown(cachedCubit.close);
+    await cachedCubit.load();
+    final order = [menuItemId, otherMenuItemId];
+    expect(cachedCubit.state.products.items.map((item) => item.id), order);
+
+    for (var visit = 0; visit < 2; visit++) {
+      await cachedCubit.selectCategory(menuCategoryId);
+      expect(cachedCubit.state.products.items.single.id, menuItemId);
+      await cachedCubit.selectAllProducts();
+      expect(cachedCubit.state.products.items.map((item) => item.id), order);
+    }
+    expect(repository.queries, hasLength(2));
   });
 
   for (final staleError in [false, true]) {

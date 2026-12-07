@@ -259,7 +259,11 @@ class StoreMenuCubit extends Cubit<StoreMenuState> {
             stale: snapshot?.fresh == false || state.products.stale)
         : snapshot == null
             ? null
-            : _listing(snapshot.value, stale: !snapshot.fresh);
+            : _listing(
+                snapshot.value,
+                filters: query.filters,
+                stale: !snapshot.fresh,
+              );
     if (!sameQuery && snapshot?.fresh == true) {
       _initialRequest = null;
       emit(state.copyWith(filters: query.filters, products: old!));
@@ -272,7 +276,9 @@ class StoreMenuCubit extends Cubit<StoreMenuState> {
       final page = await _getItems(query);
       if (isClosed || generation != _productGeneration) return;
       _initialRequest = null;
-      emit(state.copyWith(products: _listing(page)));
+      emit(state.copyWith(
+        products: _listing(page, filters: query.filters),
+      ));
     } on FailureException catch (error) {
       _productsFailed(generation, error.failure);
     } catch (_) {
@@ -305,9 +311,12 @@ class StoreMenuCubit extends Cubit<StoreMenuState> {
     }
   }
 
-  MenuItemListingState _listing(CatalogPage<MenuItem> page,
-      {bool stale = false}) {
-    final items = _orderedPage(_deduplicate(page.items));
+  MenuItemListingState _listing(
+    CatalogPage<MenuItem> page, {
+    required MenuItemFilters filters,
+    bool stale = false,
+  }) {
+    final items = _orderedPage(_deduplicate(page.items), filters);
     return MenuItemListingState(
         status: items.isEmpty && !page.hasNextPage
             ? MenuStatus.empty
@@ -336,7 +345,7 @@ class StoreMenuCubit extends Cubit<StoreMenuState> {
       final page = await _getItems(query);
       if (isClosed || generation != _productGeneration) return;
       final itemsById = <String, MenuItem>{...current.byId};
-      for (final item in _orderedPage(page.items)) {
+      for (final item in _orderedPage(page.items, query.filters)) {
         // An overlapping page must not change a row already above the footer.
         itemsById.putIfAbsent(item.id.toLowerCase(), () => item);
       }
@@ -367,8 +376,8 @@ class StoreMenuCubit extends Cubit<StoreMenuState> {
         products: state.products.withPagination(error: failure)));
   }
 
-  List<MenuItem> _orderedPage(List<MenuItem> items) {
-    if (state.filters.menuCategoryId != null || state.categories.items.isEmpty) {
+  List<MenuItem> _orderedPage(List<MenuItem> items, MenuItemFilters filters) {
+    if (filters.menuCategoryId != null || state.categories.items.isEmpty) {
       return items;
     }
     final ranks = {

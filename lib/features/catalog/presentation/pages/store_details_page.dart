@@ -134,6 +134,9 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
   }
 
   Future<void> _selectAll() async {
+    // Discard a category reveal queued before the All tab was tapped.
+    _revealGeneration++;
+    _revealingProducts = false;
     final menu = context.read<StoreMenuCubit>();
     final filters = menu.state.filters;
     if (filters.menuCategoryId != null || filters.saleOnly) {
@@ -169,6 +172,10 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
   void _revealProducts() {
     final generation = ++_revealGeneration;
     _revealingProducts = true;
+    // A new filter can arrive while the All tab's scroll is still animating.
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(_scrollController.offset);
+    }
     FocusScope.of(context).unfocus();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || generation != _revealGeneration) return;

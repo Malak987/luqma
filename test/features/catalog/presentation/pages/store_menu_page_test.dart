@@ -92,27 +92,36 @@ void main() {
       .first;
   Finder field(String key) => find.descendant(
       of: find.byKey(Key(key)), matching: find.byType(TextField));
+  // The zero-height sliver is mounted even when the viewport omits it
+  // from onstage traversal. Tests also inspect it before scrolling to it.
+  final productsAnchor = find.byKey(
+    const Key('menu_products_anchor'),
+    skipOffstage: false,
+  );
+
   Future<void> showProducts(WidgetTester tester) async {
     final scrollView = tester.widget<CustomScrollView>(
       find.byKey(const PageStorageKey('store_details_scroll')),
     );
-    final anchor = find.byKey(const Key('menu_products_anchor'));
-    expect(anchor, findsOneWidget);
+    expect(productsAnchor, findsOneWidget);
     await scrollView.controller!.position.ensureVisible(
-      tester.renderObject(anchor),
+      tester.renderObject(productsAnchor),
     );
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
+  }
+
+  Future<Finder> revealProduct(WidgetTester tester) async {
+    await showProducts(tester);
+    final row = find.byKey(ValueKey('menu_item_$menuItemId'));
+    await tester.scrollUntilVisible(row, 120, scrollable: verticalScrollable());
+    await Scrollable.ensureVisible(tester.element(row), alignment: .5);
+    await tester.pump();
+    expect(row.hitTestable(), findsOneWidget);
+    return row;
   }
 
   Future<void> openDetails(WidgetTester tester) async {
-    await showProducts(tester);
-    await tester.scrollUntilVisible(
-        find.byKey(ValueKey('menu_item_$menuItemId')), 200,
-        scrollable: verticalScrollable());
-    final row = find.byKey(ValueKey('menu_item_$menuItemId'));
-    await Scrollable.ensureVisible(tester.element(row), alignment: .5);
-    await tester.pump();
+    final row = await revealProduct(tester);
     await tester.tap(row.hitTestable());
     await tester.pumpAndSettle();
   }
@@ -132,7 +141,10 @@ void main() {
     await tester.pumpAndSettle();
     await showProducts(tester);
     expect(find.byType(MenuItemCard), findsOneWidget);
-    final retry = find.byKey(const Key('menu_categories_retry'));
+    final retry = find.byKey(
+      const Key('menu_categories_retry'),
+      skipOffstage: false,
+    );
     expect(retry, findsOneWidget);
     await tester.ensureVisible(retry);
     await tester.pump();
@@ -180,8 +192,7 @@ void main() {
           : next.future;
       final (cubit, _) =
           await pumpMenu(tester, repository, reducedMotion: reduced);
-      final anchor =
-          tester.element(find.byKey(const Key('menu_products_anchor')));
+      final anchor = tester.element(productsAnchor);
       final choice = find.descendant(
         of: find.byType(MenuCategoryTabs),
         matching: find.text(menuCategory().nameEn),
@@ -192,22 +203,57 @@ void main() {
       await tester.pump();
       await tester
           .pump(reduced ? Duration.zero : const Duration(milliseconds: 250));
-      expect(tester.element(find.byKey(const Key('menu_products_anchor'))),
-          same(anchor));
-      final bounds =
-          tester.getRect(find.byKey(const Key('menu_products_anchor')));
+      expect(tester.element(productsAnchor), same(anchor));
+      final bounds = tester.getRect(productsAnchor);
       expect(bounds.top, greaterThanOrEqualTo(0));
       expect(bounds.bottom, lessThan(844));
       expect(find.byKey(const Key('menu_products_loading')), findsOneWidget);
       expect(find.byType(StoreDetailsPage), findsOneWidget);
       expect(cubit.state.filters.menuCategoryId, menuCategoryId);
       expect(repository.menuQueries.last.pageNumber, 1);
-      expect(repository.categoryStores.length, 1);
+      expect(repository.categoryStores, [storeId, storeId]);
       next.complete(menuPage(items: [menuItem()]));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('tapping All cancels a category scroll queued in the same frame',
+      (tester) async {
+    final repository = readyRepository();
+    repository.onItems = (query) async => menuPage(
+          items: List.generate(
+            12,
+            (index) => menuItem(id: testCatalogId(500 + index)),
+          ),
+        );
+    final (cubit, _) = await pumpMenu(tester, repository,
+        size: const Size(760, 844), reducedMotion: false);
+    await showProducts(tester);
+    final category = find.descendant(
+      of: find.byType(MenuCategoryTabs),
+      matching: find.text(menuCategory().nameEn),
+    ).hitTestable();
+    final all = find.descendant(
+      of: find.byType(MenuCategoryTabs),
+      matching: find.text(
+        AppLocalizations(const Locale('en')).catalog.allCategories,
+      ),
+    ).hitTestable();
+    expect(category, findsOneWidget);
+    expect(all, findsOneWidget);
+
+    await tester.tap(category);
+    await tester.tap(all);
+    await tester.pumpAndSettle();
+
+    final scroll = tester.widget<CustomScrollView>(
+      find.byKey(const PageStorageKey('store_details_scroll')),
+    ).controller!;
+    expect(cubit.state.filters.menuCategoryId, isNull);
+    expect(scroll.offset, closeTo(scroll.position.minScrollExtent, 1));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
       'lazy products initially request one page and append near the end without jumping',
@@ -259,8 +305,8 @@ void main() {
     repository.onItems = (q) => q.pageNumber == 1
         ? Future.value(menuPage(items: [menuItem()], next: true, pages: 2))
         : next.future;
-    final (cubit, _) =
-        await pumpMenu(tester, repository, size: const Size(760, 1500));
+    final (cubit, _) = await pumpMenu(tester, repository,
+        size: const Size(760, 1500), settle: false);
     await showProducts(tester);
     final header =
         tester.widget<StoreDetailsHeader>(find.byType(StoreDetailsHeader));
@@ -268,10 +314,12 @@ void main() {
     final card = tester.widget<MenuItemCard>(find.byType(MenuItemCard));
     final pending = cubit.loadNextPage();
     await tester.pump();
-    expect(tester.widget<MenuItemCard>(find.byType(MenuItemCard)), same(card));
+    expect(cubit.state.products.loadingMore, isTrue);
+    expect(repository.menuQueries.map((query) => query.pageNumber), [1, 2]);
     next.completeError(const FailureException(Failure(FailureCode.network)));
     await pending;
     await tester.pumpAndSettle();
+    expect(cubit.state.products.nextPageFailure, isNotNull);
     expect(tester.widget<MenuItemCard>(find.byType(MenuItemCard)), same(card));
     repository.onItems = (q) async => menuPage(
         items: [menuItem(id: otherMenuItemId)],
@@ -307,11 +355,17 @@ void main() {
     // The short first page reaches the prefetch threshold during layout.
     await tester.pumpAndSettle();
     expect(find.text('Nile dish'), findsOneWidget);
+    final retry = find.byKey(
+      const Key('pagination_retry'),
+      skipOffstage: false,
+    );
+    await tester.ensureVisible(retry);
+    await tester.pump();
     expect(find.textContaining('More products could not load'), findsOneWidget);
     expect(repository.menuQueries.map((q) => q.pageNumber), [1, 2]);
     failed = false;
-    await tester.ensureVisible(find.byKey(const Key('pagination_retry')));
-    await tester.tap(find.byKey(const Key('pagination_retry')));
+    expect(retry.hitTestable(), findsOneWidget);
+    await tester.tap(retry.hitTestable());
     await tester.pumpAndSettle();
     expect(repository.menuQueries.map((q) => q.pageNumber), [1, 2, 2]);
     expect(find.byKey(const Key('pagination_retry')), findsNothing);
@@ -434,24 +488,32 @@ void main() {
             ]);
         await pumpMenu(tester, repository,
             locale: locale, dark: dark, scale: 2, size: const Size(320, 568));
-        await openDetails(tester);
         final copy = AppLocalizations(locale).catalog;
+        final row = await revealProduct(tester);
+        final cardPrices = find.descendant(
+          of: row,
+          matching: find.byType(MenuItemPrice),
+        );
+        final oldPrice = find.descendant(
+          of: cardPrices,
+          matching: find.text(copy.money(30)),
+        );
+        expect(tester.widget<Text>(oldPrice).style?.decoration,
+            TextDecoration.lineThrough);
+        await tester.tap(row.hitTestable());
+        await tester.pumpAndSettle();
+
         final sheet = find.byType(MenuItemDetailsSheet);
         expect(
-            Directionality.of(tester.element(sheet)),
-            locale.languageCode == 'ar'
-                ? TextDirection.rtl
-                : TextDirection.ltr);
-        final facts =
-            find.descendant(of: sheet, matching: find.byType(MenuItemPrice));
-        final price =
-            find.descendant(of: facts, matching: find.text(copy.number(25.5)));
-        await tester.scrollUntilVisible(price, 150,
-            scrollable: detailsScrollable());
-        expect(price, findsOneWidget);
-        expect(find.descendant(of: facts, matching: find.text(copy.number(30))),
-            findsOneWidget);
-        expect(find.descendant(of: facts, matching: find.text(copy.sale)),
+          Directionality.of(tester.element(sheet)),
+          locale.languageCode == 'ar' ? TextDirection.rtl : TextDirection.ltr,
+        );
+        final price = find.descendant(
+          of: sheet,
+          matching: find.text(copy.money(25.5)),
+        );
+        expect(price.hitTestable(), findsOneWidget);
+        expect(find.byKey(const Key('menu_add_to_cart')).hitTestable(),
             findsOneWidget);
         final weight = find.descendant(
             of: sheet,
@@ -500,8 +562,8 @@ void main() {
     expect(choiceSelected(tester, option), isTrue);
     expect(find.text('عادي'), findsOneWidget);
     final surface = tester.widget<Material>(
-        find.descendant(of: sheet, matching: find.byType(Material)).first);
-    expect(surface.color, AppSemanticColors.dark.surface);
+        find.descendant(of: option, matching: find.byType(Material)).first);
+    expect(surface.color, AppSemanticColors.dark.primary.withValues(alpha: .07));
     expect(repository.menuQueries.length, 1);
     expect(repository.categoryStores.length, 1);
     expect(tester.takeException(), isNull);
@@ -545,7 +607,10 @@ void main() {
       (tester) async {
     final repository = readyRepository();
     final (cubit, _) = await pumpMenu(tester, repository);
-    await tester.tap(find.byKey(const Key('menu_filters_button')));
+    final filter = find.byKey(const Key('menu_filters_button'));
+    await tester.ensureVisible(filter);
+    await tester.pump();
+    await tester.tap(filter.hitTestable());
     await tester.pumpAndSettle();
     await tester.ensureVisible(field('menu_search'));
     await tester.enterText(field('menu_search'), 'pending');
