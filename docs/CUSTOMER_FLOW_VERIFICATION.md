@@ -37,7 +37,8 @@ It stores normalized account identifiers, operation names, counts, and deadlines
 An attempt is reserved before transmission, including ambiguous connection
 failures. An HTTP 429 wait extends the local deadline. Successful recovery or
 email verification clears that flow. Registration already sends the initial
-email. There is no customer phone verification flow in the repository.
+email. The existing-code links let customers enter a code after a restart
+without consuming another resend. There is no customer phone verification flow in the repository.
 
 This client ledger persists across navigation and normal restarts. A reinstall,
 a clock moved forward between launches, or use of another device can bypass

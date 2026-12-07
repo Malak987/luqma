@@ -1,3 +1,4 @@
+import '../../../shared/domain/verification_resend_limiter.dart';
 import '../entities/register_result.dart';
 import '../repositories/register_repository.dart';
 
@@ -6,9 +7,12 @@ import '../repositories/register_repository.dart';
 /// Knows nothing about Dio, Flutter widgets, GetIt or storage; it only
 /// forwards to the repository abstraction.
 class RegisterUseCase {
-  const RegisterUseCase(this._repository);
+  const RegisterUseCase(this._repository,
+      {VerificationResendLimiter? resendLimiter})
+      : _resendLimiter = resendLimiter;
 
   final RegisterRepository _repository;
+  final VerificationResendLimiter? _resendLimiter;
 
   Future<RegisterResult> call({
     required String userName,
@@ -17,8 +21,8 @@ class RegisterUseCase {
     required String confirmPassword,
     required String phoneNumber,
     required String address,
-  }) {
-    return _repository.register(
+  }) async {
+    final result = await _repository.register(
       userName: userName,
       email: email,
       password: password,
@@ -26,5 +30,7 @@ class RegisterUseCase {
       phoneNumber: phoneNumber,
       address: address,
     );
+    await _resendLimiter?.begin(VerificationOperation.emailVerification, email);
+    return result;
   }
 }

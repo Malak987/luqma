@@ -245,7 +245,10 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
 
   if (!sl.isRegistered<RegisterUseCase>()) {
     sl.registerLazySingleton<RegisterUseCase>(
-      () => RegisterUseCase(sl<RegisterRepository>()),
+      () => RegisterUseCase(
+        sl<RegisterRepository>(),
+        resendLimiter: sl<VerificationResendLimiter>(),
+      ),
     );
   }
 

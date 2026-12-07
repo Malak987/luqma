@@ -1,18 +1,26 @@
+import '../../../../../core/error/failures.dart';
+
 import '../entities/auth_session.dart';
 import '../repositories/login_repository.dart';
 
 class LoginUseCase {
-  const LoginUseCase(this._repository);
+  LoginUseCase(this._repository);
 
   final LoginRepository _repository;
+  bool _signingIn = false;
 
   Future<AuthSession> call({
     required String email,
     required String password,
-  }) {
-    return _repository.login(
-      email: email,
-      password: password,
-    );
+  }) async {
+    if (_signingIn) {
+      throw const FailureException(Failure(FailureCode.validation));
+    }
+    _signingIn = true;
+    try {
+      return await _repository.login(email: email, password: password);
+    } finally {
+      _signingIn = false;
+    }
   }
 }

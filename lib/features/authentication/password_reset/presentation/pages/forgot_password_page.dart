@@ -157,6 +157,10 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
               ),
               const SizedBox(height: AppSpacing.sm),
               TextButton(
+                onPressed: _openCodeEntry,
+                child: Text(l10n.auth.alreadyHaveVerificationCode),
+              ),
+              TextButton(
                 onPressed: _backToLogin,
                 child: Text(l10n.auth.backToLoginFromReset),
               ),
@@ -193,6 +197,14 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
         arguments: state.email ?? _emailController.text.trim(),
       );
     }
+  }
+
+  void _openCodeEntry() {
+    if (context.read<PasswordResetCubit>().state.isBusy ||
+        !(_formKey.currentState?.validate() ?? false)) return;
+    FocusScope.of(context).unfocus();
+    AppRouter.replaceWithNamed(context, AppRoutes.resetPassword,
+        arguments: _emailController.text.trim());
   }
 
   void _submit() {

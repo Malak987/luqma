@@ -154,6 +154,9 @@ class AuthTranslations {
       ? 'إعادة الإرسال غير متاحة. استخدم آخر رمز أو تواصل مع الدعم.'
       : 'Resend is unavailable. Use the last code or contact support.';
 
+  String get alreadyHaveVerificationCode =>
+      _isArabic ? 'لديّ رمز تحقق بالفعل' : 'I already have a verification code';
+
   String get verificationRequestAcknowledged => _isArabic
       ? 'إذا كان البريد مؤهلًا، سيصلك رمز التحقق.'
       : 'If the email is eligible, you’ll receive a verification code.';

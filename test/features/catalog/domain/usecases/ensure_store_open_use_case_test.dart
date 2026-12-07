@@ -4,6 +4,8 @@ import 'package:luqma_app/features/catalog/domain/entities/store.dart';
 import 'package:luqma_app/features/catalog/domain/repositories/store_details_repository.dart';
 import 'package:luqma_app/features/catalog/domain/usecases/ensure_store_open_use_case.dart';
 import 'package:luqma_app/features/catalog/domain/usecases/get_store_details_use_case.dart';
+import 'package:luqma_app/features/orders/domain/customer_order.dart';
+import 'package:luqma_app/features/orders/domain/order_repository.dart';
 
 class _Details implements StoreDetailsRepository {
   bool? open = true;
@@ -35,6 +37,22 @@ class _Details implements StoreDetailsRepository {
   }
 }
 
+class _Orders extends Fake implements OrderRepository {
+  int submissions = 0;
+
+  @override
+  Future<CustomerOrder> checkout({
+    required CheckoutMethod method,
+    String? addressId,
+    String? tableId,
+    String? offerId,
+    String? notes,
+  }) async {
+    submissions++;
+    return const CustomerOrder(id: 'receipt', items: []);
+  }
+}
+
 void main() {
   test(
       'server status controls overnight availability and missing data fails closed',
@@ -57,4 +75,19 @@ void main() {
     await expectLater(
         ensureOpen(null), failsWith(EnsureStoreOpenUseCase.unknownCode));
   });
+  test('checkout revalidates availability after the review loads', () async {
+    final orders = _Orders();
+    final details = _Details();
+    final place = PlaceOrderUseCase(orders,
+        ensureOpen: EnsureStoreOpenUseCase(GetStoreDetailsUseCase(details)));
+    await place.verifyAvailability('store');
+    details.open = false;
+    await expectLater(
+        place(CheckoutMethod.pickup, storeId: 'store'),
+        throwsA(isA<FailureException>().having(
+            (error) => error.failure.backendCode,
+            'reason',
+            EnsureStoreOpenUseCase.closedCode)));
+    expect(orders.submissions, 0);
+  }, skip: !CheckoutMethod.pickup.isConfirmed);
 }
