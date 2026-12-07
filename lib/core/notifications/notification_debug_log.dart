@@ -64,6 +64,7 @@ void fcmDebugData(
   Map<String, dynamic> data, {
   String? authenticatedOwner,
   bool? hasNotification,
+  String? clickAction,
 }) {
   if (!androidFcmDebugEnabled) return;
   final keys = data.keys.where(_knownKeys.contains).toList()..sort();
@@ -81,5 +82,14 @@ void fcmDebugData(
       'version=${data.containsKey('version') ? _safeVersion(data['version']) : 'missing'} '
       'orderId=${_idState(data, 'orderId')} recipientUserId=$recipientState '
       'recipientMatch=$recipientMatch'
-      '${hasNotification == null ? '' : ' hasNotification=$hasNotification'}');
+      '${hasNotification == null ? '' :
+          ' hasNotification=$hasNotification clickAction=${_safeClickAction(clickAction)}'}');
 }
+
+String _safeClickAction(String? action) => switch (action) {
+  null || '' => 'none',
+  'android.intent.action.MAIN' => 'MAIN',
+  'android.intent.action.VIEW' => 'VIEW',
+  'FLUTTER_NOTIFICATION_CLICK' => 'FLUTTER_NOTIFICATION_CLICK',
+  _ => 'other',
+};

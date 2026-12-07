@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -24,6 +25,12 @@ Future<void> main() async {
   // request (login, address, home) no longer pays the cold-start cost.
   unawaited(_warmUpBackend());
 
+  final startPushEarly =
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  if (startPushEarly) {
+    unawaited(sl<PushNotificationsService>().start());
+  }
+
   runApp(
     MultiBlocProvider(
       providers: <BlocProvider<dynamic>>[
@@ -40,9 +47,11 @@ Future<void> main() async {
       child: const LuqmaApp(),
     ),
   );
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    unawaited(sl<PushNotificationsService>().start());
-  });
+  if (!startPushEarly) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(sl<PushNotificationsService>().start());
+    });
+  }
 }
 
 Future<void> _warmUpBackend() async {

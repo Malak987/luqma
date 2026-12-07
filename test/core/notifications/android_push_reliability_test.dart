@@ -236,6 +236,84 @@ void main() {
     expect(routes, hasLength(1));
   });
 
+  testWidgets('Android captures an early warm tap during local plugin setup',
+      (tester) async {
+    final pages = <int>[];
+    final router = _orderRouter((page) async {
+      pages.add(page);
+      return const OrdersPage([_currentOrder], 1, false);
+    });
+    final setup = await _Setup.create(tester, router: router,
+        previousOwner: _legacyOwner);
+    await setup.storage.saveAndroidPushBinding(_legacyOwner, 'device-a');
+    await setup.signIn(_legacyOwner);
+    final routes = <RouteSettings?>[];
+    addTearDown(router.attach(routes.add));
+    final presentation = Completer<void>();
+    setup.platform.presentationGate = presentation;
+    final start = setup.service.start();
+    await tester.pump();
+
+    expect(setup.platform.presentationStarted, isTrue);
+    setup.platform.opened.add(
+      const RemoteMessage(messageId: 'early-warm', data: _legacyData),
+    );
+    await tester.pump();
+    expect(routes, isEmpty);
+    presentation.complete();
+    await start;
+    await tester.pump();
+
+    expect(pages, [1]);
+    expect(routes.single?.name, AppRoutes.orderDetails);
+    expect(routes.single?.arguments, same(_currentOrder));
+  });
+
+  for (final legacy in [true, false]) {
+    testWidgets('cold Android tap waits for auth and shell, not FCM token (legacy=$legacy)',
+        (tester) async {
+      final pages = <int>[];
+      final router = _orderRouter((page) async {
+        pages.add(page);
+        return const OrdersPage([_currentOrder], 1, false);
+      });
+      final setup = await _Setup.create(tester, router: router,
+          previousOwner: _legacyOwner);
+      await setup.storage.saveAndroidPushBinding(_legacyOwner, 'device-a');
+      final token = Completer<String?>();
+      setup.platform.tokenGate = token;
+      final message = RemoteMessage(messageId: 'cold-tap', data: legacy
+          ? _legacyData
+          : const {
+              'version': '1', 'type': 'order_status',
+              'recipientUserId': _legacyOwner, 'orderId': _legacyOrderId,
+            });
+      setup.platform.coldRemote = message;
+      await setup.start();
+      await setup.service.start();
+      expect(setup.platform.initialReads, 1);
+      expect(pages, isEmpty);
+
+      await setup.signIn(_legacyOwner);
+      expect(pages, isEmpty);
+      expect(setup.platform.tokenReads, 1);
+      expect(setup.upload.calls, isEmpty);
+
+      final routes = <RouteSettings?>[];
+      addTearDown(router.attach(routes.add));
+      await tester.pump();
+      expect(routes.single?.name, AppRoutes.orderDetails);
+      expect(routes.single?.arguments, same(_currentOrder));
+
+      setup.platform.opened.add(message);
+      await tester.pump();
+      expect(pages, [1]);
+      expect(routes, hasLength(1));
+      token.complete('device-a');
+      await tester.pump();
+    });
+  }
+
   for (final path in ['foreground', 'background', 'cold_remote', 'cold_local']) {
     testWidgets('legacy $path tap opens current authorized order', (tester) async {
       final pages = <int>[];
@@ -486,6 +564,9 @@ class _Platform extends PushNotificationPlatform {
   void Function(String?)? onLocalTap;
   RemoteMessage? coldRemote;
   String? coldLocal;
+  Completer<void>? presentationGate;
+  Completer<String?>? tokenGate;
+  int initialReads = 0;
   final shown = <int>[];
   Object? initializationError;
   bool presentationStarted = false;
@@ -509,6 +590,7 @@ class _Platform extends PushNotificationPlatform {
   }) async {
     presentationStarted = true;
     this.onLocalTap = onLocalTap;
+    await presentationGate?.future;
   }
   @override
   Stream<String> get tokenChanges => _tokens.stream;
@@ -517,7 +599,10 @@ class _Platform extends PushNotificationPlatform {
   @override
   Stream<RemoteMessage> get openedMessages => opened.stream;
   @override
-  Future<RemoteMessage?> initialMessage() async => coldRemote;
+  Future<RemoteMessage?> initialMessage() async {
+    initialReads++;
+    return coldRemote;
+  }
   @override
   Future<String?> localLaunchPayload() async => coldLocal;
   @override
@@ -532,7 +617,8 @@ class _Platform extends PushNotificationPlatform {
   @override
   Future<String?> getToken() async {
     tokenReads++;
-    return token;
+    final pending = tokenGate;
+    return pending == null ? token : await pending.future;
   }
   @override
   Future<void> deleteToken() async {

@@ -24,7 +24,8 @@ import 'push_notification_platform.dart';
 @pragma('vm:entry-point')
 Future<void> luqmaBackgroundMessage(RemoteMessage message) async {
   fcmDebugData(FcmDebugStage.received, 'background_handler', message.data,
-      hasNotification: message.notification != null);
+      hasNotification: message.notification != null,
+      clickAction: message.notification?.android?.clickAction);
   try {
     if (Firebase.apps.isEmpty) await Firebase.initializeApp();
   } catch (_) {
@@ -69,6 +70,10 @@ class PushNotificationsService with WidgetsBindingObserver {
   // A successful binding can be used for presentation while a repeated PUT
   // is in flight or unavailable. It never authorizes a new token or account.
   ({String user, String token})? _androidForegroundBinding;
+  // A persisted, acknowledged account binding can authorize a tap while
+  // Firebase is still reading the current token. Foreground presentation
+  // still requires the exact current token binding above.
+  String? _androidTapOwner;
   ({String user, String token})? _synced;
   ({String owner, Map<String, dynamic> data, String? id})? _launchTap;
   CancelToken? _pendingRequest;
@@ -118,6 +123,12 @@ class PushNotificationsService with WidgetsBindingObserver {
         _diagnose('firebase_project_mismatch');
         return;
       }
+      // Register before the local plugin's async setup. A warm tap can
+      // arrive as soon as FlutterFire initializes its Dart channel.
+      if (_android) {
+        _subscriptions.add(_platform.openedMessages.listen(_handleRemoteTap));
+      }
+      final androidInitial = _android ? _readAndroidInitialMessage() : null;
       await _platform.initializePresentation(
         onBackground: luqmaBackgroundMessage,
         onLocalTap: _handleLocalTap,
@@ -137,17 +148,18 @@ class PushNotificationsService with WidgetsBindingObserver {
           _schedule();
         }, onError: (_) => _diagnose('token_refresh_failed')),
         _platform.messages.listen((message) => unawaited(_show(message))),
-        _platform.openedMessages.listen(_handleRemoteTap),
+        if (!_android) _platform.openedMessages.listen(_handleRemoteTap),
       ]);
       WidgetsBinding.instance.addObserver(this);
       _ready = true;
       _schedule();
-      final initial = await _platform.initialMessage();
+      final initial = await (androidInitial ?? _platform.initialMessage());
       fcmDebug(FcmDebugStage.tap,
           'getInitialMessage hasMessage=${initial != null}');
       if (initial != null) {
         fcmDebugData(FcmDebugStage.received, 'getInitialMessage', initial.data,
-            hasNotification: initial.notification != null);
+            hasNotification: initial.notification != null,
+            clickAction: initial.notification?.android?.clickAction);
       }
       if (_disposed || bootEpoch != _accountEpoch || bootOwner == null ||
           _rotating || _preferences.getBool(_rotateKey) == true) {
@@ -186,6 +198,15 @@ class PushNotificationsService with WidgetsBindingObserver {
     }
   }
 
+  Future<RemoteMessage?> _readAndroidInitialMessage() async {
+    try {
+      return await _platform.initialMessage();
+    } catch (_) {
+      fcmDebug(FcmDebugStage.tap, 'remote_cold_launch_read_failed');
+      return null;
+    }
+  }
+
   void _diagnose(String category) {
     if (_android && kDebugMode) debugPrint('[Luqma Android FCM] $category');
   }
@@ -218,6 +239,7 @@ class PushNotificationsService with WidgetsBindingObserver {
     _pendingRequest?.cancel();
     _synced = null;
     _androidForegroundBinding = null;
+    _androidTapOwner = null;
     _attempt = 0;
   }
 
@@ -301,6 +323,7 @@ class PushNotificationsService with WidgetsBindingObserver {
       if (kDebugMode) _debugAndroidToken = null;
       _synced = null;
       _androidForegroundBinding = null;
+      _androidTapOwner = null;
       _launchTap = null;
       if (_android) _router.clear();
       await _markRotation();
@@ -313,7 +336,11 @@ class PushNotificationsService with WidgetsBindingObserver {
       await _preferences.remove(_rotateKey);
       _rotating = false;
     }
-    if (session == null || !_isCurrent(epoch) || !_foreground) return;
+    if (session == null || !_isCurrent(epoch)) return;
+    if (_android) {
+      await _restoreAndroidTapOwner(session.userId, epoch);
+    }
+    if (!_isCurrent(epoch) || !_foreground) return;
 
     var permission = await _platform.permission();
     if (!_isCurrent(epoch)) return;
@@ -404,6 +431,7 @@ class PushNotificationsService with WidgetsBindingObserver {
         _synced = binding;
         if (_android && tokenEpoch == _androidTokenEpoch) {
           _androidForegroundBinding = binding;
+          _androidTapOwner = binding.user;
           try {
             await _storage.saveAndroidPushBinding(binding.user, binding.token);
           } catch (_) {
@@ -422,6 +450,7 @@ class PushNotificationsService with WidgetsBindingObserver {
         });
         if (_android && error.failure.code == FailureCode.invalidCredentials) {
           _androidForegroundBinding = null;
+          _androidTapOwner = null;
           try {
             await _storage.clearAndroidPushBinding();
           } catch (_) {
@@ -432,6 +461,23 @@ class PushNotificationsService with WidgetsBindingObserver {
       }
     } finally {
       if (_pendingRequest == cancellation) _pendingRequest = null;
+    }
+  }
+
+  Future<void> _restoreAndroidTapOwner(String owner, int epoch) async {
+    bool isCurrent() => _isCurrent(epoch) && !_rotating &&
+        _preferences.getBool(_rotateKey) != true &&
+        _preferences.getString(_ownerKey) == owner;
+    if (!isCurrent() || _androidTapOwner == owner) return;
+    try {
+      final binding = await _storage.readAndroidPushBinding();
+      if (!isCurrent() || binding == null || binding.user != owner ||
+          binding.token.isEmpty) return;
+      _androidTapOwner = owner;
+      fcmDebug(FcmDebugStage.tap, 'trusted_tap_owner_restored');
+      _deliverLaunchTap();
+    } catch (_) {
+      _diagnose('notification_tap_binding_read_failed');
     }
   }
 
@@ -450,7 +496,8 @@ class PushNotificationsService with WidgetsBindingObserver {
     final binding = _android ? _androidForegroundBinding : _synced;
     final notice = message.notification;
     fcmDebugData(FcmDebugStage.received, 'onMessage', message.data,
-        hasNotification: notice != null);
+        hasNotification: notice != null,
+        clickAction: notice?.android?.clickAction);
     if (binding == null || _rotating || notice == null) {
       fcmDebug(FcmDebugStage.received, 'foreground_skipped reason='
           '${binding == null ? 'binding_missing' : _rotating
@@ -525,7 +572,8 @@ class PushNotificationsService with WidgetsBindingObserver {
   void _handleRemoteTap(RemoteMessage message) {
     fcmDebug(FcmDebugStage.tap, 'onMessageOpenedApp');
     fcmDebugData(FcmDebugStage.received, 'onMessageOpenedApp', message.data,
-        hasNotification: message.notification != null);
+        hasNotification: message.notification != null,
+        clickAction: message.notification?.android?.clickAction);
     if (!_android || _ending || _rotating || _preferences.getBool(_rotateKey) == true) {
       fcmDebug(FcmDebugStage.tap, 'remote_tap_ignored reason='
           '${_ending ? 'session_ending' : 'rotation_pending'}');
@@ -585,14 +633,14 @@ class PushNotificationsService with WidgetsBindingObserver {
       return;
     }
     final tap = _launchTap;
-    final binding = _androidForegroundBinding;
+    final trustedOwner = _androidTapOwner ?? _androidForegroundBinding?.user;
     if (tap == null) return;
-    if (binding == null) {
+    if (trustedOwner == null) {
       fcmDebug(FcmDebugStage.tap, 'launch_tap_waiting reason=trusted_binding_missing');
       return;
     }
     _launchTap = null;
-    if (tap.owner == binding.user) {
+    if (tap.owner == trustedOwner) {
       fcmDebug(FcmDebugStage.tap, 'launch_tap_dequeued');
       unawaited(_openVerifiedTap(tap.owner, tap.data, tap.id));
     } else {
@@ -605,7 +653,7 @@ class PushNotificationsService with WidgetsBindingObserver {
     bool isCurrent() => _isCurrent(epoch) && !_rotating &&
         _preferences.getBool(_rotateKey) != true &&
         _preferences.getString(_ownerKey) == owner &&
-        _androidForegroundBinding?.user == owner;
+        (_androidTapOwner ?? _androidForegroundBinding?.user) == owner;
     if (!isCurrent()) {
       fcmDebug(FcmDebugStage.tap, 'verified_tap_rejected reason=session_or_binding_not_current');
       return;

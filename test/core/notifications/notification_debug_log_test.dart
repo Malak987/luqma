@@ -56,6 +56,16 @@ void main() {
     expect(logged.single, isNot(contains('private unrecognized value')));
   });
 
+  test('reports known click actions and redacts arbitrary ones', () {
+    fcmDebugData(FcmDebugStage.received, 'background_handler', {},
+        hasNotification: true, clickAction: 'FLUTTER_NOTIFICATION_CLICK');
+    fcmDebugData(FcmDebugStage.received, 'background_handler', {},
+        hasNotification: true, clickAction: 'custom-action-with-private-value');
+    expect(logged.first, contains('clickAction=FLUTTER_NOTIFICATION_CLICK'));
+    expect(logged.last, contains('clickAction=other'));
+    expect(logged.last, isNot(contains('custom-action-with-private-value')));
+  });
+
   test('suppresses diagnostics outside Android', () {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     fcmDebugData(FcmDebugStage.received, 'onMessage', {'type': 'order_status'});

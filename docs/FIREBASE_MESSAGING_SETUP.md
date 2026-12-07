@@ -188,3 +188,77 @@ an OS push already in transit.
    content, the old token is deleted before the next binding is saved, and
    unverified foreground text stays hidden after account switching. Check OS
    delivery and server-side unbinding separately.
+
+### Diagnose Android notification launches
+
+On a debug build, start this capture before the backend sends the notification:
+
+```bash
+adb logcat -v threadtime -s LuqmaFcmIntent:D flutter:V \
+  | grep --line-buffered -E '\[LUQMA_FCM_(NATIVE|RECEIVED|TAP|PARSE|ROUTE)\]'
+```
+
+Send an automatic update for a test order. Press Home to test a background
+tap, and dismiss Luqma from Recents to test a cold tap. Send a fresh message
+each time. Keep the test account signed in and avoid using Android's Force
+Stop, which changes notification delivery.
+
+- `onNewIntent` means Android handed the tap to an existing activity.
+  `onCreate` means Android started an activity. `hasFcmMessageId=true` reports
+  only that an FCM ID extra is present. The value is never logged.
+- `onMessageOpenedApp` and `getInitialMessage hasMessage=true` show that
+  FlutterFire delivered a background or cold tap. If a native event appears
+  without either callback, check the ID-presence flag and whether FlutterFire
+  received and stored the same message.
+- `clickAction=FLUTTER_NOTIFICATION_CLICK` is emitted only if that action was
+  observed. `clickAction=other` redacts an unfamiliar action. A delegate flag
+  of `play_services` means a delegate is configured and does not establish
+  which component posted the notification.
+
+Check the foreground activity immediately after tapping:
+
+```bash
+adb shell dumpsys activity activities \
+  | grep -E '(mResumedActivity|topResumedActivity).*com\.example\.luqma_app/\.MainActivity'
+```
+
+If there is no native event, inspect the pending action **before tapping**
+while the notification still exists. This filters the activity intent records
+locally and prints only the action when Android exposes it:
+
+```bash
+adb shell dumpsys activity intents | awk '
+  /PendingIntentRecord\{/ {
+    activity = / com\.example\.luqma_app startActivity/
+  }
+  activity && /requestIntent=/ && match($0, /act=[^[:space:] }]+/) {
+    print substr($0, RSTART + 4, RLENGTH - 4)
+  }
+'
+```
+
+Use the exact observed action for this resolution check:
+
+```bash
+action='REPLACE_WITH_OBSERVED_ACTION'
+adb shell cmd package resolve-activity --brief -a "$action" \
+  -c android.intent.category.DEFAULT -p com.example.luqma_app
+```
+
+FCM's Android SDK uses a package-scoped activity PendingIntent for a custom
+click action. If the backend action is observed and returns no matching
+activity, a narrowly scoped filter for that exact action can be evaluated.
+If the action is unavailable, repeat the capture with an automatic backend
+message and a working Firebase Console message on the same device. Compare
+the native events and safe click-action labels.
+
+The merged debug manifest can be inspected after running
+`flutter build apk --debug`:
+
+```bash
+find build/app/intermediates -path '*/merged_manifest*/debug/*' -name AndroidManifest.xml
+```
+
+Run `bash tool/check_android_notification_activity.sh` on a connected debug
+device to exercise the native cold and warm activity callbacks with a
+synthetic intent. That smoke check does not measure Firebase delivery.
