@@ -6,7 +6,6 @@ import '../../features/catalog/domain/repositories/store_details_repository.dart
 import '../../features/orders/domain/customer_order.dart';
 import '../routing/app_routes.dart';
 import '../routing/catalog_route_arguments.dart';
-import 'notification_debug_log.dart';
 
 enum NotificationDestinationKind { home, order, restaurant, product }
 
@@ -43,20 +42,10 @@ NotificationDestination? _parseLegacyOrder(Map<String, dynamic> data) {
       !data.containsKey('status') || type is! String || type.trim().isEmpty ||
       const {'general', 'restaurant_offer', 'restaurant_new', 'product_offer'}
           .contains(type.trim().toLowerCase())) {
-    fcmDebug(FcmDebugStage.parse, 'legacy_contract_rejected reason=invalid_shape');
     return null;
   }
   final orderId = _readId(data['orderId']);
-  if (orderId == null) {
-    fcmDebug(FcmDebugStage.parse, 'legacy_contract_rejected reason=invalid_order_uuid');
-    return null;
-  }
-  final status = data['status'];
-  if (!_isLegacyOrderStatus(status)) {
-    fcmDebug(FcmDebugStage.parse, 'legacy_contract_rejected reason=invalid_order_status');
-    return null;
-  }
-  fcmDebug(FcmDebugStage.parse, 'legacy_contract_detected order_uuid=valid result=order');
+  if (orderId == null || !_isLegacyOrderStatus(data['status'])) return null;
   return (kind: NotificationDestinationKind.order, orderId: orderId,
     restaurantId: null, productId: null, isLegacyOrder: true);
 }
@@ -81,9 +70,6 @@ NotificationDestination? parseNotificationDestination(
 ) {
   final recipient = _readId(data['recipientUserId']);
   if (data.containsKey('recipientUserId') && recipient != owner.toLowerCase()) {
-    fcmDebug(FcmDebugStage.parse, recipient == null
-        ? 'rejected reason=invalid_recipient_uuid'
-        : 'rejected reason=authenticated_recipient_mismatch');
     return null;
   }
   if (!data.containsKey('version')) {
@@ -91,12 +77,6 @@ NotificationDestination? parseNotificationDestination(
     if (legacy != null) return legacy;
   }
   if (data['version'] != '1' || recipient == null) {
-    if (androidFcmDebugEnabled) {
-      final reason = !data.containsKey('version')
-          ? 'version_missing'
-          : data['version'] != '1' ? 'version_unsupported' : 'recipient_missing';
-      fcmDebug(FcmDebugStage.parse, 'result=home reason=$reason');
-    }
     return notificationHome;
   }
 
@@ -104,7 +84,7 @@ NotificationDestination? parseNotificationDestination(
   final restaurantId = _readId(data['restaurantId']);
   final productId = _readId(data['productId']);
   final type = data['type'];
-  final destination = switch (type) {
+  return switch (type) {
     'order_status' || 'order_accepted' || 'order_preparing' ||
     'order_delivering' || 'order_delivered' when orderId != null =>
       (kind: NotificationDestinationKind.order, orderId: orderId,
@@ -117,27 +97,6 @@ NotificationDestination? parseNotificationDestination(
         restaurantId: restaurantId, productId: productId, isLegacyOrder: false),
     _ => notificationHome,
   };
-  if (androidFcmDebugEnabled) {
-    final reason = destination.kind != NotificationDestinationKind.home
-        ? 'valid_contract'
-        : switch (type) {
-            'general' => 'general_notification',
-            'order_status' || 'order_accepted' || 'order_preparing' ||
-            'order_delivering' || 'order_delivered' =>
-              data.containsKey('orderId') ? 'invalid_order_uuid' : 'order_id_missing',
-            'restaurant_offer' || 'restaurant_new' =>
-              data.containsKey('restaurantId')
-                  ? 'invalid_restaurant_uuid' : 'restaurant_id_missing',
-            'product_offer' when restaurantId == null =>
-              data.containsKey('restaurantId')
-                  ? 'invalid_restaurant_uuid' : 'restaurant_id_missing',
-            'product_offer' =>
-              data.containsKey('productId') ? 'invalid_product_uuid' : 'product_id_missing',
-            _ => data.containsKey('type') ? 'type_unsupported' : 'type_missing',
-          };
-    fcmDebug(FcmDebugStage.parse, 'result=${destination.kind.name} reason=$reason');
-  }
-  return destination;
 }
 
 /// Resolves only allowlisted destinations using the application's data sources.
@@ -157,23 +116,12 @@ class NotificationDestinationResolver {
     String owner,
     bool Function() isCurrent,
   ) async {
-    if (!isCurrent()) {
-      fcmDebug(FcmDebugStage.route, 'resolver_skipped reason=tap_no_longer_current');
-      return null;
-    }
+    if (!isCurrent()) return null;
     switch (destination.kind) {
       case NotificationDestinationKind.home:
-        fcmDebug(FcmDebugStage.route, 'resolver_result=home reason=home_destination');
         return null;
       case NotificationDestinationKind.order:
         final order = await _findOrder(destination.orderId!, owner, isCurrent);
-        if (destination.isLegacyOrder) {
-          fcmDebug(FcmDebugStage.route, order == null
-              ? 'legacy_order_ownership_rejected result=my_orders'
-              : 'legacy_order_ownership_verified legacy_destination=order_details');
-        }
-        fcmDebug(FcmDebugStage.route,
-            order == null ? 'resolver_result=my_orders' : 'resolver_result=order_details');
         return order == null
             ? const RouteSettings(name: AppRoutes.myOrders)
             : RouteSettings(name: AppRoutes.orderDetails, arguments: order);
@@ -181,35 +129,17 @@ class NotificationDestinationResolver {
       case NotificationDestinationKind.product:
         final storeId = destination.restaurantId!;
         final store = (await getStore(storeId)).store;
-        if (!isCurrent()) {
-          fcmDebug(FcmDebugStage.route, 'resolver_skipped reason=tap_changed_during_store_lookup');
-          return null;
-        }
-        if (!store.isActive || store.id.toLowerCase() != storeId) {
-          fcmDebug(FcmDebugStage.route, 'resolver_result=home reason='
-              '${!store.isActive ? 'store_inactive' : 'store_id_mismatch'}');
+        if (!isCurrent() || !store.isActive || store.id.toLowerCase() != storeId) {
           return null;
         }
         final itemId = destination.productId;
         final item = itemId == null ? null : await findProduct(itemId, storeId);
-        if (!isCurrent()) {
-          fcmDebug(FcmDebugStage.route, 'resolver_skipped reason=tap_changed_during_product_lookup');
-          return null;
-        }
-        if (itemId != null && (item == null || !item.isActive ||
-            item.id.toLowerCase() != itemId)) {
-          fcmDebug(FcmDebugStage.route, 'resolver_result=home reason='
-              '${item == null ? 'product_not_found'
-                  : !item.isActive ? 'product_inactive' : 'product_id_mismatch'}');
+        if (!isCurrent() || (itemId != null && (item == null || !item.isActive ||
+            item.id.toLowerCase() != itemId))) {
           return null;
         }
         final args = StoreDetailsArguments(store: store, initialItem: item);
-        if (!args.isValid) {
-          fcmDebug(FcmDebugStage.route, 'resolver_result=home reason=invalid_store_arguments');
-          return null;
-        }
-        fcmDebug(FcmDebugStage.route,
-            'resolver_result=${item == null ? 'store_details' : 'product_details'}');
+        if (!args.isValid) return null;
         return RouteSettings(name: AppRoutes.storeDetails, arguments: args);
     }
   }
@@ -221,40 +151,20 @@ class NotificationDestinationResolver {
   ) async {
     final seen = <String>{};
     for (var page = 1; page <= 200; page++) {
-      if (!isCurrent()) {
-        fcmDebug(FcmDebugStage.route, 'order_lookup_stopped reason=tap_no_longer_current');
-        return null;
-      }
+      if (!isCurrent()) return null;
       final result = await getMyOrders(page);
-      if (!isCurrent()) {
-        fcmDebug(FcmDebugStage.route, 'order_lookup_stopped reason=tap_changed_during_lookup');
-        return null;
-      }
-      if (result.pageNumber != page) {
-        fcmDebug(FcmDebugStage.route, 'order_lookup_stopped reason=page_number_mismatch');
-        return null;
-      }
+      if (!isCurrent() || result.pageNumber != page) return null;
       final previousCount = seen.length;
       for (final order in result.items) {
         final key = order.id.toLowerCase();
         if (key == id) {
           final customer = order.userId?.trim().toLowerCase();
-          if (customer != null && customer != owner) {
-            fcmDebug(FcmDebugStage.route, 'order_lookup_rejected reason=order_owner_mismatch');
-            return null;
-          }
-          fcmDebug(FcmDebugStage.route, 'order_lookup_matched page=$page');
-          return order;
+          return customer == null || customer == owner ? order : null;
         }
         seen.add(key);
       }
-      if (!result.hasNextPage || seen.length == previousCount) {
-        fcmDebug(FcmDebugStage.route, 'order_lookup_stopped reason='
-            '${!result.hasNextPage ? 'order_not_found' : 'pagination_no_progress'}');
-        return null;
-      }
+      if (!result.hasNextPage || seen.length == previousCount) return null;
     }
-    fcmDebug(FcmDebugStage.route, 'order_lookup_stopped reason=page_limit');
     return null;
   }
 }

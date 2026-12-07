@@ -189,20 +189,22 @@ void main() {
     expect(setup.platform.shown, isEmpty);
     expect(setup.preferences.getBool('push_android_account_changed'), isTrue);
   });
-  testWidgets('debug token is available during a sync outage and cleared on logout',
+  testWidgets('logout clears ownership and rotates a token after a failed upload',
       (tester) async {
     final setup = await _Setup.create(tester);
     setup.upload.failure = const Failure(FailureCode.network);
     await setup.start();
-    expect(setup.service.debugAndroidRegistrationToken, isNull);
-
     await setup.signIn('account-a');
-    expect(setup.service.debugAndroidRegistrationToken, 'device-a');
+
     expect(setup.upload.calls, hasLength(1));
+    expect(setup.preferences.getString('push_installation_owner'), 'account-a');
+    expect(await setup.storage.readAndroidPushBinding(), isNull);
 
     await setup.auth.logout();
     await tester.pump();
-    expect(setup.service.debugAndroidRegistrationToken, isNull);
+    expect(setup.platform.tokenDeletions, 1);
+    expect(setup.preferences.getString('push_installation_owner'), isNull);
+    expect(await setup.storage.readAndroidPushBinding(), isNull);
   });
 
   testWidgets('local foreground notification resolves its target only on tap', (tester) async {
@@ -359,7 +361,11 @@ void main() {
 
   testWidgets('unverified legacy order text is withheld in the foreground',
       (tester) async {
-    final router = _orderRouter((page) async => const OrdersPage([], 1, false));
+    final pages = <int>[];
+    final router = _orderRouter((page) async {
+      pages.add(page);
+      return const OrdersPage([], 1, false);
+    });
     final routes = <RouteSettings?>[];
     addTearDown(router.attach(routes.add));
     final setup = await _Setup.create(tester, router: router);
@@ -370,13 +376,17 @@ void main() {
     await tester.pump();
     expect(setup.platform.shown, isEmpty);
     expect(routes, isEmpty);
-    expect(setup.logs, contains(contains('legacy_order_ownership_rejected')));
+    expect(pages, [1]);
   });
 
   testWidgets('account switch discards a pending legacy lookup',
       (tester) async {
     final lookup = Completer<OrdersPage>();
-    final router = _orderRouter((page) => lookup.future);
+    final pages = <int>[];
+    final router = _orderRouter((page) {
+      pages.add(page);
+      return lookup.future;
+    });
     final routes = <RouteSettings?>[];
     addTearDown(router.attach(routes.add));
     final setup = await _Setup.create(tester, router: router);
@@ -387,7 +397,7 @@ void main() {
       const RemoteMessage(messageId: 'old-legacy', data: _legacyData),
     );
     await tester.pump();
-    expect(setup.logs, contains(contains('resolver_started')));
+    expect(pages, [1]);
     await setup.auth.logout();
     await tester.pump();
     await setup.signIn('10000000-0000-4000-8000-000000000002');

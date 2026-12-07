@@ -15,7 +15,7 @@ import '../error/failures.dart';
 import '../storage/secure_storage_service.dart';
 import 'fcm_token_remote_data_source.dart';
 import 'notification_tap_router.dart';
-import 'notification_debug_log.dart';
+import 'notification_error_log.dart';
 import 'notification_destination_resolver.dart';
 import 'push_notification_platform.dart';
 
@@ -23,15 +23,10 @@ import 'push_notification_platform.dart';
 /// messages need a verified payload/audience contract before they are displayed.
 @pragma('vm:entry-point')
 Future<void> luqmaBackgroundMessage(RemoteMessage message) async {
-  fcmDebugData(FcmDebugStage.received, 'background_handler', message.data,
-      hasNotification: message.notification != null,
-      clickAction: message.notification?.android?.clickAction);
   try {
     if (Firebase.apps.isEmpty) await Firebase.initializeApp();
   } catch (_) {
-    if (kDebugMode && defaultTargetPlatform == TargetPlatform.android) {
-      debugPrint('[Luqma Android FCM] background_firebase_initialization_failed');
-    }
+    reportAndroidFcmError(AndroidFcmError.backgroundFirebaseInitializationFailed);
   }
 }
 
@@ -82,7 +77,6 @@ class PushNotificationsService with WidgetsBindingObserver {
   int _epoch = 0;
   int _accountEpoch = 0;
   int _androidTokenEpoch = 0;
-  String? _debugAndroidToken;
   int _notificationId = 0;
   bool _started = false;
   bool _ending = false;
@@ -94,14 +88,6 @@ class PushNotificationsService with WidgetsBindingObserver {
   bool _enabledForSession = false;
 
   bool get _android => defaultTargetPlatform == TargetPlatform.android;
-  /// The most recent token read by the normal Android FCM lifecycle.
-  /// Reading it here never starts registration or an upload.
-  String? get debugAndroidRegistrationToken {
-    if (!kDebugMode || kIsWeb || !_android || !_ready || _rotating ||
-        !_isCurrent(_epoch)) return null;
-    return _debugAndroidToken;
-  }
-
   bool get _iOS => defaultTargetPlatform == TargetPlatform.iOS;
   bool get _authenticated => _auth.state.status == AuthSessionStatus.authenticated;
   bool get _foreground {
@@ -120,7 +106,7 @@ class PushNotificationsService with WidgetsBindingObserver {
       if (_disposed) return;
       if (project.projectId != 'luqma-c3766' ||
           project.messagingSenderId != '587240620921') {
-        _diagnose('firebase_project_mismatch');
+        reportAndroidFcmError(AndroidFcmError.firebaseProjectMismatch);
         return;
       }
       // Register before the local plugin's async setup. A warm tap can
@@ -143,10 +129,9 @@ class PushNotificationsService with WidgetsBindingObserver {
         }),
         _platform.tokenChanges.listen((_) {
           if (_android) _androidTokenEpoch++;
-          if (kDebugMode) _debugAndroidToken = null;
           _androidForegroundBinding = null;
           _schedule();
-        }, onError: (_) => _diagnose('token_refresh_failed')),
+        }, onError: (_) => reportAndroidFcmError(AndroidFcmError.tokenRefreshFailed)),
         _platform.messages.listen((message) => unawaited(_show(message))),
         if (!_android) _platform.openedMessages.listen(_handleRemoteTap),
       ]);
@@ -154,34 +139,17 @@ class PushNotificationsService with WidgetsBindingObserver {
       _ready = true;
       _schedule();
       final initial = await (androidInitial ?? _platform.initialMessage());
-      fcmDebug(FcmDebugStage.tap,
-          'getInitialMessage hasMessage=${initial != null}');
-      if (initial != null) {
-        fcmDebugData(FcmDebugStage.received, 'getInitialMessage', initial.data,
-            hasNotification: initial.notification != null,
-            clickAction: initial.notification?.android?.clickAction);
-      }
       if (_disposed || bootEpoch != _accountEpoch || bootOwner == null ||
           _rotating || _preferences.getBool(_rotateKey) == true) {
-        fcmDebug(FcmDebugStage.tap, 'initial_message_ignored reason='
-            '${_disposed ? 'disposed' : bootEpoch != _accountEpoch
-                ? 'account_changed' : bootOwner == null
-                ? 'installation_owner_missing' : 'rotation_pending'}');
         return;
       }
       if (initial != null) {
-        fcmDebug(FcmDebugStage.tap,
-            'initial_remote_tap previousPending=${_launchTap != null}');
         _launchTap ??= (owner: bootOwner, data: initial.data, id: initial.messageId);
       } else {
         final payload = await _platform.localLaunchPayload();
         if (_disposed || bootEpoch != _accountEpoch || _rotating) {
-          fcmDebug(FcmDebugStage.tap, 'local_launch_ignored reason='
-              '${_disposed ? 'disposed' : bootEpoch != _accountEpoch
-                  ? 'account_changed' : 'rotation_pending'}');
           return;
         }
-        fcmDebug(FcmDebugStage.tap, 'local_launch hasPayload=${payload != null}');
         if (payload != null) _launchTap ??= _decodeLocalTap(payload);
       }
       _deliverLaunchTap();
@@ -190,11 +158,11 @@ class PushNotificationsService with WidgetsBindingObserver {
           error.plugin == 'core' &&
           (error.code == 'not-initialized' ||
               (error.message?.contains('Failed to load FirebaseOptions from resource') ?? false));
-      if (_ready) {
-        fcmDebug(FcmDebugStage.tap, 'cold_launch_read_failed');
-      }
-      _diagnose(_ready ? 'notification_launch_read_failed' :
-          missingConfig ? 'firebase_configuration_missing' : 'firebase_initialization_failed');
+      reportAndroidFcmError(_ready
+          ? AndroidFcmError.notificationLaunchReadFailed
+          : missingConfig
+              ? AndroidFcmError.firebaseConfigurationMissing
+              : AndroidFcmError.firebaseInitializationFailed);
     }
   }
 
@@ -202,13 +170,9 @@ class PushNotificationsService with WidgetsBindingObserver {
     try {
       return await _platform.initialMessage();
     } catch (_) {
-      fcmDebug(FcmDebugStage.tap, 'remote_cold_launch_read_failed');
+      reportAndroidFcmError(AndroidFcmError.remoteColdLaunchReadFailed);
       return null;
     }
-  }
-
-  void _diagnose(String category) {
-    if (_android && kDebugMode) debugPrint('[Luqma Android FCM] $category');
   }
 
   /// Called synchronously before credentials are cleared. It never blocks logout.
@@ -235,7 +199,6 @@ class PushNotificationsService with WidgetsBindingObserver {
 
   void _invalidateSession() {
     _epoch++;
-    if (kDebugMode) _debugAndroidToken = null;
     _pendingRequest?.cancel();
     _synced = null;
     _androidForegroundBinding = null;
@@ -267,7 +230,7 @@ class PushNotificationsService with WidgetsBindingObserver {
         } on FailureException catch (error) {
           if (error.failure.code == FailureCode.network) _scheduleRetry();
         } catch (_) {
-          _diagnose('notification_sync_step_failed');
+          reportAndroidFcmError(AndroidFcmError.notificationSyncStepFailed);
           _scheduleRetry();
         }
       }
@@ -320,7 +283,6 @@ class PushNotificationsService with WidgetsBindingObserver {
           _auth.state.status == AuthSessionStatus.unauthenticated));
     if (mustRotate) {
       _rotating = true;
-      if (kDebugMode) _debugAndroidToken = null;
       _synced = null;
       _androidForegroundBinding = null;
       _androidTapOwner = null;
@@ -355,8 +317,7 @@ class PushNotificationsService with WidgetsBindingObserver {
     if (permission != AuthorizationStatus.authorized &&
         permission != AuthorizationStatus.provisional) {
       _androidForegroundBinding = null;
-      if (kDebugMode) _debugAndroidToken = null;
-      _diagnose('notification_permission_denied');
+      reportAndroidFcmError(AndroidFcmError.notificationPermissionDenied);
       return;
     }
 
@@ -381,8 +342,7 @@ class PushNotificationsService with WidgetsBindingObserver {
     } catch (_) {
       if (_isCurrent(epoch)) {
         _androidForegroundBinding = null;
-        if (kDebugMode) _debugAndroidToken = null;
-        _diagnose('token_generation_failed');
+        reportAndroidFcmError(AndroidFcmError.tokenGenerationFailed);
         _scheduleRetry();
       }
       return;
@@ -390,12 +350,10 @@ class PushNotificationsService with WidgetsBindingObserver {
     if (!_isCurrent(epoch) || tokenEpoch != _androidTokenEpoch) return;
     if (token == null || token.trim().isEmpty) {
       _androidForegroundBinding = null;
-      if (kDebugMode) _debugAndroidToken = null;
-      _diagnose('token_generation_failed');
+      reportAndroidFcmError(AndroidFcmError.tokenGenerationFailed);
       _scheduleRetry();
       return;
     }
-    if (kDebugMode && _android) _debugAndroidToken = token;
     final binding = (user: session.userId, token: token);
     if (_android) {
       if (_androidForegroundBinding != binding && owner == session.userId &&
@@ -405,7 +363,7 @@ class PushNotificationsService with WidgetsBindingObserver {
           if (!_isCurrent(epoch) || tokenEpoch != _androidTokenEpoch) return;
           _androidForegroundBinding = stored == binding ? binding : null;
         } catch (_) {
-          _diagnose('notification_binding_read_failed');
+          reportAndroidFcmError(AndroidFcmError.notificationBindingReadFailed);
         }
       }
       if (!_isCurrent(epoch)) return;
@@ -435,18 +393,18 @@ class PushNotificationsService with WidgetsBindingObserver {
           try {
             await _storage.saveAndroidPushBinding(binding.user, binding.token);
           } catch (_) {
-            _diagnose('notification_binding_write_failed');
+            reportAndroidFcmError(AndroidFcmError.notificationBindingWriteFailed);
           }
         }
         if (_isCurrent(epoch)) _deliverLaunchTap();
       }
     } on FailureException catch (error) {
       if (_isCurrent(epoch)) {
-        _diagnose(switch (error.failure.code) {
-          FailureCode.network => 'backend_token_sync_network_failed',
-          FailureCode.invalidCredentials => 'backend_token_sync_auth_failed',
-          FailureCode.validation => 'backend_token_sync_rejected',
-          _ => 'backend_token_sync_failed',
+        reportAndroidFcmError(switch (error.failure.code) {
+          FailureCode.network => AndroidFcmError.backendTokenSyncNetworkFailed,
+          FailureCode.invalidCredentials => AndroidFcmError.backendTokenSyncAuthFailed,
+          FailureCode.validation => AndroidFcmError.backendTokenSyncRejected,
+          _ => AndroidFcmError.backendTokenSyncFailed,
         });
         if (_android && error.failure.code == FailureCode.invalidCredentials) {
           _androidForegroundBinding = null;
@@ -454,7 +412,7 @@ class PushNotificationsService with WidgetsBindingObserver {
           try {
             await _storage.clearAndroidPushBinding();
           } catch (_) {
-            _diagnose('notification_binding_clear_failed');
+            reportAndroidFcmError(AndroidFcmError.notificationBindingClearFailed);
           }
         }
         rethrow;
@@ -474,10 +432,9 @@ class PushNotificationsService with WidgetsBindingObserver {
       if (!isCurrent() || binding == null || binding.user != owner ||
           binding.token.isEmpty) return;
       _androidTapOwner = owner;
-      fcmDebug(FcmDebugStage.tap, 'trusted_tap_owner_restored');
       _deliverLaunchTap();
     } catch (_) {
-      _diagnose('notification_tap_binding_read_failed');
+      reportAndroidFcmError(AndroidFcmError.notificationTapBindingReadFailed);
     }
   }
 
@@ -495,13 +452,7 @@ class PushNotificationsService with WidgetsBindingObserver {
   Future<void> _show(RemoteMessage message) async {
     final binding = _android ? _androidForegroundBinding : _synced;
     final notice = message.notification;
-    fcmDebugData(FcmDebugStage.received, 'onMessage', message.data,
-        hasNotification: notice != null,
-        clickAction: notice?.android?.clickAction);
     if (binding == null || _rotating || notice == null) {
-      fcmDebug(FcmDebugStage.received, 'foreground_skipped reason='
-          '${binding == null ? 'binding_missing' : _rotating
-              ? 'rotation_pending' : 'notification_block_missing'}');
       return;
     }
     final epoch = _epoch;
@@ -512,18 +463,13 @@ class PushNotificationsService with WidgetsBindingObserver {
           (_android && (_androidForegroundBinding != binding ||
               _preferences.getString(_ownerKey) != binding.user ||
               _preferences.getBool(_rotateKey) == true))) {
-        fcmDebug(FcmDebugStage.received, 'foreground_skipped '
-            'reason=session_or_installation_binding_unverified');
         return;
       }
       if (!_remember(_messages, message.messageId)) {
-        fcmDebug(FcmDebugStage.received, 'foreground_skipped reason=duplicate_message');
         return;
       }
       NotificationDestination? destination;
       if (_android) {
-        fcmDebugData(FcmDebugStage.parse, 'foreground_audience', message.data,
-            authenticatedOwner: binding.user);
         destination = parseNotificationDestination(message.data, binding.user);
         if (destination == null) return;
       }
@@ -538,50 +484,33 @@ class PushNotificationsService with WidgetsBindingObserver {
         final mayPresent =
             await _router.canPresentLegacyOrder(destination, binding.user, isCurrent);
         if (!mayPresent || await _session(epoch) != session || !isCurrent()) {
-          fcmDebug(FcmDebugStage.received,
-              'foreground_skipped reason=legacy_order_ownership_unverified');
           return;
         }
       } else if (_android && (isUnversionedOrderNotification(message.data) ||
           _preferences.getString(_firstAndroidOwnerKey) != binding.user ||
           _preferences.getBool(_androidAccountChangedKey) == true)) {
-        fcmDebug(FcmDebugStage.received, isUnversionedOrderNotification(message.data)
-            ? 'foreground_skipped reason=malformed_legacy_order'
-            : 'foreground_skipped reason=account_history_guard');
         return;
       }
-      fcmDebug(FcmDebugStage.received, 'foreground_serialization_started');
       final payload = jsonEncode(
         {'owner': binding.user, 'data': message.data, 'id': message.messageId},
       );
-      fcmDebugData(FcmDebugStage.received, 'foreground_serialization_succeeded',
-          message.data, authenticatedOwner: binding.user);
       await _platform.show(id, notice, payload);
       if (_android
           ? !_isCurrent(epoch) || _rotating || _androidForegroundBinding != binding
           : _synced?.user != binding.user || _ending) {
-        fcmDebug(FcmDebugStage.received, 'foreground_cancelled reason=binding_changed');
         await _platform.cancel(id);
       }
     } catch (_) {
-      fcmDebug(FcmDebugStage.received, 'foreground_processing_failed');
-      _diagnose('foreground_presentation_failed');
+      reportAndroidFcmError(AndroidFcmError.foregroundPresentationFailed);
     }
   }
 
   void _handleRemoteTap(RemoteMessage message) {
-    fcmDebug(FcmDebugStage.tap, 'onMessageOpenedApp');
-    fcmDebugData(FcmDebugStage.received, 'onMessageOpenedApp', message.data,
-        hasNotification: message.notification != null,
-        clickAction: message.notification?.android?.clickAction);
     if (!_android || _ending || _rotating || _preferences.getBool(_rotateKey) == true) {
-      fcmDebug(FcmDebugStage.tap, 'remote_tap_ignored reason='
-          '${_ending ? 'session_ending' : 'rotation_pending'}');
       return;
     }
     final owner = _preferences.getString(_ownerKey);
     if (owner == null) {
-      fcmDebug(FcmDebugStage.tap, 'remote_tap_ignored reason=installation_owner_missing');
       return;
     }
     _launchTap = (owner: owner, data: message.data, id: message.messageId);
@@ -594,31 +523,22 @@ class PushNotificationsService with WidgetsBindingObserver {
       if (decoded is Map<String, dynamic> && decoded['owner'] is String &&
           decoded['data'] is Map<String, dynamic>) {
         final data = decoded['data'] as Map<String, dynamic>;
-        fcmDebugData(FcmDebugStage.parse, 'local_envelope_decoded', data);
         return (owner: decoded['owner'] as String, data: data,
           id: decoded['id'] is String ? decoded['id'] as String : null);
       }
     } on FormatException {
-      fcmDebug(FcmDebugStage.parse, payload?.isNotEmpty == true
-          ? 'local_envelope_rejected reason=invalid_json'
-          : 'local_envelope_rejected reason=missing_payload');
       return null;
     }
-    fcmDebug(FcmDebugStage.parse, 'local_envelope_rejected reason=invalid_envelope_shape');
     return null;
   }
 
   void _handleLocalTap(String? payload) {
-    fcmDebug(FcmDebugStage.tap, 'local_tap hasPayload=${payload?.isNotEmpty == true}');
     if (!_android || _ending || _rotating || _preferences.getBool(_rotateKey) == true) {
-      fcmDebug(FcmDebugStage.tap, 'local_tap_ignored reason='
-          '${_ending ? 'session_ending' : 'rotation_pending'}');
       return;
     }
     final tap = _decodeLocalTap(payload);
     if (tap == null) return;
     if (tap.owner != _preferences.getString(_ownerKey)) {
-      fcmDebug(FcmDebugStage.tap, 'local_tap_rejected reason=installation_owner_mismatch');
       return;
     }
     _launchTap = tap;
@@ -627,24 +547,17 @@ class PushNotificationsService with WidgetsBindingObserver {
 
   void _deliverLaunchTap() {
     if (!_android || _rotating || _preferences.getBool(_rotateKey) == true) {
-      if (_launchTap != null) {
-        fcmDebug(FcmDebugStage.tap, 'launch_tap_waiting reason=rotation_pending');
-      }
       return;
     }
     final tap = _launchTap;
     final trustedOwner = _androidTapOwner ?? _androidForegroundBinding?.user;
     if (tap == null) return;
     if (trustedOwner == null) {
-      fcmDebug(FcmDebugStage.tap, 'launch_tap_waiting reason=trusted_binding_missing');
       return;
     }
     _launchTap = null;
     if (tap.owner == trustedOwner) {
-      fcmDebug(FcmDebugStage.tap, 'launch_tap_dequeued');
       unawaited(_openVerifiedTap(tap.owner, tap.data, tap.id));
-    } else {
-      fcmDebug(FcmDebugStage.tap, 'launch_tap_rejected reason=binding_owner_mismatch');
     }
   }
 
@@ -655,20 +568,14 @@ class PushNotificationsService with WidgetsBindingObserver {
         _preferences.getString(_ownerKey) == owner &&
         (_androidTapOwner ?? _androidForegroundBinding?.user) == owner;
     if (!isCurrent()) {
-      fcmDebug(FcmDebugStage.tap, 'verified_tap_rejected reason=session_or_binding_not_current');
       return;
     }
     try {
       final session = await _session(epoch);
       if (session?.userId != owner || !isCurrent()) {
-        fcmDebug(FcmDebugStage.tap, 'verified_tap_rejected reason='
-            '${session == null ? 'authenticated_session_unavailable'
-                : session.userId != owner ? 'authenticated_owner_mismatch'
-                : 'session_or_binding_changed'}');
         return;
       }
       if (!_remember(_taps, id)) {
-        fcmDebug(FcmDebugStage.tap, 'verified_tap_rejected reason=duplicate_message');
         return;
       }
       _router.open(
@@ -678,7 +585,7 @@ class PushNotificationsService with WidgetsBindingObserver {
         confirmSession: () async => await _session(epoch) == session,
       );
     } catch (_) {
-      fcmDebug(FcmDebugStage.tap, 'verified_tap_failed');
+      reportAndroidFcmError(AndroidFcmError.verifiedTapFailed);
     }
   }
 

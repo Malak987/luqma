@@ -83,10 +83,10 @@ FCM's `notification` object.
 | `restaurantId` | Store UUID. Required for restaurant and product types. |
 | `productId` | Menu item UUID belonging to the given store. Required for product offers. |
 
-On a signed-in Android debug build, open **Account → FCM token (Debug) →
-Copy**. This reads the last token obtained by the existing service. It does
-not trigger a new registration or send the token anywhere. Paste it only in
-Firebase Console's test message dialog.
+For manual tests, use a dedicated test account and deliver automatic messages
+through the authorized test backend. Use an existing authorized test device
+registration for Console tests. Keep test registration tokens out of logs,
+reports and screenshots.
 
 For a Firebase Console test, add these custom data pairs to a test notification
 for a signed-in Android test device:
@@ -189,76 +189,36 @@ an OS push already in transit.
    unverified foreground text stays hidden after account switching. Check OS
    delivery and server-side unbinding separately.
 
-### Diagnose Android notification launches
+### Release build checks
 
-On a debug build, start this capture before the backend sends the notification:
+The shared Android manifest includes the exact `FLUTTER_NOTIFICATION_CLICK`
+filter with the `DEFAULT` category on `MainActivity`. Android uses
+`luqma_customer_updates` as the default notification channel and requests
+notification permission on supported versions. Automatic token setup remains
+disabled until the app has an authenticated session and permission.
 
-```bash
-adb logcat -v threadtime -s LuqmaFcmIntent:D flutter:V \
-  | grep --line-buffered -E '\[LUQMA_FCM_(NATIVE|RECEIVED|TAP|PARSE|ROUTE)\]'
-```
-
-Send an automatic update for a test order. Press Home to test a background
-tap, and dismiss Luqma from Recents to test a cold tap. Send a fresh message
-each time. Keep the test account signed in and avoid using Android's Force
-Stop, which changes notification delivery.
-
-- `onNewIntent` means Android handed the tap to an existing activity.
-  `onCreate` means Android started an activity. `hasFcmMessageId=true` reports
-  only that an FCM ID extra is present. The value is never logged.
-- `onMessageOpenedApp` and `getInitialMessage hasMessage=true` show that
-  FlutterFire delivered a background or cold tap. If a native event appears
-  without either callback, check the ID-presence flag and whether FlutterFire
-  received and stored the same message.
-- `clickAction=FLUTTER_NOTIFICATION_CLICK` is emitted only if that action was
-  observed. `clickAction=other` redacts an unfamiliar action. A delegate flag
-  of `play_services` means a delegate is configured and does not establish
-  which component posted the notification.
-
-Check the foreground activity immediately after tapping:
+Build and inspect the release artifact with the approved Android Firebase
+client configuration. The repository does not ship
+`android/app/google-services.json`. The checked-in Gradle release build
+currently uses the debug signing configuration, so supply the approved
+production signing setup before distributing an APK or app bundle.
 
 ```bash
-adb shell dumpsys activity activities \
-  | grep -E '(mResumedActivity|topResumedActivity).*com\.example\.luqma_app/\.MainActivity'
+flutter build apk --release
+find build/app/intermediates -path '*/merged_manifest*/release/*' -name AndroidManifest.xml
 ```
 
-If there is no native event, inspect the pending action **before tapping**
-while the notification still exists. This filters the activity intent records
-locally and prints only the action when Android exposes it:
+After installing the correctly signed build, check the installed intent
+resolution and repeat the device checklist in all three app states:
 
 ```bash
-adb shell dumpsys activity intents | awk '
-  /PendingIntentRecord\{/ {
-    activity = / com\.example\.luqma_app startActivity/
-  }
-  activity && /requestIntent=/ && match($0, /act=[^[:space:] }]+/) {
-    print substr($0, RSTART + 4, RLENGTH - 4)
-  }
-'
+adb shell cmd package resolve-activity --brief \
+  -a FLUTTER_NOTIFICATION_CLICK \
+  -c android.intent.category.DEFAULT \
+  -p com.example.luqma_app
 ```
 
-Use the exact observed action for this resolution check:
-
-```bash
-action='REPLACE_WITH_OBSERVED_ACTION'
-adb shell cmd package resolve-activity --brief -a "$action" \
-  -c android.intent.category.DEFAULT -p com.example.luqma_app
-```
-
-FCM's Android SDK uses a package-scoped activity PendingIntent for a custom
-click action. If the backend action is observed and returns no matching
-activity, a narrowly scoped filter for that exact action can be evaluated.
-If the action is unavailable, repeat the capture with an automatic backend
-message and a working Firebase Console message on the same device. Compare
-the native events and safe click-action labels.
-
-The merged debug manifest can be inspected after running
-`flutter build apk --debug`:
-
-```bash
-find build/app/intermediates -path '*/merged_manifest*/debug/*' -name AndroidManifest.xml
-```
-
-Run `bash tool/check_android_notification_activity.sh` on a connected debug
-device to exercise the native cold and warm activity callbacks with a
-synthetic intent. That smoke check does not measure Firebase delivery.
+The expected component is `com.example.luqma_app/.MainActivity`. The
+`tool/check_android_notification_activity.sh` smoke test also checks cold
+and warm activity launches through this action. It does not exercise FCM
+delivery or authorization.

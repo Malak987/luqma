@@ -1,13 +1,11 @@
 import '../widgets/dining_activity.dart';
 import '../../../../core/widgets/brand_header_surface.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/localization/app_localizations.dart';
-import '../../../../core/notifications/push_notifications_service.dart';
 import '../../../../core/routing/app_router.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/storage/secure_storage_service.dart';
@@ -26,7 +24,6 @@ import '../../domain/repositories/account_deletion_repository.dart';
 import '../cubit/profile_cubit.dart';
 import '../cubit/profile_state.dart';
 import '../../../authentication/presentation/cubit/auth_session_cubit.dart';
-import '../../../catalog/domain/queries/catalog_identifiers.dart';
 
 /// Account tab: the signed-in user's profile, its editing, and preferences.
 ///
@@ -210,28 +207,6 @@ class _AccountPageState extends State<AccountPage> {
                 ),
               ],
               const SizedBox(height: AppSpacing.lg),
-              if (kDebugMode && !kIsWeb &&
-                  defaultTargetPlatform == TargetPlatform.android &&
-                  sl.isRegistered<PushNotificationsService>())
-                _AccountTile(
-                  key: const Key('account_debug_fcm_token'),
-                  icon: Icons.bug_report_outlined,
-                  title: l10n.locale.languageCode == 'ar'
-                      ? 'رمز FCM (التصحيح)'
-                      : 'FCM token (Debug)',
-                  onTap: () => _showDebugFcmToken(context),
-                ),
-              if (kDebugMode && !kIsWeb &&
-                  defaultTargetPlatform == TargetPlatform.android &&
-                  sl.isRegistered<SecureStorageService>())
-                _AccountTile(
-                  key: const Key('account_debug_customer_id'),
-                  icon: Icons.copy_outlined,
-                  title: l10n.locale.languageCode == 'ar'
-                      ? 'نسخ معرّف العميل (التصحيح)'
-                      : 'Copy customer UUID (Debug)',
-                  onTap: () => _copyDebugCustomerId(context),
-                ),
               if (sl.isRegistered<AccountDeletionRepository>())
                 _AccountTile(
                   key: const Key('account_delete_tile'),
@@ -256,78 +231,6 @@ class _AccountPageState extends State<AccountPage> {
         ),
       ],
     );
-  }
-
-  Future<void> _copyDebugCustomerId(BuildContext context) async {
-    if (!kDebugMode || kIsWeb ||
-        defaultTargetPlatform != TargetPlatform.android) return;
-
-    final session = context.read<AuthSessionCubit?>();
-    if (session?.state.isAuthenticated != true) return;
-    final ar = AppLocalizations.of(context).locale.languageCode == 'ar';
-    var copied = false;
-    try {
-      final id = (await sl<SecureStorageService>().getUserId())?.trim();
-      if (!context.mounted || session?.state.isAuthenticated != true) return;
-      if (id != null && isCatalogId(id)) {
-        await Clipboard.setData(ClipboardData(text: id));
-        copied = true;
-      }
-    } catch (_) {
-      // Storage and clipboard failures are surfaced without dumping session data.
-    }
-
-    if (!context.mounted) return;
-    final message = copied
-        ? (ar ? 'تم نسخ معرّف العميل' : 'Customer UUID copied')
-        : (ar ? 'تعذر نسخ معرّف العميل' : 'Could not copy customer UUID');
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  Future<void> _showDebugFcmToken(BuildContext context) async {
-    if (!kDebugMode || kIsWeb ||
-        defaultTargetPlatform != TargetPlatform.android) return;
-    final service = sl<PushNotificationsService>();
-    final token = service.debugAndroidRegistrationToken;
-    final ar = AppLocalizations.of(context).locale.languageCode == 'ar';
-    final copy = await showDialog<bool>(
-      context: context,
-      useRootNavigator: false,
-      builder: (dialogContext) => AlertDialog(
-        scrollable: true,
-        title: Text(ar ? 'رمز تسجيل FCM' : 'FCM registration token'),
-        content: token == null
-            ? Text(ar
-                ? 'الرمز غير متاح حاليًا. تأكد من السماح بالإشعارات وحاول مرة أخرى.'
-                : 'The token is unavailable. Allow notifications and try again.')
-            : SelectableText(token, textDirection: TextDirection.ltr),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(ar ? 'إغلاق' : 'Close'),
-          ),
-          if (token != null)
-            FilledButton.icon(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              icon: const Icon(Icons.copy_outlined),
-              label: Text(ar ? 'نسخ' : 'Copy'),
-            ),
-        ],
-      ),
-    );
-    if (copy != true || token == null || !context.mounted ||
-        token != service.debugAndroidRegistrationToken) return;
-
-    String message;
-    try {
-      await Clipboard.setData(ClipboardData(text: token));
-      message = ar ? 'تم نسخ الرمز' : 'Token copied';
-    } catch (_) {
-      message = ar ? 'تعذر نسخ الرمز' : 'Could not copy the token';
-    }
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-    }
   }
 
   Future<void> _confirmDeleteAccount() async {
