@@ -34,6 +34,8 @@ must follow the API policy. Failed deletion keeps a valid session.
 
 Password recovery and email verification share a local, encrypted resend ledger.
 It stores normalized account identifiers, operation names, counts, and deadlines.
+The wait after the first through fifth send is 60 seconds, 2 minutes, 10 minutes,
+1 hour, and 6 hours, respectively. The existing maximum resend count remains.
 An attempt is reserved before transmission, including ambiguous connection
 failures. An HTTP 429 wait extends the local deadline. Successful recovery or
 email verification clears that flow. Registration already sends the initial

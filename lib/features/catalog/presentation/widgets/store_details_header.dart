@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -38,7 +39,10 @@ class StoreDetailsHeader extends StatelessWidget {
       return Padding(
         padding: const EdgeInsets.only(bottom: 6),
         child: Stack(clipBehavior: Clip.none, children: [
-          _StoreCover(store: store, height: coverHeight),
+          AnnotatedRegion<SystemUiOverlayStyle>(
+            value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent),
+            child: _StoreCover(store: store, height: coverHeight),
+          ),
           Padding(
             padding: EdgeInsets.fromLTRB(_cardInset, cardTop, _cardInset, 0),
             child: _StoreInfoCard(store: store, logoSize: logoSize),
