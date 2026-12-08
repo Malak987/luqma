@@ -30,9 +30,8 @@ void main() {
       getAuthenticatedUserId: () async => 'test-user',
     );
     await cubit.load();
-    addTearDown(cubit.close);
-    await tester.pumpWidget(BlocProvider<FavoritesCubit>.value(
-      value: cubit,
+    await tester.pumpWidget(BlocProvider<FavoritesCubit>(
+      create: (_) => cubit,
       child: MaterialApp(
         theme: AppTheme.dark,
         locale: const Locale('en'),
@@ -75,9 +74,8 @@ void main() {
         repository: repo,
         getAuthenticatedUserId: () async => 'test-user');
     await cubit.load();
-    addTearDown(cubit.close);
-    await tester.pumpWidget(BlocProvider<FavoritesCubit>.value(
-        value: cubit,
+    await tester.pumpWidget(BlocProvider<FavoritesCubit>(
+        create: (_) => cubit,
         child: MaterialApp(
           theme: AppTheme.light,
           locale: const Locale('en'),
@@ -129,9 +127,8 @@ void main() {
         repository: repo,
         getAuthenticatedUserId: () async => 'test-user');
     await cubit.load();
-    addTearDown(cubit.close);
-    await tester.pumpWidget(BlocProvider<FavoritesCubit>.value(
-        value: cubit,
+    await tester.pumpWidget(BlocProvider<FavoritesCubit>(
+        create: (_) => cubit,
         child: MaterialApp(
           theme: AppTheme.light,
           locale: const Locale('en'),
