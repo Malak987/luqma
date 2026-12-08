@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -54,6 +56,9 @@ class MenuItemDetailsSheet extends StatefulWidget {
 class _MenuItemDetailsSheetState extends State<MenuItemDetailsSheet> {
   static const double _heroHeight = 216;
   static const double _bodyOverlap = 28;
+  static const double _minimumHeroHeight =
+      _bodyOverlap + AppSpacing.sm + kMinInteractiveDimension;
+  static const double _detailsHeightReserve = 240;
 
   String? _optionId;
   final Set<String> _addonIds = {};
@@ -78,6 +83,14 @@ class _MenuItemDetailsSheetState extends State<MenuItemDetailsSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final preferredHeight = MediaQuery.sizeOf(context).height * .94;
+    return LayoutBuilder(builder: (context, constraints) {
+      final sheetHeight = math.min(preferredHeight, constraints.maxHeight);
+      return _buildSheet(context, sheetHeight);
+    });
+  }
+
+  Widget _buildSheet(BuildContext context, double sheetHeight) {
     final item = widget.item;
     final l10n = AppLocalizations.of(context);
     final availability =
@@ -106,7 +119,9 @@ class _MenuItemDetailsSheetState extends State<MenuItemDetailsSheet> {
     final name = arabic ? item.nameAr : item.nameEn;
     final altName = arabic ? item.nameEn : item.nameAr;
     final description = arabic ? item.descriptionAr : item.descriptionEn;
-    final sheetHeight = MediaQuery.sizeOf(context).height * .94;
+    final heroHeight = (sheetHeight - _detailsHeightReserve)
+        .clamp(_minimumHeroHeight, _heroHeight)
+        .toDouble();
 
     return SizedBox(
       height: sheetHeight,
@@ -117,7 +132,7 @@ class _MenuItemDetailsSheetState extends State<MenuItemDetailsSheet> {
             top: 0,
             left: 0,
             right: 0,
-            height: _heroHeight,
+            height: heroHeight,
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -139,7 +154,7 @@ class _MenuItemDetailsSheetState extends State<MenuItemDetailsSheet> {
           ),
           // Body sheet overlapping the photo.
           Positioned.fill(
-            top: _heroHeight - _bodyOverlap,
+            top: heroHeight - _bodyOverlap,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: colors.surface,

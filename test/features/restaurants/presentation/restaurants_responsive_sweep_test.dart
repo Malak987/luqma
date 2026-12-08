@@ -19,22 +19,11 @@ import 'package:luqma_app/features/home/domain/usecases/get_all_main_categories_
 import 'package:luqma_app/features/home/presentation/cubit/home_cubit.dart';
 import 'package:luqma_app/features/restaurants/presentation/pages/restaurants_tab.dart';
 
+import '../../../support/responsive_sweep.dart' show sweepScales, sweepSizes;
 import '../../catalog/support/cart_test_provider.dart';
 import '../../catalog/support/menu_fixtures.dart' as catalog;
 import '../../home/support/main_category_fixtures.dart';
 import '../../home/support/store_fixtures.dart';
-
-const sizes = <Size>[
-  Size(320, 640),
-  Size(360, 720),
-  Size(390, 780),
-  Size(430, 860),
-  Size(600, 1200),
-  Size(768, 1024),
-  Size(1024, 1366),
-  Size(800, 360),
-];
-const scales = <double>[0.8, 1.0, 1.3, 2.0];
 
 Widget app(Locale locale, double scale, Widget home) => MaterialApp(
       locale: locale,
@@ -51,8 +40,8 @@ Widget app(Locale locale, double scale, Widget home) => MaterialApp(
 
 void main() {
   for (final locale in const [Locale('ar'), Locale('en')]) {
-    for (final scale in scales) {
-      for (final size in sizes) {
+    for (final scale in sweepScales) {
+      for (final size in sweepSizes) {
         final label =
             '${locale.languageCode} ${size.width.toInt()}x${size.height.toInt()} x$scale';
         for (final failing in [false, true]) {

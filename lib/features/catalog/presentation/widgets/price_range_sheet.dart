@@ -36,7 +36,11 @@ class PriceRangeSheet extends StatefulWidget {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => PriceRangeSheet(initial: initial, ceiling: ceiling),
+      builder: (context) => Padding(
+        padding:
+            EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: PriceRangeSheet(initial: initial, ceiling: ceiling),
+      ),
     );
   }
 
@@ -350,6 +354,7 @@ class _SteppedTrack extends StatelessWidget {
               const SizedBox(height: AppSpacing.xs),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   for (var i = 0; i < stops.length; i++)
                     Flexible(
@@ -357,8 +362,7 @@ class _SteppedTrack extends StatelessWidget {
                         children: [
                           Text(
                             labelFor(stops[i]),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
                             style: theme.textTheme.labelMedium?.copyWith(
                               color: i == index
                                   ? (isDark ? colors.accent : colors.primary)
@@ -370,6 +374,7 @@ class _SteppedTrack extends StatelessWidget {
                           ),
                           Text(
                             currency,
+                            textAlign: TextAlign.center,
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: colors.mutedText.withValues(alpha: .8),
                               fontSize: 9,

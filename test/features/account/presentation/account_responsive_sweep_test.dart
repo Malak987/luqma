@@ -19,7 +19,7 @@ import 'package:luqma_app/features/authentication/password_reset/presentation/cu
 import 'package:luqma_app/features/authentication/presentation/cubit/auth_session_cubit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../cart/support/responsive_sweep.dart';
+import '../../../support/responsive_sweep.dart';
 
 final _profile = UserProfile(
   id: 'id',

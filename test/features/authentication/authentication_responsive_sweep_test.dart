@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:luqma_app/core/localization/app_localizations.dart';
 import 'package:luqma_app/features/authentication/email_verification/domain/entities/email_verification_result.dart';
 import 'package:luqma_app/features/authentication/email_verification/domain/repositories/email_verification_repository.dart';
 import 'package:luqma_app/features/authentication/email_verification/domain/usecases/confirm_email_use_case.dart';
@@ -94,6 +95,60 @@ void main() {
     ));
     await tester.pumpAndSettle();
   });
+
+  for (final locale in sweepLocales) {
+    for (final registering in [false, true]) {
+      testWidgets('email form with keyboard $locale registering=$registering',
+          (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final copy = AppLocalizations(locale).auth;
+        await tester.pumpWidget(sweepApp(
+          locale: locale,
+          scale: 2,
+          home: registering
+              ? BlocProvider<RegisterCubit>(
+                  create: (_) => RegisterCubit(
+                      registerUseCase: RegisterUseCase(_Register())),
+                  child: const RegisterPage(),
+                )
+              : BlocProvider<LoginCubit>(
+                  create: (_) =>
+                      LoginCubit(loginUseCase: LoginUseCase(_Login())),
+                  child: const LoginPage(),
+                ),
+        ));
+        await tester.pumpAndSettle();
+        for (final label in [
+          copy.continueWith,
+          copy.apple,
+          copy.appleLogin,
+          copy.facebook,
+          copy.facebookLogin,
+          copy.google,
+          copy.googleLogin,
+        ]) {
+          expect(find.text(label), findsNothing);
+          expect(find.byTooltip(label), findsNothing);
+        }
+
+        final email = find.widgetWithText(TextFormField, copy.email);
+        await tester.ensureVisible(email);
+        await tester.enterText(email, _email);
+        tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+        await tester.pumpAndSettle();
+        final submit = find.widgetWithText(
+            ElevatedButton, registering ? copy.createAccount : copy.login);
+        await tester.ensureVisible(submit);
+        await tester.pumpAndSettle();
+
+        expect(submit.hitTestable(), findsOneWidget);
+        expect(tester.getBottomRight(submit).dy, lessThanOrEqualTo(360));
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 }
 
 class _Login implements LoginRepository {

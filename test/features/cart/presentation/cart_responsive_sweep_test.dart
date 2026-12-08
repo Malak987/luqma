@@ -9,7 +9,7 @@ import 'package:luqma_app/features/orders/domain/order_repository.dart';
 import 'package:luqma_app/features/cart/presentation/cubit/cart_cubit.dart';
 
 import '../support/cart_fixtures.dart';
-import '../support/responsive_sweep.dart';
+import '../../../support/responsive_sweep.dart';
 
 void main() {
   final lines = <CartLine>[

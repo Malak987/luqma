@@ -3,20 +3,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:luqma_app/core/localization/app_localizations.dart';
 import 'package:luqma_app/core/theme/app_theme.dart';
 
-/// Surface sizes swept by the responsive tests: phones to tablets in portrait
-/// (height = width * 2, capped) plus a landscape phone.
+/// The portrait widths and short landscape sizes in the responsive matrix.
 const List<Size> sweepSizes = <Size>[
   Size(320, 640),
   Size(360, 720),
+  Size(375, 750),
   Size(390, 780),
+  Size(412, 824),
   Size(430, 860),
+  Size(480, 960),
   Size(600, 1024),
   Size(768, 1024),
   Size(1024, 1024),
+  Size(640, 320),
   Size(800, 360),
 ];
 
-const List<double> sweepScales = <double>[0.8, 1.0, 1.3, 2.0];
+const List<double> sweepScales = <double>[0.8, 1.0, 1.15, 1.3, 1.5, 2.0];
 const List<Locale> sweepLocales = <Locale>[Locale('ar'), Locale('en')];
 
 /// Wraps [home] in a localized MaterialApp with a text-scale override.
@@ -25,8 +28,9 @@ Widget sweepApp({
   required double scale,
   required Widget home,
   RouteFactory? onGenerateRoute,
+  Widget Function(Widget app)? wrap,
 }) {
-  return MaterialApp(
+  final app = MaterialApp(
     theme: AppTheme.light,
     locale: locale,
     localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -43,6 +47,7 @@ Widget sweepApp({
     ),
     home: home,
   );
+  return wrap?.call(app) ?? app;
 }
 
 /// Registers one testWidgets per (size, scale, locale) combination.

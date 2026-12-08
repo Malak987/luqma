@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:luqma_app/core/localization/app_localizations.dart';
 import 'package:luqma_app/features/shell/presentation/cubit/main_shell_state.dart';
@@ -50,6 +51,9 @@ void main() {
         }),
       ));
       await tester.pumpAndSettle();
+      final badge = tester.renderObject<RenderParagraph>(find.text('99+'));
+      expect(badge.textScaler.scale(9), closeTo(9 * scale, 0.01));
+      expect(badge.didExceedMaxLines, isFalse);
       expect(tester.takeException(), isNull, reason: 'selected=$selected');
     }
   });

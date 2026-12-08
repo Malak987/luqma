@@ -20,20 +20,10 @@ import 'package:luqma_app/features/catalog/presentation/pages/store_discovery_pa
 import 'package:luqma_app/features/catalog/presentation/pages/store_info_page.dart';
 import 'package:luqma_app/features/catalog/presentation/widgets/menu_item_details_sheet.dart';
 
+import '../../../support/responsive_sweep.dart' show sweepScales, sweepSizes;
 import '../support/cart_test_provider.dart';
 import '../support/menu_fixtures.dart';
 
-const sizes = <Size>[
-  Size(320, 640),
-  Size(360, 720),
-  Size(390, 780),
-  Size(430, 860),
-  Size(600, 1200),
-  Size(768, 1024),
-  Size(1024, 1366),
-  Size(800, 360),
-];
-const scales = <double>[0.8, 1.0, 1.3, 2.0];
 const locales = <Locale>[Locale('ar'), Locale('en')];
 
 Widget app(Locale locale, double scale, Widget home) => MaterialApp(
@@ -110,8 +100,8 @@ Widget withMenu(Widget child) {
 void sweep(
     String name, Future<void> Function(WidgetTester, Locale, double) body) {
   for (final locale in locales) {
-    for (final scale in scales) {
-      for (final size in sizes) {
+    for (final scale in sweepScales) {
+      for (final size in sweepSizes) {
         testWidgets(
             '$name ${locale.languageCode} ${size.width.toInt()}x${size.height.toInt()} x$scale',
             (tester) async {

@@ -11,19 +11,8 @@ import 'package:luqma_app/features/favorites/presentation/cubit/favorites_cubit.
 import 'package:luqma_app/features/favorites/presentation/cubit/favorites_state.dart';
 import 'package:luqma_app/features/favorites/presentation/pages/favorites_page.dart';
 
+import '../../../support/responsive_sweep.dart' show sweepScales, sweepSizes;
 import '../support/favorite_fixtures.dart';
-
-const sizes = <Size>[
-  Size(320, 640),
-  Size(360, 720),
-  Size(390, 780),
-  Size(430, 860),
-  Size(600, 1200),
-  Size(768, 1024),
-  Size(1024, 1366),
-  Size(800, 360),
-];
-const scales = <double>[0.8, 1.0, 1.3, 2.0];
 
 void main() {
   final items = [
@@ -47,8 +36,8 @@ void main() {
   };
   for (final entry in states.entries) {
     for (final locale in const [Locale('ar'), Locale('en')]) {
-      for (final scale in scales) {
-        for (final size in sizes) {
+      for (final scale in sweepScales) {
+        for (final size in sweepSizes) {
           testWidgets(
               'favorites ${entry.key} ${locale.languageCode} ${size.width.toInt()}x${size.height.toInt()} x$scale',
               (tester) async {

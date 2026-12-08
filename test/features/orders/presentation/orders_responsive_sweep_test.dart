@@ -11,7 +11,7 @@ import 'package:luqma_app/features/orders/presentation/order_tracking.dart';
 import 'package:luqma_app/features/orders/presentation/restaurant_review.dart';
 import 'package:luqma_app/features/orders/presentation/table_picker.dart';
 
-import '../../cart/support/responsive_sweep.dart';
+import '../../../support/responsive_sweep.dart';
 
 class _OrderRepository extends Fake implements OrderRepository {}
 
