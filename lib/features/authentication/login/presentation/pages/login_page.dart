@@ -16,7 +16,6 @@ import '../widgets/auth_footer.dart';
 import '../widgets/forgot_password_button.dart';
 import '../widgets/login_email_field.dart';
 import '../widgets/login_password_field.dart';
-import '../widgets/login_social_section.dart';
 import '../widgets/login_submit_button.dart';
 
 /// Owns only the form state and submit logic. Every visual block is its own
@@ -102,8 +101,6 @@ class _LoginPageState extends State<LoginPage> {
               ),
               const SizedBox(height: AppSpacing.xs),
               LoginSubmitButton(onPressed: _submit),
-              const SizedBox(height: AppSpacing.xxl),
-              const LoginSocialSection(),
               const SizedBox(height: AppSpacing.xxl),
               AuthFooter(
                 onRegister: () => AppRouter.pushNamed(
