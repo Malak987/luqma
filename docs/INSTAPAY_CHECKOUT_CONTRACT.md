@@ -104,9 +104,10 @@ open-link button.
 
 After the customer confirms, the app creates a pending order through checkout.
 Only a valid pending payment on the returned new order can open the bank link
-automatically. Luqma first copies the exact server total in EGP. The official
-link opens unchanged, once, on entry from checkout. If the clipboard or
-launch fails, the order details still show the total and a manual retry. A
+automatically. Luqma tries to copy the exact server total in EGP, then opens
+the unchanged official link once on entry from checkout. It prefers the
+installed app and falls back to an external browser when needed. The order
+details retain the exact amount and a manual open action. A
 payee without a link uses the manual transfer instructions. Reopening a
 receipt from order history never launches the bank app automatically.
 

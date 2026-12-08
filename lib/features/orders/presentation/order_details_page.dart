@@ -239,7 +239,7 @@ class _OrderDetailsPageState extends State<OrderDetailsPage>
                           },
                           builder: (context, value) {
                             final (payment, canPay, name, autoOpen) = value;
-                            if (payment == null || name == null || name.trim().isEmpty) {
+                            if (payment == null) {
                               return const SizedBox.shrink();
                             }
                             return Padding(

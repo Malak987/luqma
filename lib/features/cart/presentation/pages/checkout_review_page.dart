@@ -165,8 +165,7 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
               final addressAtSubmit = _submittedAddress;
               final tableAtSubmit = _table;
               final cartAtSubmit = _submittedCart;
-              final payingWithInstaPay =
-                  _instaPay != null && order.validInstaPayPayment != null;
+              final payingWithInstaPay = next.usesInstaPay;
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(content: Text(payingWithInstaPay
                     ? l.orders.instaPayOrderPlaced
@@ -384,9 +383,6 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
                           )),
                           const SizedBox(height: AppSpacing.sm),
                           CheckoutPaymentSection(
-                            storeName:
-                                (l.orders.ar ? store?.nameAr : store?.nameEn) ??
-                                    '',
                             destination: destination,
                             selected: instaPay,
                             onSelected: checkout.busy || !storeVerified

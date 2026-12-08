@@ -17,9 +17,14 @@ import '../../offers/domain/store_offer.dart';
 import '../../offers/domain/store_offers_repository.dart';
 
 class CheckoutState {
-  const CheckoutState(
-      {this.busy = false, this.order, this.failure, this.checkHistory = false});
-  final bool busy, checkHistory;
+  const CheckoutState({
+    this.busy = false,
+    this.order,
+    this.failure,
+    this.checkHistory = false,
+    this.usesInstaPay = false,
+  });
+  final bool busy, checkHistory, usesInstaPay;
   final CustomerOrder? order;
   final Failure? failure;
 }
@@ -175,7 +180,9 @@ class CheckoutCubit extends Cubit<CheckoutState> {
                 !isClosed && !cart.isClosed && cart.storeHint == storeId,
             onSending: () => sent = true);
       });
-      if (!isClosed) emit(CheckoutState(order: receipt));
+      if (!isClosed) {
+        emit(CheckoutState(order: receipt, usesInstaPay: instaPay != null));
+      }
     } catch (error) {
       if (isClosed) return;
       final failure = error is FailureException

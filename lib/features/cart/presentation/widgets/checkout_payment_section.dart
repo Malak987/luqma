@@ -7,14 +7,12 @@ import '../../../orders/presentation/tracking_surface.dart';
 
 class CheckoutPaymentSection extends StatelessWidget {
   const CheckoutPaymentSection({
-    required this.storeName,
     required this.destination,
     required this.selected,
     required this.onSelected,
     super.key,
   });
 
-  final String storeName;
   final InstaPayDestination? destination, selected;
   final ValueChanged<InstaPayDestination?>? onSelected;
 
@@ -41,12 +39,12 @@ class CheckoutPaymentSection extends StatelessWidget {
               children: [
                 ListTile(
                   title: Text(l10n.cart.payment),
-                  leading: const Icon(Icons.payments_outlined),
                 ),
                 ListTile(
                   key: const Key('checkout_payment_cash'),
                   selected: selected == null,
-                  leading: Icon(selected == null
+                  leading: const Icon(Icons.payments_outlined),
+                  trailing: Icon(selected == null
                       ? Icons.check_circle_outline
                       : Icons.radio_button_unchecked),
                   title: Text(copy.cash),
@@ -56,23 +54,25 @@ class CheckoutPaymentSection extends StatelessWidget {
                   ListTile(
                     key: const Key('checkout_payment_instapay'),
                     selected: selected == payee,
-                    leading: Icon(Icons.account_balance_wallet_outlined,
-                        color: colors.link),
+                    leading: const ExcludeSemantics(
+                      child: CircleAvatar(
+                        key: Key('checkout_instapay_mark'),
+                        radius: 17,
+                        backgroundColor: Color(0xff532884),
+                        foregroundColor: Colors.white,
+                        child: Padding(
+                          padding: EdgeInsets.all(5),
+                          child: FittedBox(
+                            child: Text('IP',
+                                style: TextStyle(fontWeight: FontWeight.w800)),
+                          ),
+                        ),
+                      ),
+                    ),
                     trailing: Icon(selected == payee
                         ? Icons.check_circle_outline
                         : Icons.radio_button_unchecked),
                     title: Text(copy.instaPay),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(storeName),
-                        if (payee.recipientName case final name?)
-                          Text(copy.instaPayRecipientName(name)),
-                        Text(copy.instaPayRecipient(payee.recipient)),
-                        if (selected == payee)
-                          Text(copy.instaPayTotalAfterOrder),
-                      ],
-                    ),
                     onTap: onSelected == null ? null : () => onSelected!(payee),
                   ),
                 if (selected != null && selected != payee)

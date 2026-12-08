@@ -16,7 +16,7 @@ class InstaPayPaymentPanel extends StatefulWidget {
     super.key,
   });
 
-  final String storeName;
+  final String? storeName;
   final InstaPayPayment payment;
   final bool canPay;
   final bool autoOpen;
@@ -68,19 +68,28 @@ class _InstaPayPaymentPanelState extends State<InstaPayPaymentPanel> {
           await Clipboard.setData(ClipboardData(text: payment.amountToCopy));
         } catch (_) {
           _message(copy.instaPayCopyFailed);
-          return;
         }
         if (!mounted || !_pending || payment != widget.payment || !_isCurrent) {
           return;
         }
       }
-      if (!await widget.launch(link, mode: LaunchMode.externalApplication)) {
+      if (await _launch(link, LaunchMode.externalNonBrowserApplication)) return;
+      if (!mounted || !_pending || payment != widget.payment || !_isCurrent) {
+        return;
+      }
+      if (!await _launch(link, LaunchMode.externalApplication)) {
         _message(copy.instaPayOpenFailed);
       }
-    } catch (_) {
-      _message(copy.instaPayOpenFailed);
     } finally {
       if (mounted) setState(() => _opening = false);
+    }
+  }
+
+  Future<bool> _launch(Uri link, LaunchMode mode) async {
+    try {
+      return await widget.launch(link, mode: mode);
+    } catch (_) {
+      return false;
     }
   }
 
@@ -96,7 +105,8 @@ class _InstaPayPaymentPanelState extends State<InstaPayPaymentPanel> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(copy.instaPay, style: Theme.of(context).textTheme.titleMedium),
-          Text(widget.storeName),
+          if (widget.storeName case final name? when name.trim().isNotEmpty)
+            Text(name),
           if (destination.recipientName case final name?)
             Text(copy.instaPayRecipientName(name)),
           Text(copy.instaPayRecipient(destination.recipient)),

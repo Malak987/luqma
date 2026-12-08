@@ -124,7 +124,7 @@ void main() {
 
       await tester.pumpWidget(paymentPanel(InstaPayStatus.pending));
       await tester.pumpAndSettle();
-      expect(events, ['125.50', (payee.link, LaunchMode.externalApplication)]);
+      expect(events, ['125.50', (payee.link, LaunchMode.externalNonBrowserApplication)]);
       expect(find.text(copy.instaPayPending), findsOneWidget);
       await tester.pumpWidget(paymentPanel(InstaPayStatus.pending));
       await tester.pumpAndSettle();
@@ -136,6 +136,53 @@ void main() {
       expect(events, hasLength(2));
     });
 
+    testWidgets('clipboard errors still allow the official link to open $locale',
+        (tester) async {
+      final modes = <LaunchMode>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          throw PlatformException(code: 'clipboard_unavailable');
+        }
+        return null;
+      });
+      addTearDown(() =>
+          messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+      await tester.pumpWidget(_localizedApp(
+        locale: locale,
+        scale: 1,
+        home: Scaffold(
+          body: InstaPayPaymentPanel(
+            storeName: null,
+            payment: InstaPayPayment(
+              storeId: _storeId,
+              destination: payee,
+              amountMinor: 12550,
+              status: InstaPayStatus.pending,
+            ),
+            canPay: true,
+            autoOpen: true,
+            launch: (uri, {mode = LaunchMode.platformDefault}) async {
+              expect(uri, payee.link);
+              modes.add(mode);
+              if (mode == LaunchMode.externalNonBrowserApplication) {
+                throw PlatformException(code: 'ACTIVITY_NOT_FOUND');
+              }
+              return true;
+            },
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(modes, [
+        LaunchMode.externalNonBrowserApplication,
+        LaunchMode.externalApplication,
+      ]);
+      expect(find.text(copy.instaPayPending), findsOneWidget);
+      expect(find.text(copy.instaPayVerified), findsNothing);
+    });
+
     testWidgets('returning to the order reads restaurant verification $locale',
         (tester) async {
       CustomerOrder order(InstaPayStatus paymentStatus, int orderStatus) =>
@@ -143,8 +190,6 @@ void main() {
             id: 'instapay-review-order',
             userId: 'test-customer',
             storeId: _storeId,
-            storeNameAr: storeName,
-            storeNameEn: storeName,
             orderType: 0,
             status: orderStatus,
             totalAmount: 125.50,
@@ -234,7 +279,7 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
 
-      expect(launches, [(payee.link, LaunchMode.externalApplication)]);
+      expect(launches, [(payee.link, LaunchMode.externalNonBrowserApplication)]);
       expect(find.text(copy.instaPayPending), findsOneWidget);
       expect(find.text(copy.instaPayVerified), findsNothing);
       expect(tester.takeException(), isNull);
@@ -272,7 +317,7 @@ void main() {
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
       }
-      expect(attempts, 2);
+      expect(attempts, 4);
     });
 
     testWidgets('manual payment copies the recipient without a link in $locale',
@@ -378,8 +423,11 @@ void main() {
           await tester.tap(choice.hitTestable());
           await tester.pumpAndSettle();
           expect(find.text(copy.instaPayRecipient(destination.recipient)),
-              findsOneWidget);
-          expect(find.text(copy.instaPayTotalAfterOrder), findsOneWidget);
+              findsNothing);
+          expect(find.byKey(const Key('checkout_instapay_mark')), findsOneWidget);
+          final cash = tester.widget<ListTile>(
+              find.byKey(const Key('checkout_payment_cash')));
+          expect((cash.leading as Icon).icon, Icons.payments_outlined);
           expect(find.byKey(_openLink), findsNothing);
           await tester.tap(find.widgetWithText(FilledButton, copy.submit));
           await tester.pumpAndSettle();

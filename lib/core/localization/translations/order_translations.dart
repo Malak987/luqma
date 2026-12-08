@@ -30,9 +30,6 @@ class OrderTranslations {
   String get instaPayUnavailable => ar
       ? 'بيانات إنستاباي للمحل اتغيّرت. راجع طريقة الدفع قبل التأكيد.'
       : 'The store’s InstaPay details changed. Review the payment method before confirming.';
-  String get instaPayTotalAfterOrder => ar
-      ? 'الإجمالي النهائي وتعليمات التحويل هيظهروا بعد تسجيل الطلب.'
-      : 'The final total and transfer instructions appear after the order is placed.';
   String get instaPayConfirmTitle =>
       ar ? 'إرسال الطلب والدفع بإنستاباي؟' : 'Place order and pay with InstaPay?';
   String instaPayConfirmMessage({required bool opensLink}) => opensLink
