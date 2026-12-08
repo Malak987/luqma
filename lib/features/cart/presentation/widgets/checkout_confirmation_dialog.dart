@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/localization/app_localizations.dart';
+import '../../../../core/payments/insta_pay_destination.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 
 class CheckoutConfirmationDialog extends StatelessWidget {
-  const CheckoutConfirmationDialog({super.key});
+  const CheckoutConfirmationDialog({this.instaPay, super.key});
+
+  final InstaPayDestination? instaPay;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final destination = instaPay;
     final theme = Theme.of(context);
     final colors = theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
     return Dialog(
@@ -36,7 +40,7 @@ class CheckoutConfirmationDialog extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.md),
             Text(
-              l.orders.confirmSendTitle,
+              destination == null ? l.orders.confirmSendTitle : l.orders.instaPayConfirmTitle,
               textAlign: TextAlign.center,
               style: theme.textTheme.titleLarge?.copyWith(
                 color: colors.headingText, fontWeight: FontWeight.w800,
@@ -44,7 +48,9 @@ class CheckoutConfirmationDialog extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              l.orders.confirmSendMessage,
+              destination == null
+                  ? l.orders.confirmSendMessage
+                  : l.orders.instaPayConfirmMessage(opensLink: destination.link != null),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(color: colors.mutedText),
             ),
@@ -58,7 +64,8 @@ class CheckoutConfirmationDialog extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               ),
               onPressed: () => Navigator.of(context).pop(true),
-              child: Text(l.orders.submit, textAlign: TextAlign.center),
+              child: Text(destination == null ? l.orders.submit : l.orders.instaPayContinue,
+                  textAlign: TextAlign.center),
             ),
             const SizedBox(height: AppSpacing.xs),
             TextButton(

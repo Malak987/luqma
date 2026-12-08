@@ -56,7 +56,9 @@ class CheckoutPaymentSection extends StatelessWidget {
                   ListTile(
                     key: const Key('checkout_payment_instapay'),
                     selected: selected == payee,
-                    leading: Icon(selected == payee
+                    leading: Icon(Icons.account_balance_wallet_outlined,
+                        color: colors.link),
+                    trailing: Icon(selected == payee
                         ? Icons.check_circle_outline
                         : Icons.radio_button_unchecked),
                     title: Text(copy.instaPay),

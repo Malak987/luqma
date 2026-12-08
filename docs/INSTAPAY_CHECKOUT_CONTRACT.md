@@ -25,7 +25,8 @@ checkout; hiding a button does not enforce an order policy on the server.
 Cash is the default option. The user can copy a valid InstaPay mobile number
 and transfer manually without an external link. For an IPA-only destination,
 configure an official link; otherwise the customer needs the recipient already
-saved as a favorite to send by IPA. `instaPayName` is an optional display name.
+saved as a favorite to send by IPA. `instaPayName` can hold an optional display
+name. If it contains an InstaPay IPA, that address must match the link.
 If a link is supplied, the client accepts the HTTPS
 `ipn.eg/S/<handle>/instapay/<token>` format only, without credentials, a query,
 or a fragment. An explicit IPA must agree with the link's recipient. A
@@ -98,6 +99,30 @@ verified. The app opens the published link unchanged and offers a separate copy
 button on the server-confirmed payment total rather than guessing `?amount=`.
 For manual transfers the confirmed recipient can be copied, but there is no
 open-link button.
+
+## Opening InstaPay and returning to Luqma
+
+After the customer confirms, the app creates a pending order through checkout.
+Only a valid pending payment on the returned new order can open the bank link
+automatically. Luqma first copies the exact server total in EGP. The official
+link opens unchanged, once, on entry from checkout. If the clipboard or
+launch fails, the order details still show the total and a manual retry. A
+payee without a link uses the manual transfer instructions. Reopening a
+receipt from order history never launches the bank app automatically.
+
+On return, Luqma refreshes the open order using GetMyOrders. A return or
+launch leaves the payment pending unless the server returns a new payment
+status. A payment action is available only while the order is new and its
+payment is pending. InstaPay controls its own recipient notifications. The
+Luqma dashboard verifies the transfer against the restaurant's received funds.
+
+The dashboard should display fulfillment and payment statuses independently,
+show the expected amount and recipient for each order, and require current
+store ownership and payment verification before confirmation. A merchant
+confirms receipt only after matching the actual transfer and recording a
+unique transfer reference. Verification and order confirmation must be checked
+on the server, with repeated actions handled idempotently. Show the same
+instaPayPayment object in GetMyOrders so the customer sees the result.
 
 ## Testing and rollout
 

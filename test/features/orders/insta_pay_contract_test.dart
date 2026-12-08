@@ -140,6 +140,21 @@ void main() {
         isNull);
   });
 
+  test('checks an InstaPay IPA supplied in the store name field', () {
+    final fields = {
+      'instaPayNumber': _recipientNumber,
+      'instaPayPaymentLink': _developmentLink,
+      'instaPayName': 'test_diner@instapay',
+    };
+    final valid = _store(fields: fields).instaPay;
+    expect(valid?.recipient, 'test_diner@instapay');
+    expect(valid?.recipientName, isNull);
+    expect(
+      _store(fields: {...fields, 'instaPayName': 'fake_diner@instapay'}).instaPay,
+      isNull,
+    );
+  });
+
   test('store fields enable manual InstaPay without inventing a payment link',
       () {
     final restaurant = _store(fields: {

@@ -19,13 +19,22 @@ class InstaPayDestination extends Equatable {
   }) {
     final requestedRecipient = _normalizeRecipient(recipient);
     final trimmedName = recipientName?.trim();
-    final name =
-        trimmedName == null || trimmedName.isEmpty ? null : trimmedName;
+    final nameAsIpa = trimmedName?.toLowerCase();
+    final usesIpaForName = nameAsIpa?.endsWith('@instapay') == true;
+    final configuredIpa = usesIpaForName ? _normalizeRecipient(nameAsIpa) : null;
+    if ((usesIpaForName && configuredIpa == null) ||
+        (configuredIpa != null &&
+            requestedRecipient?.contains('@') == true &&
+            requestedRecipient != configuredIpa)) {
+      return null;
+    }
+    final name = usesIpaForName || trimmedName == null || trimmedName.isEmpty
+        ? null
+        : trimmedName;
     final url = value?.trim() ?? '';
     if (url.isEmpty) {
-      return requestedRecipient == null
-          ? null
-          : InstaPayDestination._(null, requestedRecipient, name);
+      final account = requestedRecipient ?? configuredIpa;
+      return account == null ? null : InstaPayDestination._(null, account, name);
     }
     final uri = Uri.tryParse(url);
     if (uri == null ||
@@ -44,7 +53,8 @@ class InstaPayDestination extends Equatable {
       return null;
     }
     final account = '${segments[1].toLowerCase()}@instapay';
-    if (recipient?.contains('@') == true && requestedRecipient != account) {
+    if ((recipient?.contains('@') == true && requestedRecipient != account) ||
+        (configuredIpa != null && configuredIpa != account)) {
       return null;
     }
     return InstaPayDestination._(uri, account, name);

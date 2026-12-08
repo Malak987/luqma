@@ -11,6 +11,7 @@ class InstaPayPaymentPanel extends StatefulWidget {
     required this.storeName,
     required this.payment,
     required this.canPay,
+    this.autoOpen = false,
     this.launch = launchUrl,
     super.key,
   });
@@ -18,6 +19,7 @@ class InstaPayPaymentPanel extends StatefulWidget {
   final String storeName;
   final InstaPayPayment payment;
   final bool canPay;
+  final bool autoOpen;
   final Future<bool> Function(Uri, {LaunchMode mode}) launch;
 
   @override
@@ -29,6 +31,15 @@ class _InstaPayPaymentPanelState extends State<InstaPayPaymentPanel> {
 
   bool get _pending =>
       widget.canPay && widget.payment.status == InstaPayStatus.pending;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.autoOpen) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.autoOpen) _open(copyAmount: true);
+    });
+  }
 
   void _message(String text) {
     if (!mounted) return;
@@ -45,12 +56,24 @@ class _InstaPayPaymentPanelState extends State<InstaPayPaymentPanel> {
     }
   }
 
-  Future<void> _open() async {
-    final link = widget.payment.destination.link;
-    if (_opening || !_pending || link == null) return;
+  Future<void> _open({bool copyAmount = false}) async {
+    final payment = widget.payment;
+    final link = payment.destination.link;
+    if (_opening || !_pending || link == null || !_isCurrent) return;
     final copy = AppLocalizations.of(context).orders;
     setState(() => _opening = true);
     try {
+      if (copyAmount) {
+        try {
+          await Clipboard.setData(ClipboardData(text: payment.amountToCopy));
+        } catch (_) {
+          _message(copy.instaPayCopyFailed);
+          return;
+        }
+        if (!mounted || !_pending || payment != widget.payment || !_isCurrent) {
+          return;
+        }
+      }
       if (!await widget.launch(link, mode: LaunchMode.externalApplication)) {
         _message(copy.instaPayOpenFailed);
       }
@@ -60,6 +83,8 @@ class _InstaPayPaymentPanelState extends State<InstaPayPaymentPanel> {
       if (mounted) setState(() => _opening = false);
     }
   }
+
+  bool get _isCurrent => ModalRoute.of(context)?.isCurrent != false;
 
   @override
   Widget build(BuildContext context) {

@@ -72,13 +72,13 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
     super.dispose();
   }
 
-  Future<bool> _confirmSend() async {
+  Future<bool> _confirmSend(InstaPayDestination? instaPay) async {
     if (_confirming) return false;
     _confirming = true;
     try {
       return await showDialog<bool>(
             context: context,
-            builder: (_) => const CheckoutConfirmationDialog(),
+            builder: (_) => CheckoutConfirmationDialog(instaPay: instaPay),
           ) ??
           false;
     } finally {
@@ -165,12 +165,17 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
               final addressAtSubmit = _submittedAddress;
               final tableAtSubmit = _table;
               final cartAtSubmit = _submittedCart;
+              final payingWithInstaPay =
+                  _instaPay != null && order.validInstaPayPayment != null;
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(l.orders.success)),
+                SnackBar(content: Text(payingWithInstaPay
+                    ? l.orders.instaPayOrderPlaced
+                    : l.orders.success)),
               );
               Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
                 builder: (_) => OrderDetailsPage(order,
                     confirmed: true,
+                    openInstaPayOnArrival: payingWithInstaPay,
                     requestedAddress: addressAtSubmit,
                     selectedTable: tableAtSubmit,
                     reviewedCart: cartAtSubmit),
@@ -218,7 +223,8 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
                                                     dineIn ? _table : null;
                                                 final notes = _notes.text;
                                                 final quoted = _quote;
-                                                if (!await _confirmSend() ||
+                                                if (!await _confirmSend(
+                                                        instaPay) ||
                                                     !mounted ||
                                                     cubit.isClosed ||
                                                     cartCubit.isClosed ||

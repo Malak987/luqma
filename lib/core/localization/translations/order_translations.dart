@@ -31,8 +31,22 @@ class OrderTranslations {
       ? 'بيانات إنستاباي للمحل اتغيّرت. راجع طريقة الدفع قبل التأكيد.'
       : 'The store’s InstaPay details changed. Review the payment method before confirming.';
   String get instaPayTotalAfterOrder => ar
-      ? 'الإجمالي النهائي وتعليمات التحويل هيظهروا بعد تأكيد الطلب من السيرفر.'
-      : 'The final total and transfer instructions appear after the server confirms the order.';
+      ? 'الإجمالي النهائي وتعليمات التحويل هيظهروا بعد تسجيل الطلب.'
+      : 'The final total and transfer instructions appear after the order is placed.';
+  String get instaPayConfirmTitle =>
+      ar ? 'إرسال الطلب والدفع بإنستاباي؟' : 'Place order and pay with InstaPay?';
+  String instaPayConfirmMessage({required bool opensLink}) => opensLink
+      ? ar
+          ? 'هنسجّل الطلب في انتظار الدفع، وننسخ المبلغ النهائي، ونفتح رابط إنستاباي. اتأكد من المستلم قبل التحويل. المطعم هيأكد الطلب بعد التحقق من الدفع.'
+          : 'We’ll place the order pending payment, copy the final amount and open InstaPay. Check the recipient before transferring. The restaurant will confirm the order after verifying payment.'
+      : ar
+          ? 'هنسجّل الطلب في انتظار الدفع ونعرض المبلغ النهائي وبيانات التحويل. المطعم هيأكد الطلب بعد التحقق من الدفع.'
+          : 'We’ll place the order pending payment and show the final amount and transfer details. The restaurant will confirm the order after verifying payment.';
+  String get instaPayContinue =>
+      ar ? 'متابعة للدفع' : 'Continue to payment';
+  String get instaPayOrderPlaced => ar
+      ? 'تم تسجيل طلبك في انتظار الدفع.'
+      : 'Order placed. Payment is pending.';
   String get instaPayUnconfirmed => ar
       ? 'السيرفر ما أكدش بيانات دفع إنستاباي. ما تحولش أي مبلغ وراجع طلباتك قبل إعادة الطلب.'
       : 'The server did not confirm InstaPay details. Do not transfer money; check your orders before trying again.';

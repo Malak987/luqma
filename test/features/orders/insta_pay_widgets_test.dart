@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:luqma_app/core/di/service_locator.dart';
 import 'package:luqma_app/core/localization/app_localizations.dart';
 import 'package:luqma_app/core/payments/insta_pay_destination.dart';
 import 'package:luqma_app/core/theme/app_theme.dart';
@@ -16,10 +17,12 @@ import 'package:luqma_app/features/catalog/domain/entities/store.dart';
 import 'package:luqma_app/features/catalog/domain/repositories/store_details_repository.dart';
 import 'package:luqma_app/features/catalog/domain/usecases/ensure_store_open_use_case.dart';
 import 'package:luqma_app/features/catalog/domain/usecases/get_store_details_use_case.dart';
+import 'package:luqma_app/features/orders/domain/customer_order.dart';
 import 'package:luqma_app/features/orders/domain/insta_pay_payment.dart';
 import 'package:luqma_app/features/orders/domain/order_repository.dart';
 import 'package:luqma_app/features/orders/presentation/insta_pay_payment_panel.dart';
 import 'package:luqma_app/features/orders/presentation/order_cubits.dart';
+import 'package:luqma_app/features/orders/presentation/order_details_page.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../cart/support/cart_fixtures.dart';
@@ -49,7 +52,16 @@ Widget _localizedApp({
       home: home,
     );
 
-class _Orders extends Fake implements OrderRepository {}
+class _Orders extends Fake implements OrderRepository {
+  CustomerOrder? current;
+  int reads = 0;
+
+  @override
+  Future<OrdersPage> myOrders({required int pageNumber, int? status}) async {
+    reads++;
+    return OrdersPage([if (current case final order?) order], pageNumber, false);
+  }
+}
 
 class _Tables extends Fake implements GetStoreTablesUseCase {}
 
@@ -74,6 +86,96 @@ void main() {
         recipient: _recipientNumber, recipientName: 'Test recipient')!;
     final storeName =
         locale.languageCode == 'ar' ? 'مطعم تجريبي' : 'Test Diner';
+
+    testWidgets('new order copies its exact total and opens InstaPay once $locale',
+        (tester) async {
+      final events = <Object?>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          events.add(call.arguments['text']);
+        }
+        return null;
+      });
+      addTearDown(() =>
+          messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+      Widget paymentPanel(InstaPayStatus status) => _localizedApp(
+            locale: locale,
+            scale: 1,
+            home: Scaffold(
+              body: InstaPayPaymentPanel(
+                storeName: storeName,
+                payment: InstaPayPayment(
+                  storeId: _storeId,
+                  destination: payee,
+                  amountMinor: 12550,
+                  status: status,
+                ),
+                canPay: true,
+                autoOpen: true,
+                launch: (uri, {mode = LaunchMode.platformDefault}) async {
+                  events.add((uri, mode));
+                  return true;
+                },
+              ),
+            ),
+          );
+
+      await tester.pumpWidget(paymentPanel(InstaPayStatus.pending));
+      await tester.pumpAndSettle();
+      expect(events, ['125.50', (payee.link, LaunchMode.externalApplication)]);
+      expect(find.text(copy.instaPayPending), findsOneWidget);
+      await tester.pumpWidget(paymentPanel(InstaPayStatus.pending));
+      await tester.pumpAndSettle();
+      expect(events, hasLength(2));
+      await tester.pumpWidget(paymentPanel(InstaPayStatus.verified));
+      await tester.pumpAndSettle();
+      expect(find.text(copy.instaPayVerified), findsOneWidget);
+      expect(find.byKey(_openLink), findsNothing);
+      expect(events, hasLength(2));
+    });
+
+    testWidgets('returning to the order reads restaurant verification $locale',
+        (tester) async {
+      CustomerOrder order(InstaPayStatus paymentStatus, int orderStatus) =>
+          CustomerOrder(
+            id: 'instapay-review-order',
+            userId: 'test-customer',
+            storeId: _storeId,
+            storeNameAr: storeName,
+            storeNameEn: storeName,
+            orderType: 0,
+            status: orderStatus,
+            totalAmount: 125.50,
+            instaPayPayment: InstaPayPayment(
+              storeId: _storeId,
+              destination: payee,
+              amountMinor: 12550,
+              status: paymentStatus,
+            ),
+            items: const [],
+          );
+      final orders = _Orders()..current = order(InstaPayStatus.verified, 1);
+      sl.registerSingleton(GetMyOrdersUseCase(orders));
+      addTearDown(() => sl.unregister<GetMyOrdersUseCase>());
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(_localizedApp(
+        locale: locale,
+        scale: 1,
+        home: OrderDetailsPage(order(InstaPayStatus.pending, 0)),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text(copy.instaPayPending), findsOneWidget);
+      expect(orders.reads, 0);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(orders.reads, 1);
+      expect(find.text(copy.instaPayVerified), findsOneWidget);
+      expect(find.byKey(_openLink), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
 
     testWidgets(
         'copies the exact amount and remains pending after returning $locale',
@@ -121,8 +223,12 @@ void main() {
       await tester.tap(find.byKey(_copyAmount).hitTestable());
       await tester.pumpAndSettle();
       expect(clipboard, '125.50');
+      // On a short viewport the copy confirmation can cover the lower button.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.byKey(_openLink));
+      await tester.pump();
       await tester.tap(find.byKey(_openLink).hitTestable());
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -274,6 +380,20 @@ void main() {
           expect(find.text(copy.instaPayRecipient(destination.recipient)),
               findsOneWidget);
           expect(find.text(copy.instaPayTotalAfterOrder), findsOneWidget);
+          expect(find.byKey(_openLink), findsNothing);
+          await tester.tap(find.widgetWithText(FilledButton, copy.submit));
+          await tester.pumpAndSettle();
+          expect(find.text(copy.instaPayConfirmTitle), findsOneWidget);
+          expect(
+              find.text(copy.instaPayConfirmMessage(
+                  opensLink: destination.link != null)),
+              findsOneWidget);
+          expect(find.text(copy.instaPayContinue), findsOneWidget);
+          final cancel = find.byKey(const Key('checkout_send_cancel'));
+          await tester.ensureVisible(cancel);
+          await tester.pumpAndSettle();
+          await tester.tap(cancel.hitTestable());
+          await tester.pumpAndSettle();
           expect(find.byKey(_openLink), findsNothing);
         } else {
           await tester.scrollUntilVisible(find.text(copy.cash), 220,

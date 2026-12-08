@@ -33,9 +33,10 @@ import '../../address/domain/usecases/get_my_addresses_use_case.dart';
 import '../domain/customer_order.dart';
 
 class OrderDetailsPage extends StatefulWidget {
-  const OrderDetailsPage(this.order, {this.confirmed = false, this.requestedAddress, this.selectedTable, this.reviewedCart, super.key});
+  const OrderDetailsPage(this.order, {this.confirmed = false, this.openInstaPayOnArrival = false, this.requestedAddress, this.selectedTable, this.reviewedCart, super.key});
   final CustomerOrder order;
   final bool confirmed;
+  final bool openInstaPayOnArrival;
   final Address? requestedAddress;
   final RestaurantTable? selectedTable;
   final Cart? reviewedCart;
@@ -44,7 +45,8 @@ class OrderDetailsPage extends StatefulWidget {
   State<OrderDetailsPage> createState() => _OrderDetailsPageState();
 }
 
-class _OrderDetailsPageState extends State<OrderDetailsPage> {
+class _OrderDetailsPageState extends State<OrderDetailsPage>
+    with WidgetsBindingObserver {
   late final _tracking = OrderTrackingCubit(() => sl<GetMyOrdersUseCase>(), widget.order);
   CustomerOrder get order => _tracking.state.order;
   late final Future<Store?> _store = _loadStore();
@@ -107,6 +109,7 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_loadImages());
     if (order.status != 5 && order.status != 6) {
       _timer = Timer.periodic(const Duration(seconds: 10), (_) => _refreshIfVisible());
@@ -126,7 +129,16 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        order.validInstaPayPayment?.status == InstaPayStatus.pending) {
+      _refreshIfVisible();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(_pushUpdates?.cancel());
     _timer?.cancel();
     _catalogImages.dispose();
@@ -210,7 +222,7 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
                         _StoreBanner(order: widget.order, store: _store),
                         const SizedBox(height: 10),
                         BlocSelector<OrderTrackingCubit, OrderTrackingSnapshot,
-                            (InstaPayPayment?, bool, String?)>(
+                            (InstaPayPayment?, bool, String?, bool)>(
                           selector: (state) {
                             final receipt = state.order;
                             final status = receipt.status;
@@ -218,11 +230,15 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
                                 widget.order.storeId?.toLowerCase();
                             final name = ar ? receipt.storeNameAr ?? receipt.storeNameEn :
                                 receipt.storeNameEn ?? receipt.storeNameAr;
-                            return (sameStore ? receipt.validInstaPayPayment : null,
-                                status != null && status >= 0 && status < 5, name);
+                            return (
+                              sameStore ? receipt.validInstaPayPayment : null,
+                              status == 0,
+                              name,
+                              widget.openInstaPayOnArrival && state.refreshCount == 0,
+                            );
                           },
                           builder: (context, value) {
-                            final (payment, canPay, name) = value;
+                            final (payment, canPay, name, autoOpen) = value;
                             if (payment == null || name == null || name.trim().isEmpty) {
                               return const SizedBox.shrink();
                             }
@@ -232,6 +248,7 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
                                 storeName: name,
                                 payment: payment,
                                 canPay: canPay,
+                                autoOpen: autoOpen,
                               ),
                             );
                           },
