@@ -49,6 +49,18 @@ void main() {
     expect(find.text('Username or email'), findsNothing);
   });
 
+  testWidgets('shows no social sign-in controls', (tester) async {
+    await pump(tester);
+
+    expect(find.text('Or continue with'), findsNothing);
+    expect(find.textContaining('Google'), findsNothing);
+    expect(find.textContaining('Facebook'), findsNothing);
+    expect(find.textContaining('Apple'), findsNothing);
+    expect(find.byType(Tooltip), findsOneWidget); // password visibility only
+    expect(find.text('Email'), findsOneWidget);
+    expect(find.text('Forgot password?'), findsOneWidget);
+  });
+
   testWidgets('rejects a username that is not an email', (tester) async {
     final repository = await pump(tester);
 

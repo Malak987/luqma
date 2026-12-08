@@ -125,123 +125,125 @@ class _EditProfilePageState extends State<EditProfilePage> {
           foregroundColor: colors.onPrimary,
         ),
         body: AppContentWidth(
-          maxWidth: AppSizes.formContentMaxWidth,
-          child: SafeArea(
-            child: BlocBuilder<ProfileCubit, ProfileState>(
-              builder: (context, state) {
-                final copy = l10n.account;
-                if (state.hasLoadFailure) {
-                  return _CenteredFeedback(
-                    icon: Icons.cloud_off_outlined,
-                    message: copy.profileLoadFailed,
-                    action: AppButton(
-                      text: copy.retry,
-                      onPressed: context.read<ProfileCubit>().load,
+            maxWidth: AppSizes.formContentMaxWidth,
+            child: SafeArea(
+              child: BlocBuilder<ProfileCubit, ProfileState>(
+                builder: (context, state) {
+                  final copy = l10n.account;
+                  if (state.hasLoadFailure) {
+                    return _CenteredFeedback(
+                      icon: Icons.cloud_off_outlined,
+                      message: copy.profileLoadFailed,
+                      action: AppButton(
+                        text: copy.retry,
+                        onPressed: context.read<ProfileCubit>().load,
+                      ),
+                    );
+                  }
+
+                  final profile = state.profile;
+                  if (profile == null) {
+                    return _CenteredFeedback(
+                      icon: Icons.person_outline,
+                      message: copy.profileLoading,
+                      loading: true,
+                    );
+                  }
+
+                  // Seed the form the first time a profile arrives.
+                  if (_seeded?.id != profile.id) {
+                    _seed(profile);
+                  }
+
+                  return SingleChildScrollView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          _ReadOnlyAccountFacts(profile: profile),
+                          const SizedBox(height: AppSpacing.lg),
+                          AppTextField(
+                            controller: _nameController,
+                            hintText: copy.name,
+                            semanticLabel: copy.nameLabel,
+                            keyboardType: TextInputType.name,
+                            textInputAction: TextInputAction.next,
+                            focusNode: _nameFocusNode,
+                            // `userName` holds a display name, and the backend
+                            // stores spaces without complaint (verified live). The
+                            // shared username pattern rejects spaces, so only
+                            // presence is checked here.
+                            validator: (value) => l10n.validationMessage(
+                                Validators.requiredText(value)),
+                            onSubmitted: (_) => _phoneFocusNode.requestFocus(),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          // Read-only on purpose: the backend reports success while
+                          // discarding a changed address, so an editable field here
+                          // would promise something it cannot deliver.
+                          AppTextField(
+                            controller: _emailController,
+                            hintText: copy.email,
+                            semanticLabel: copy.emailLabel,
+                            keyboardType: TextInputType.emailAddress,
+                            readOnly: true,
+                            enabled: false,
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            copy.emailChangeHint,
+                            style: theme.textTheme.bodySmall
+                                ?.copyWith(color: colors.mutedText),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          AppTextField(
+                            controller: _phoneController,
+                            hintText: copy.phone,
+                            semanticLabel: copy.phone,
+                            keyboardType: TextInputType.phone,
+                            textInputAction: TextInputAction.next,
+                            focusNode: _phoneFocusNode,
+                            validator: (value) => l10n.validationMessage(
+                                Validators.phoneNumber(value)),
+                            onSubmitted: (_) =>
+                                _addressFocusNode.requestFocus(),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          AppTextField(
+                            controller: _addressController,
+                            hintText: copy.address,
+                            semanticLabel: copy.address,
+                            keyboardType: TextInputType.streetAddress,
+                            textInputAction: TextInputAction.done,
+                            focusNode: _addressFocusNode,
+                            maxLines: 3,
+                            minLines: 1,
+                            validator: (value) => l10n.validationMessage(
+                                Validators.requiredText(value)),
+                            onSubmitted: (_) => _submit(),
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
+                          AppButton(
+                            key: kEditProfileSubmitKey,
+                            text: state.isSaving ? copy.saving : copy.save,
+                            width: double.infinity,
+                            loading: state.isSaving,
+                            enabled: !state.isSaving,
+                            semanticLabel:
+                                state.isSaving ? copy.saving : copy.save,
+                            onPressed: _submit,
+                          ),
+                        ],
+                      ),
                     ),
                   );
-                }
-
-                final profile = state.profile;
-                if (profile == null) {
-                  return _CenteredFeedback(
-                    icon: Icons.person_outline,
-                    message: copy.profileLoading,
-                    loading: true,
-                  );
-                }
-
-                // Seed the form the first time a profile arrives.
-                if (_seeded?.id != profile.id) {
-                  _seed(profile);
-                }
-
-                return SingleChildScrollView(
-                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        _ReadOnlyAccountFacts(profile: profile),
-                        const SizedBox(height: AppSpacing.lg),
-                        AppTextField(
-                          controller: _nameController,
-                          hintText: copy.name,
-                          semanticLabel: copy.nameLabel,
-                          keyboardType: TextInputType.name,
-                          textInputAction: TextInputAction.next,
-                          focusNode: _nameFocusNode,
-                          // `userName` holds a display name, and the backend
-                          // stores spaces without complaint (verified live). The
-                          // shared username pattern rejects spaces, so only
-                          // presence is checked here.
-                          validator: (value) => l10n
-                              .validationMessage(Validators.requiredText(value)),
-                          onSubmitted: (_) => _phoneFocusNode.requestFocus(),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        // Read-only on purpose: the backend reports success while
-                        // discarding a changed address, so an editable field here
-                        // would promise something it cannot deliver.
-                        AppTextField(
-                          controller: _emailController,
-                          hintText: copy.email,
-                          semanticLabel: copy.emailLabel,
-                          keyboardType: TextInputType.emailAddress,
-                          readOnly: true,
-                          enabled: false,
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          copy.emailChangeHint,
-                          style: theme.textTheme.bodySmall
-                              ?.copyWith(color: colors.mutedText),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        AppTextField(
-                          controller: _phoneController,
-                          hintText: copy.phone,
-                          semanticLabel: copy.phone,
-                          keyboardType: TextInputType.phone,
-                          textInputAction: TextInputAction.next,
-                          focusNode: _phoneFocusNode,
-                          validator: (value) => l10n
-                              .validationMessage(Validators.phoneNumber(value)),
-                          onSubmitted: (_) => _addressFocusNode.requestFocus(),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        AppTextField(
-                          controller: _addressController,
-                          hintText: copy.address,
-                          semanticLabel: copy.address,
-                          keyboardType: TextInputType.streetAddress,
-                          textInputAction: TextInputAction.done,
-                          focusNode: _addressFocusNode,
-                          maxLines: 3,
-                          minLines: 1,
-                          validator: (value) => l10n
-                              .validationMessage(Validators.requiredText(value)),
-                          onSubmitted: (_) => _submit(),
-                        ),
-                        const SizedBox(height: AppSpacing.lg),
-                        AppButton(
-                          key: kEditProfileSubmitKey,
-                          text: state.isSaving ? copy.saving : copy.save,
-                          width: double.infinity,
-                          loading: state.isSaving,
-                          enabled: !state.isSaving,
-                          semanticLabel: state.isSaving ? copy.saving : copy.save,
-                          onPressed: _submit,
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          )
-        ),
+                },
+              ),
+            )),
       ),
     );
   }
@@ -360,23 +362,30 @@ class _FactRow extends StatelessWidget {
     final theme = Theme.of(context);
     final colors =
         theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
-    return Row(
-      children: <Widget>[
-        Icon(icon, size: 18, color: colors.mutedText),
-        const SizedBox(width: AppSpacing.sm),
-        Text(label, style: theme.textTheme.bodySmall),
-        const SizedBox(width: AppSpacing.xs),
-        Expanded(
-          child: Text(
-            value,
-            textAlign: TextAlign.end,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colors.mutedText,
-              fontWeight: FontWeight.w600,
+    // The label keeps its natural width but may never take more than half
+    // the row, so long translations or large text wrap instead of overflowing.
+    return LayoutBuilder(
+      builder: (context, constraints) => Row(
+        children: <Widget>[
+          Icon(icon, size: 18, color: colors.mutedText),
+          const SizedBox(width: AppSpacing.sm),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: constraints.maxWidth / 2),
+            child: Text(label, style: theme.textTheme.bodySmall),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.mutedText,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

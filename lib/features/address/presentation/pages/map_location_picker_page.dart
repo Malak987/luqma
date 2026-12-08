@@ -200,7 +200,8 @@ class _MapLocationPickerViewState extends State<_MapLocationPickerView> {
     }
   }
 
-  Future<void> _moveCamera(LocationCoordinates coords, {bool preserveZoom = false}) async {
+  Future<void> _moveCamera(LocationCoordinates coords,
+      {bool preserveZoom = false}) async {
     final controller = _liveController;
     if (controller == null) return;
     if (!mounted) return;
@@ -321,253 +322,268 @@ class _MapLocationPickerViewState extends State<_MapLocationPickerView> {
             body: LayoutBuilder(builder: (context, constraints) {
               final compact = constraints.maxHeight < 480 ||
                   constraints.maxWidth < AppSizes.compactWidth;
+              // Short landscape bodies keep the header copy to one line so the
+              // map and the confirmation panel still fit at large text.
+              final veryShort = constraints.maxHeight < 360;
               return Column(
-              children: [
-                // Instructions
-                Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: compact ? AppSpacing.xxs : AppSpacing.sm,
-                  ),
-                  child: Text(
-                    l10n.mapPickerInstructions,
-                    key: const Key('map_picker_instructions'),
-                    textAlign: TextAlign.center,
-                    maxLines: compact ? 2 : 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: colors.mutedText,
-                        ),
-                  ),
-                ),
-                // Subtle fallback indicator
-                if (state.isFallback && state.isReady)
+                children: [
+                  // Instructions
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.lg,
-                      vertical: AppSpacing.xs,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: compact ? AppSpacing.xxs : AppSpacing.sm,
                     ),
-                    child: Container(
-                      key: const Key('map_picker_fallback_indicator'),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                        vertical: AppSpacing.sm,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colors.elevatedSurface,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: colors.border),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.location_off_outlined,
-                            size: 16,
+                    child: Text(
+                      l10n.mapPickerInstructions,
+                      key: const Key('map_picker_instructions'),
+                      textAlign: TextAlign.center,
+                      maxLines: veryShort ? 1 : (compact ? 2 : 3),
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             color: colors.mutedText,
                           ),
-                          const SizedBox(width: AppSpacing.xs),
-                          Flexible(
-                            child: Text(
-                              l10n.mapPickerFallbackNotice,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.copyWith(color: colors.mutedText),
-                              textAlign: TextAlign.center,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
                     ),
                   ),
-                // Map area
-                Expanded(
-                  child: Stack(
-                    children: [
-                      // Map or loading — polished per theme, minimal noise
-                      if (state.isLoading)
-                        Container(
-                          key: const Key('map_picker_loading'),
-                          color: isDark
-                              ? const Color(0xFF1A1A1A)
-                              : const Color(0xFFF6F6F3),
-                          child: Center(
-                            child: CircularProgressIndicator(
-                              color: colors.primary,
-                            ),
-                          ),
-                        )
-                      else
-                        _buildMapArea(
-                          context,
-                          state.selected,
-                          colors,
-                          isDark,
-                          state,
+                  // Subtle fallback indicator
+                  if (state.isFallback && state.isReady)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg,
+                        vertical: AppSpacing.xs,
+                      ),
+                      child: Container(
+                        key: const Key('map_picker_fallback_indicator'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.sm,
                         ),
-                      // Recenter control
-                      PositionedDirectional(
-                        top: AppSpacing.md,
-                        end: AppSpacing.md,
-                        child: _RecenterButton(
-                          isLocating: state.isLocating,
-                          onPressed: () =>
-                              context.read<MapPickerCubit>().recenter(),
+                        decoration: BoxDecoration(
+                          color: colors.elevatedSurface,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: colors.border),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.location_off_outlined,
+                              size: 16,
+                              color: colors.mutedText,
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Flexible(
+                              child: Text(
+                                l10n.mapPickerFallbackNotice,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(color: colors.mutedText),
+                                textAlign: TextAlign.center,
+                                maxLines: veryShort ? 1 : 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      // Attribution — RTL-aware, always visible, OpenFreeMap
-                      PositionedDirectional(
-                        start: AppSpacing.sm,
-                        bottom: AppSpacing.sm,
-                        child: Container(
-                          key: const Key('map_picker_attribution'),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.sm,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: (isDark
-                                    ? const Color(0xFF1A1A1A)
-                                    : colors.surface)
-                                .withValues(alpha: 0.92),
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(
-                              color: isDark
-                                  ? Colors.white.withValues(alpha: 0.08)
-                                  : colors.border.withValues(alpha: 0.6),
+                    ),
+                  // Map area
+                  Expanded(
+                    child: Stack(
+                      children: [
+                        // Map or loading — polished per theme, minimal noise
+                        if (state.isLoading)
+                          Container(
+                            key: const Key('map_picker_loading'),
+                            color: isDark
+                                ? const Color(0xFF1A1A1A)
+                                : const Color(0xFFF6F6F3),
+                            child: Center(
+                              child: CircularProgressIndicator(
+                                color: colors.primary,
+                              ),
                             ),
+                          )
+                        else
+                          _buildMapArea(
+                            context,
+                            state.selected,
+                            colors,
+                            isDark,
+                            state,
                           ),
-                          child: Text(
-                            l10n.mapPickerAttribution,
-                            style: Theme.of(context)
-                                .textTheme
-                                .labelSmall
-                                ?.copyWith(
-                                  color: colors.mutedText,
-                                  fontSize: 10,
-                                ),
+                        // Recenter control
+                        PositionedDirectional(
+                          top: AppSpacing.md,
+                          end: AppSpacing.md,
+                          child: _RecenterButton(
+                            isLocating: state.isLocating,
+                            onPressed: () =>
+                                context.read<MapPickerCubit>().recenter(),
                           ),
                         ),
-                      ),
-                      // Permission / retrieval error banner
-                      if (state.errorMessage != null)
-                        Positioned(
-                          left: AppSpacing.md,
-                          right: AppSpacing.md,
-                          bottom: AppSpacing.md,
+                        // Attribution — RTL-aware, always visible, OpenFreeMap
+                        PositionedDirectional(
+                          start: AppSpacing.sm,
+                          bottom: AppSpacing.sm,
                           child: Container(
-                            key: const Key('map_picker_error'),
-                            padding: const EdgeInsets.all(AppSpacing.sm),
+                            key: const Key('map_picker_attribution'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.sm,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
-                              color: colors.elevatedSurface,
-                              borderRadius: BorderRadius.circular(12),
+                              color: (isDark
+                                      ? const Color(0xFF1A1A1A)
+                                      : colors.surface)
+                                  .withValues(alpha: 0.92),
+                              borderRadius: BorderRadius.circular(4),
                               border: Border.all(
-                                color: Theme.of(context).colorScheme.error,
+                                color: isDark
+                                    ? Colors.white.withValues(alpha: 0.08)
+                                    : colors.border.withValues(alpha: 0.6),
                               ),
                             ),
                             child: Text(
-                              _localizedError(context, state.errorMessage),
+                              l10n.mapPickerAttribution,
                               style: Theme.of(context)
                                   .textTheme
-                                  .bodySmall
+                                  .labelSmall
                                   ?.copyWith(
-                                    color: Theme.of(context).colorScheme.error,
-                                  ),
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                // Bottom confirmation panel
-                Container(
-                  key: const Key('map_picker_bottom_panel'),
-                  padding: EdgeInsets.all(compact ? AppSpacing.sm : AppSpacing.md),
-                  decoration: BoxDecoration(
-                    color: colors.surface,
-                    border: Border(
-                      top: BorderSide(color: colors.border),
-                    ),
-                  ),
-                  child: SafeArea(
-                    top: false,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxHeight: constraints.maxHeight * .52),
-                      child: SingleChildScrollView(
-                        child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // Coordinates display
-                        Text(
-                          l10n.mapPickerCoordinatesLabel(
-                            state.selected.latitude,
-                            state.selected.longitude,
-                          ),
-                          key: const Key('map_picker_coordinates'),
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
                                     color: colors.mutedText,
+                                    fontSize: 10,
                                   ),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        // Distinguish fallback vs device
-                        Text(
-                          state.isFallback
-                              ? l10n.mapPickerIsApproximateLabel
-                              : state.selected.isDeviceDetected
-                                  ? l10n.mapPickerIsDeviceLabel
-                                  : l10n.mapPickerIsManualLabel,
-                          key: const Key('map_picker_source_label'),
-                          style:
-                              Theme.of(context).textTheme.labelSmall?.copyWith(
-                                    color: state.isFallback
-                                        ? colors.mutedText
-                                        : colors.primary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                        ),
-                        SizedBox(height: compact ? AppSpacing.xs : AppSpacing.sm),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton(
-                            key: const Key('map_picker_confirm_button'),
-                            onPressed: state.isLoading || state.isLocating
-                                ? null
-                                : () {
-                                    final picker = context.read<MapPickerCubit>();
-                                    final pending = _pendingCameraLatLng;
-                                    if (!_isProgrammaticMove && pending != null) {
-                                      picker.onMapMoved(pending);
-                                    }
-                                    picker.confirmSelection();
-                                    final coords = picker.state.confirmed;
-                                    if (coords == null) return;
-                                    if (widget.onConfirmed != null) {
-                                      widget.onConfirmed!(coords);
-                                    } else {
-                                      Navigator.of(context)
-                                          .pop<LocationCoordinates>(coords);
-                                    }
-                                  },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: colors.primary,
-                              foregroundColor: colors.onPrimary,
                             ),
-                            child: Text(l10n.mapPickerConfirm),
                           ),
                         ),
+                        // Permission / retrieval error banner
+                        if (state.errorMessage != null)
+                          Positioned(
+                            left: AppSpacing.md,
+                            right: AppSpacing.md,
+                            bottom: AppSpacing.md,
+                            child: Container(
+                              key: const Key('map_picker_error'),
+                              padding: const EdgeInsets.all(AppSpacing.sm),
+                              decoration: BoxDecoration(
+                                color: colors.elevatedSurface,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
+                              ),
+                              child: Text(
+                                _localizedError(context, state.errorMessage),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(
+                                      color:
+                                          Theme.of(context).colorScheme.error,
+                                    ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ),
                       ],
                     ),
+                  ),
+                  // Bottom confirmation panel
+                  Container(
+                    key: const Key('map_picker_bottom_panel'),
+                    padding:
+                        EdgeInsets.all(compact ? AppSpacing.sm : AppSpacing.md),
+                    decoration: BoxDecoration(
+                      color: colors.surface,
+                      border: Border(
+                        top: BorderSide(color: colors.border),
+                      ),
+                    ),
+                    child: SafeArea(
+                      top: false,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                            maxHeight: constraints.maxHeight * .52),
+                        child: SingleChildScrollView(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // Coordinates display
+                              Text(
+                                l10n.mapPickerCoordinatesLabel(
+                                  state.selected.latitude,
+                                  state.selected.longitude,
+                                ),
+                                key: const Key('map_picker_coordinates'),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(
+                                      color: colors.mutedText,
+                                    ),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: AppSpacing.xs),
+                              // Distinguish fallback vs device
+                              Text(
+                                state.isFallback
+                                    ? l10n.mapPickerIsApproximateLabel
+                                    : state.selected.isDeviceDetected
+                                        ? l10n.mapPickerIsDeviceLabel
+                                        : l10n.mapPickerIsManualLabel,
+                                key: const Key('map_picker_source_label'),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelSmall
+                                    ?.copyWith(
+                                      color: state.isFallback
+                                          ? colors.mutedText
+                                          : colors.primary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
+                              SizedBox(
+                                  height:
+                                      compact ? AppSpacing.xs : AppSpacing.sm),
+                              SizedBox(
+                                width: double.infinity,
+                                child: ElevatedButton(
+                                  key: const Key('map_picker_confirm_button'),
+                                  onPressed: state.isLoading || state.isLocating
+                                      ? null
+                                      : () {
+                                          final picker =
+                                              context.read<MapPickerCubit>();
+                                          final pending = _pendingCameraLatLng;
+                                          if (!_isProgrammaticMove &&
+                                              pending != null) {
+                                            picker.onMapMoved(pending);
+                                          }
+                                          picker.confirmSelection();
+                                          final coords = picker.state.confirmed;
+                                          if (coords == null) return;
+                                          if (widget.onConfirmed != null) {
+                                            widget.onConfirmed!(coords);
+                                          } else {
+                                            Navigator.of(context)
+                                                .pop<LocationCoordinates>(
+                                                    coords);
+                                          }
+                                        },
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: colors.primary,
+                                    foregroundColor: colors.onPrimary,
+                                  ),
+                                  child: Text(l10n.mapPickerConfirm),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
               );
             }),
           );
