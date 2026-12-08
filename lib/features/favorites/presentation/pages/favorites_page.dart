@@ -12,7 +12,6 @@ import '../../../../core/routing/catalog_route_arguments.dart';
 import '../../../catalog/domain/entities/menu_item.dart';
 import '../../../catalog/domain/usecases/find_menu_item_use_case.dart';
 import '../../../catalog/presentation/widgets/menu_item_details_sheet.dart';
-import '../../../cart/presentation/cubit/cart_cubit.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -47,7 +46,8 @@ class FavoritesPage extends StatelessWidget {
       backgroundColor: colors.background,
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value: Theme.of(context).brightness == Brightness.dark
-            ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark,
         child: SafeArea(
           bottom: false,
           child: BlocBuilder<FavoritesCubit, FavoritesState>(
@@ -160,16 +160,22 @@ class FavoritesPageContent extends StatelessWidget {
             sliver: SliverToBoxAdapter(
               child: Stack(alignment: Alignment.center, children: [
                 const SizedBox(height: 48, width: double.infinity),
-                Padding(padding: const EdgeInsets.symmetric(horizontal: 48),
-                  child: Semantics(header: true, child: Text(copy.title, textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                        color: colors.link, fontWeight: FontWeight.w800)))),
+                Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 48),
+                    child: Semantics(
+                        header: true,
+                        child: Text(copy.title,
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                                color: colors.link,
+                                fontWeight: FontWeight.w800)))),
                 if (onBack != null || Navigator.canPop(context))
                   PositionedDirectional(
                     start: 0,
                     child: Material(
                       color: colors.surface,
-                      shape: CircleBorder(side: BorderSide(color: colors.border)),
+                      shape:
+                          CircleBorder(side: BorderSide(color: colors.border)),
                       child: BackButton(color: colors.link, onPressed: onBack),
                     ),
                   ),
@@ -194,8 +200,11 @@ class FavoritesPageContent extends StatelessWidget {
               onRetry: onRetryMore,
             ),
           ),
-          SliverToBoxAdapter(child: _FavoriteSuggestions(
-            favorites: state.items, favoriteIds: state.favoriteIds, onBrowse: onBrowseRestaurants,
+          SliverToBoxAdapter(
+              child: _FavoriteSuggestions(
+            favorites: state.items,
+            favoriteIds: state.favoriteIds,
+            onBrowse: onBrowseRestaurants,
           )),
           const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xl)),
         ],
@@ -278,14 +287,16 @@ class _FavoriteGroupsState extends State<_FavoriteGroups> {
     if (!sl.isRegistered<StoreMenuRepository>()) return;
     final missing = {
       for (final item in widget.items)
-        if (item.storeId == null && !_checked.contains(item.menuItemId.toLowerCase()))
+        if (item.storeId == null &&
+            !_checked.contains(item.menuItemId.toLowerCase()))
           item.menuItemId.toLowerCase(),
     };
     final generation = ++_generation;
     if (missing.isEmpty) return;
     bool isCurrent() => mounted && generation == _generation;
     try {
-      final stores = await ResolveFavoriteStores(sl<StoreMenuRepository>())(missing, isCurrent);
+      final stores = await ResolveFavoriteStores(sl<StoreMenuRepository>())(
+          missing, isCurrent);
       if (!isCurrent()) return;
       setState(() {
         _checked.addAll(missing);
@@ -312,7 +323,8 @@ class _FavoriteGroupsState extends State<_FavoriteGroups> {
       itemCount: keys.length,
       itemBuilder: (context, index) {
         final key = keys[index];
-        return _FavoriteGroup(key: ValueKey(key), storeId: storeIds[key], items: groups[key]!);
+        return _FavoriteGroup(
+            key: ValueKey(key), storeId: storeIds[key], items: groups[key]!);
       },
       findItemIndexCallback: (key) {
         final index = keys.indexWhere((id) => key == ValueKey(id));
@@ -342,45 +354,74 @@ class _FavoriteGroupState extends State<_FavoriteGroup> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<AppSemanticColors>() ?? AppSemanticColors.light;
+    final colors = Theme.of(context).extension<AppSemanticColors>() ??
+        AppSemanticColors.light;
     final l = AppLocalizations.of(context);
     final first = widget.items.first;
     return Material(
-      color: colors.surface, elevation: 1, shadowColor: colors.accent.withValues(alpha: .25),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: colors.border)),
-      child: Padding(padding: const EdgeInsets.all(14), child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (widget.storeId != null || first.storeNameAr != null || first.storeNameEn != null)
-            FutureBuilder<Store?>(future: _store, builder: (context, snapshot) {
-              final store = snapshot.data;
-              final name = l.orders.ar
-                  ? (store?.nameAr ?? first.storeNameAr ?? first.storeNameEn)
-                  : (store?.nameEn ?? first.storeNameEn ?? first.storeNameAr);
-              if (name == null) return const SizedBox.shrink();
-              final rating = store?.averageRating;
-              final count = store?.ratingsCount;
-              return Column(children: [
-                Row(children: [
-                  CircleAvatar(radius: 17, backgroundColor: colors.iconSurface,
-                    child: Icon(Icons.storefront_outlined, color: colors.link, size: 17)),
-                  const SizedBox(width: 10),
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(name, style: Theme.of(context).textTheme.titleSmall),
-                    if (rating != null && count != null && count > 0)
-                      Text('★ ${l.catalog.ratingWithCount(rating, count)}',
-                        style: TextStyle(color: colors.link)),
-                  ])),
-                ]),
-                Divider(height: 20, color: colors.divider),
-              ]);
-            }),
-          for (final (index, item) in widget.items.indexed) ...[
-            if (index != 0) Divider(height: 24, color: colors.divider),
-            FavoriteMenuItemCard(key: Key('favorite_item_${item.menuItemId.toLowerCase()}'), item: item, storeId: widget.storeId),
-          ],
-        ],
-      )),
+      color: colors.surface,
+      elevation: 1,
+      shadowColor: colors.accent.withValues(alpha: .25),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: colors.border)),
+      child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (widget.storeId != null ||
+                  first.storeNameAr != null ||
+                  first.storeNameEn != null)
+                FutureBuilder<Store?>(
+                    future: _store,
+                    builder: (context, snapshot) {
+                      final store = snapshot.data;
+                      final name = l.orders.ar
+                          ? (store?.nameAr ??
+                              first.storeNameAr ??
+                              first.storeNameEn)
+                          : (store?.nameEn ??
+                              first.storeNameEn ??
+                              first.storeNameAr);
+                      if (name == null) return const SizedBox.shrink();
+                      final rating = store?.averageRating;
+                      final count = store?.ratingsCount;
+                      return Column(children: [
+                        Row(children: [
+                          CircleAvatar(
+                              radius: 17,
+                              backgroundColor: colors.iconSurface,
+                              child: Icon(Icons.storefront_outlined,
+                                  color: colors.link, size: 17)),
+                          const SizedBox(width: 10),
+                          Expanded(
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                Text(name,
+                                    style:
+                                        Theme.of(context).textTheme.titleSmall),
+                                if (rating != null &&
+                                    count != null &&
+                                    count > 0)
+                                  Text(
+                                      '★ ${l.catalog.ratingWithCount(rating, count)}',
+                                      style: TextStyle(color: colors.link)),
+                              ])),
+                        ]),
+                        Divider(height: 20, color: colors.divider),
+                      ]);
+                    }),
+              for (final (index, item) in widget.items.indexed) ...[
+                if (index != 0) Divider(height: 24, color: colors.divider),
+                FavoriteMenuItemCard(
+                    key: Key('favorite_item_${item.menuItemId.toLowerCase()}'),
+                    item: item,
+                    storeId: widget.storeId),
+              ],
+            ],
+          )),
     );
   }
 }
@@ -394,10 +435,12 @@ class FavoriteMenuItemCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final colors = theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
+    final colors =
+        theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
     final name = item.nameFor(l.orders.ar);
     final description = item.descriptionFor(l.orders.ar);
-    void open() => _openFavoriteItem(context, item.menuItemId, storeId: storeId ?? item.storeId);
+    void open() => _openFavoriteItem(context, item.menuItemId,
+        storeId: storeId ?? item.storeId);
     return InkWell(
       onTap: open,
       borderRadius: BorderRadius.circular(14),
@@ -407,38 +450,73 @@ class FavoriteMenuItemCard extends StatelessWidget {
           Stack(children: [
             _DishPhoto(imageUrl: item.imageUrl, width: 80, height: 88),
             if (item.hasSale)
-              PositionedDirectional(bottom: 4, start: 4, end: 4,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(color: colors.primary, borderRadius: BorderRadius.circular(8)),
-                  child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                    child: Text(l.catalog.sale, textAlign: TextAlign.center,
-                      maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(color: colors.onPrimary))),
-                )),
+              PositionedDirectional(
+                  bottom: 4,
+                  start: 4,
+                  end: 4,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                        color: colors.primary,
+                        borderRadius: BorderRadius.circular(8)),
+                    child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 4, vertical: 2),
+                        child: Text(l.catalog.sale,
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall
+                                ?.copyWith(color: colors.onPrimary))),
+                  )),
           ]),
           const SizedBox(width: 12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(child: Text(name, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
-              FavoriteToggleButton(menuItemId: item.menuItemId, foregroundColor: colors.link,
-                  backgroundColor: Colors.transparent),
-            ]),
-            if (description.isNotEmpty) Text(description, maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(color: colors.mutedText)),
-            if (!item.isAvailable) _AvailabilityPill(text: l.favorites.unavailable),
-            const SizedBox(height: 6),
-            Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              Text(l.cart.amount(item.price), style: theme.textTheme.titleLarge?.copyWith(
-                  color: colors.link, fontWeight: FontWeight.w800)),
-              if (item.hasSale) Text(l.cart.amount(item.compareAtPrice!), style: theme.textTheme.bodySmall?.copyWith(
-                  color: colors.mutedText, decoration: TextDecoration.lineThrough,
-                  decorationColor: const Color(0xff7b1e28), decorationThickness: 2)),
-            ]),
-            const SizedBox(height: 4),
-            FilledButton(onPressed: item.isAvailable ? open : null,
-              style: FilledButton.styleFrom(backgroundColor: colors.primary, foregroundColor: colors.onPrimary),
-              child: Text(l.orders.ar ? 'شراء' : 'Buy')),
-          ])),
+          Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                Row(children: [
+                  Expanded(
+                      child: Text(name,
+                          style: theme.textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w800))),
+                  FavoriteToggleButton(
+                      menuItemId: item.menuItemId,
+                      foregroundColor: colors.link,
+                      backgroundColor: Colors.transparent),
+                ]),
+                if (description.isNotEmpty)
+                  Text(description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: colors.mutedText)),
+                if (!item.isAvailable)
+                  _AvailabilityPill(text: l.favorites.unavailable),
+                const SizedBox(height: 6),
+                Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(l.cart.amount(item.price),
+                          style: theme.textTheme.titleLarge?.copyWith(
+                              color: colors.link, fontWeight: FontWeight.w800)),
+                      if (item.hasSale)
+                        Text(l.cart.amount(item.compareAtPrice!),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                                color: colors.mutedText,
+                                decoration: TextDecoration.lineThrough,
+                                decorationColor: const Color(0xff7b1e28),
+                                decorationThickness: 2)),
+                    ]),
+                const SizedBox(height: 4),
+                FilledButton(
+                    onPressed: item.isAvailable ? open : null,
+                    style: FilledButton.styleFrom(
+                        backgroundColor: colors.primary,
+                        foregroundColor: colors.onPrimary),
+                    child: Text(l.orders.ar ? 'شراء' : 'Buy')),
+              ])),
         ]),
       ),
     );
@@ -446,21 +524,27 @@ class FavoriteMenuItemCard extends StatelessWidget {
 }
 
 class _DishPhoto extends StatelessWidget {
-  const _DishPhoto({required this.imageUrl, required this.width, required this.height});
+  const _DishPhoto(
+      {required this.imageUrl, required this.width, required this.height});
   final String? imageUrl;
   final double width, height;
 
   @override
   Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(14),
-    child: SizedBox(width: width, height: height, child: AppNetworkImage(
-      url: imageUrl, placeholder: const MenuArtworkPlaceholder(),
-    )),
-  );
+        borderRadius: BorderRadius.circular(14),
+        child: SizedBox(
+            width: width,
+            height: height,
+            child: AppNetworkImage(
+              url: imageUrl,
+              placeholder: const MenuArtworkPlaceholder(),
+            )),
+      );
 }
 
 class _FavoriteSuggestions extends StatefulWidget {
-  const _FavoriteSuggestions({required this.favorites, required this.favoriteIds, this.onBrowse});
+  const _FavoriteSuggestions(
+      {required this.favorites, required this.favoriteIds, this.onBrowse});
   final Set<String> favoriteIds;
   final List<FavoriteMenuItem> favorites;
   final VoidCallback? onBrowse;
@@ -475,7 +559,9 @@ class _FavoriteSuggestionsState extends State<_FavoriteSuggestions> {
   Future<List<MenuItem>> _load() async {
     if (!sl.isRegistered<StoreMenuRepository>()) return [];
     final page = await sl<StoreMenuRepository>().getItems(const MenuItemQuery(
-      storeId: '', pageNumber: 1, pageSize: 20,
+      storeId: '',
+      pageNumber: 1,
+      pageSize: 20,
     ));
     return page.items;
   }
@@ -483,87 +569,122 @@ class _FavoriteSuggestionsState extends State<_FavoriteSuggestions> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final colors = Theme.of(context).extension<AppSemanticColors>() ?? AppSemanticColors.light;
-    return FutureBuilder<List<MenuItem>>(future: _suggestions, builder: (context, snapshot) {
-      final ids = {
-        ...widget.favoriteIds,
-        for (final item in widget.favorites) item.menuItemId.trim().toLowerCase(),
-      };
-      String normalize(String name) =>
-          name.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
-      final arabicNames = {for (final item in widget.favorites) normalize(item.nameAr)};
-      final englishNames = {for (final item in widget.favorites) normalize(item.nameEn)};
-      final items = <MenuItem>[];
-      for (final item in snapshot.data ?? const <MenuItem>[]) {
-        final id = item.id.trim().toLowerCase();
-        final ar = normalize(item.nameAr);
-        final en = normalize(item.nameEn);
-        if (!item.isActive || ids.contains(id) ||
-            (ar.isNotEmpty && arabicNames.contains(ar)) ||
-            (en.isNotEmpty && englishNames.contains(en))) continue;
-        ids.add(id);
-        arabicNames.add(ar);
-        englishNames.add(en);
-        items.add(item);
-        if (items.length == 6) break;
-      }
-      if (items.isEmpty) return const SizedBox.shrink();
-      return Padding(padding: const EdgeInsets.only(top: 12), child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(children: [
-            Expanded(child: Text(l.orders.ar ? 'توصيات قد تعجبك' : 'You may also like',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(color: colors.link))),
-            if (widget.onBrowse != null) TextButton(onPressed: widget.onBrowse,
-                child: Text(l.orders.ar ? 'عرض الكل' : 'View all')),
-          ])),
-          SingleChildScrollView(
-            key: const PageStorageKey('favorites_suggestions'),
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final item in items)
+    final colors = Theme.of(context).extension<AppSemanticColors>() ??
+        AppSemanticColors.light;
+    return FutureBuilder<List<MenuItem>>(
+        future: _suggestions,
+        builder: (context, snapshot) {
+          final ids = {
+            ...widget.favoriteIds,
+            for (final item in widget.favorites)
+              item.menuItemId.trim().toLowerCase(),
+          };
+          String normalize(String name) =>
+              name.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+          final arabicNames = {
+            for (final item in widget.favorites) normalize(item.nameAr)
+          };
+          final englishNames = {
+            for (final item in widget.favorites) normalize(item.nameEn)
+          };
+          final items = <MenuItem>[];
+          for (final item in snapshot.data ?? const <MenuItem>[]) {
+            final id = item.id.trim().toLowerCase();
+            final ar = normalize(item.nameAr);
+            final en = normalize(item.nameEn);
+            if (!item.isActive ||
+                ids.contains(id) ||
+                (ar.isNotEmpty && arabicNames.contains(ar)) ||
+                (en.isNotEmpty && englishNames.contains(en))) continue;
+            ids.add(id);
+            arabicNames.add(ar);
+            englishNames.add(en);
+            items.add(item);
+            if (items.length == 6) break;
+          }
+          if (items.isEmpty) return const SizedBox.shrink();
+          return Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                   Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: SizedBox(
-                      width: 148,
-                      child: Card(
-                        color: colors.surface,
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: () => _openFavoriteItem(context, item.id, product: item),
-                          child: Padding(
-                            padding: const EdgeInsets.all(8),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _DishPhoto(imageUrl: item.imageUrl,
-                                  width: double.infinity, height: 84),
-                                const SizedBox(height: 6),
-                                Text(l.orders.ar ? item.nameAr : item.nameEn,
-                                  maxLines: 2, overflow: TextOverflow.ellipsis),
-                                const SizedBox(height: 4),
-                                Text(l.cart.amount(item.price),
-                                  style: TextStyle(color: colors.link, fontWeight: FontWeight.w700)),
-                              ],
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(children: [
+                        Expanded(
+                            child: Text(
+                                l.orders.ar
+                                    ? 'توصيات قد تعجبك'
+                                    : 'You may also like',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(color: colors.link))),
+                        if (widget.onBrowse != null)
+                          TextButton(
+                              onPressed: widget.onBrowse,
+                              child:
+                                  Text(l.orders.ar ? 'عرض الكل' : 'View all')),
+                      ])),
+                  SingleChildScrollView(
+                    key: const PageStorageKey('favorites_suggestions'),
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final item in items)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 8),
+                            child: SizedBox(
+                              width: 148,
+                              child: Card(
+                                color: colors.surface,
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  onTap: () => _openFavoriteItem(
+                                      context, item.id,
+                                      product: item),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(8),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        _DishPhoto(
+                                            imageUrl: item.imageUrl,
+                                            width: double.infinity,
+                                            height: 84),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                            l.orders.ar
+                                                ? item.nameAr
+                                                : item.nameEn,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis),
+                                        const SizedBox(height: 4),
+                                        Text(l.cart.amount(item.price),
+                                            style: TextStyle(
+                                                color: colors.link,
+                                                fontWeight: FontWeight.w700)),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                      ),
+                      ],
                     ),
                   ),
-              ],
-            ),
-          ),
-        ],
-      ));
-    });
+                ],
+              ));
+        });
   }
 }
 
-Future<void> _openFavoriteItem(
-    BuildContext context, String itemId, {String? storeId, MenuItem? product}) async {
+Future<void> _openFavoriteItem(BuildContext context, String itemId,
+    {String? storeId, MenuItem? product}) async {
   if (storeId != null) {
     try {
       final (store, item) = await (
@@ -575,7 +696,8 @@ Future<void> _openFavoriteItem(
       if (!context.mounted) return;
       if (item != null) {
         await Navigator.of(context).pushNamed<void>(AppRoutes.storeDetails,
-          arguments: StoreDetailsArguments(store: store.store, initialItem: item));
+            arguments:
+                StoreDetailsArguments(store: store.store, initialItem: item));
         return;
       }
     } catch (_) {
@@ -583,35 +705,21 @@ Future<void> _openFavoriteItem(
     }
   }
   if (!context.mounted) return;
-  final cart = context.read<CartCubit>();
-  final selection = await showModalBottomSheet<MenuItemSelection>(
+  await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
     constraints: const BoxConstraints(maxWidth: 760),
-    builder: (_) => product == null ? _FavoriteProductLoader(id: itemId, storeId: storeId) : MenuItemDetailsSheet(item: product),
+    builder: (_) => product == null
+        ? _FavoriteProductLoader(id: itemId, storeId: storeId)
+        : MenuItemDetailsSheet(
+            item: product,
+            canOrder: false,
+            orderUnavailableMessage:
+                AppLocalizations.of(context).orders.storeAvailabilityUnknown,
+          ),
   );
-  if (!context.mounted || selection == null) return;
-  final result = await cart.add(
-    menuItemId: itemId,
-    storeId: storeId,
-    menuItemOptionId: selection.optionId,
-    addonIds: selection.addonIds.toList(growable: false),
-    quantity: selection.quantity,
-  );
-  if (!context.mounted || result == CartMutationResult.busy) return;
-  final copy = AppLocalizations.of(context).cart;
-  final message = result == CartMutationResult.success
-      ? copy.added
-      : result == CartMutationResult.storeConflict
-          ? copy.storeConflict
-          : cart.state.items.isNotEmpty
-              ? copy.addFailedWithCart
-              : copy.actionFailed;
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
 }
 
 class _FavoriteProductLoader extends StatefulWidget {
@@ -630,7 +738,8 @@ class _FavoriteProductLoaderState extends State<_FavoriteProductLoader> {
     _load();
   }
 
-  void _load() => _future = sl<FindMenuItemUseCase>()(widget.id, storeId: widget.storeId);
+  void _load() =>
+      _future = sl<FindMenuItemUseCase>()(widget.id, storeId: widget.storeId);
 
   @override
   Widget build(BuildContext context) => FutureBuilder<MenuItem?>(
@@ -658,7 +767,12 @@ class _FavoriteProductLoaderState extends State<_FavoriteProductLoader> {
               ),
             );
           }
-          return MenuItemDetailsSheet(item: item);
+          return MenuItemDetailsSheet(
+            item: item,
+            canOrder: false,
+            orderUnavailableMessage:
+                AppLocalizations.of(context).orders.storeAvailabilityUnknown,
+          );
         },
       );
 }

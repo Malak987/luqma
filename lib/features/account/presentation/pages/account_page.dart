@@ -1,13 +1,11 @@
 import '../widgets/dining_activity.dart';
 import '../../../../core/widgets/brand_header_surface.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/localization/app_localizations.dart';
-import '../../../../core/notifications/push_notifications_service.dart';
 import '../../../../core/routing/app_router.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/storage/secure_storage_service.dart';
@@ -26,7 +24,6 @@ import '../../domain/repositories/account_deletion_repository.dart';
 import '../cubit/profile_cubit.dart';
 import '../cubit/profile_state.dart';
 import '../../../authentication/presentation/cubit/auth_session_cubit.dart';
-import '../../../catalog/domain/queries/catalog_identifiers.dart';
 
 /// Account tab: the signed-in user's profile, its editing, and preferences.
 ///
@@ -118,8 +115,10 @@ class _AccountPageState extends State<AccountPage> {
     final colors = Theme.of(context).extension<AppSemanticColors>() ??
         AppSemanticColors.light;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent),
-      child: Material(color: colors.background, child: AppContentWidth(child: content)),
+      value: SystemUiOverlayStyle.light
+          .copyWith(statusBarColor: Colors.transparent),
+      child: Material(
+          color: colors.background, child: AppContentWidth(child: content)),
     );
   }
 
@@ -158,10 +157,14 @@ class _AccountPageState extends State<AccountPage> {
                 _AccountTile(
                   icon: Icons.receipt_long_outlined,
                   title: l10n.orders.myOrders,
-                  onTap: () => AppRouter.pushNamed<void>(context, AppRoutes.myOrders),
+                  onTap: () =>
+                      AppRouter.pushNamed<void>(context, AppRoutes.myOrders),
                 ),
                 if (widget.onFavorites != null)
-                  _AccountTile(icon: Icons.favorite_border, title: l10n.favorites.title, onTap: widget.onFavorites!),
+                  _AccountTile(
+                      icon: Icons.favorite_border,
+                      title: l10n.favorites.title,
+                      onTap: widget.onFavorites!),
                 _AccountTile(
                   key: const Key('account_edit_profile_tile'),
                   icon: Icons.person_outline,
@@ -186,7 +189,8 @@ class _AccountPageState extends State<AccountPage> {
                     if (cubit == null || state == null)
                       _OverviewFallback(l10n: l10n)
                     else
-                      _OverviewSection(state: state, l10n: l10n, onRetry: cubit.load),
+                      _OverviewSection(
+                          state: state, l10n: l10n, onRetry: cubit.load),
                   ],
                 ),
               ]),
@@ -210,28 +214,6 @@ class _AccountPageState extends State<AccountPage> {
                 ),
               ],
               const SizedBox(height: AppSpacing.lg),
-              if (kDebugMode && !kIsWeb &&
-                  defaultTargetPlatform == TargetPlatform.android &&
-                  sl.isRegistered<PushNotificationsService>())
-                _AccountTile(
-                  key: const Key('account_debug_fcm_token'),
-                  icon: Icons.bug_report_outlined,
-                  title: l10n.locale.languageCode == 'ar'
-                      ? 'رمز FCM (التصحيح)'
-                      : 'FCM token (Debug)',
-                  onTap: () => _showDebugFcmToken(context),
-                ),
-              if (kDebugMode && !kIsWeb &&
-                  defaultTargetPlatform == TargetPlatform.android &&
-                  sl.isRegistered<SecureStorageService>())
-                _AccountTile(
-                  key: const Key('account_debug_customer_id'),
-                  icon: Icons.copy_outlined,
-                  title: l10n.locale.languageCode == 'ar'
-                      ? 'نسخ معرّف العميل (التصحيح)'
-                      : 'Copy customer UUID (Debug)',
-                  onTap: () => _copyDebugCustomerId(context),
-                ),
               if (sl.isRegistered<AccountDeletionRepository>())
                 _AccountTile(
                   key: const Key('account_delete_tile'),
@@ -239,7 +221,8 @@ class _AccountPageState extends State<AccountPage> {
                   title: l10n.account.deleteAccount,
                   destructive: true,
                   trailing: _deletingAccount
-                      ? const SizedBox.square(dimension: 20,
+                      ? const SizedBox.square(
+                          dimension: 20,
                           child: CircularProgressIndicator(strokeWidth: 2))
                       : null,
                   onTap: _deletingAccount ? null : _confirmDeleteAccount,
@@ -258,114 +241,100 @@ class _AccountPageState extends State<AccountPage> {
     );
   }
 
-  Future<void> _copyDebugCustomerId(BuildContext context) async {
-    if (!kDebugMode || kIsWeb ||
-        defaultTargetPlatform != TargetPlatform.android) return;
-
-    final session = context.read<AuthSessionCubit?>();
-    if (session?.state.isAuthenticated != true) return;
-    final ar = AppLocalizations.of(context).locale.languageCode == 'ar';
-    var copied = false;
-    try {
-      final id = (await sl<SecureStorageService>().getUserId())?.trim();
-      if (!context.mounted || session?.state.isAuthenticated != true) return;
-      if (id != null && isCatalogId(id)) {
-        await Clipboard.setData(ClipboardData(text: id));
-        copied = true;
-      }
-    } catch (_) {
-      // Storage and clipboard failures are surfaced without dumping session data.
-    }
-
-    if (!context.mounted) return;
-    final message = copied
-        ? (ar ? 'تم نسخ معرّف العميل' : 'Customer UUID copied')
-        : (ar ? 'تعذر نسخ معرّف العميل' : 'Could not copy customer UUID');
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  Future<void> _showDebugFcmToken(BuildContext context) async {
-    if (!kDebugMode || kIsWeb ||
-        defaultTargetPlatform != TargetPlatform.android) return;
-    final service = sl<PushNotificationsService>();
-    final token = service.debugAndroidRegistrationToken;
-    final ar = AppLocalizations.of(context).locale.languageCode == 'ar';
-    final copy = await showDialog<bool>(
-      context: context,
-      useRootNavigator: false,
-      builder: (dialogContext) => AlertDialog(
-        scrollable: true,
-        title: Text(ar ? 'رمز تسجيل FCM' : 'FCM registration token'),
-        content: token == null
-            ? Text(ar
-                ? 'الرمز غير متاح حاليًا. تأكد من السماح بالإشعارات وحاول مرة أخرى.'
-                : 'The token is unavailable. Allow notifications and try again.')
-            : SelectableText(token, textDirection: TextDirection.ltr),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(ar ? 'إغلاق' : 'Close'),
-          ),
-          if (token != null)
-            FilledButton.icon(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              icon: const Icon(Icons.copy_outlined),
-              label: Text(ar ? 'نسخ' : 'Copy'),
-            ),
-        ],
-      ),
-    );
-    if (copy != true || token == null || !context.mounted ||
-        token != service.debugAndroidRegistrationToken) return;
-
-    String message;
-    try {
-      await Clipboard.setData(ClipboardData(text: token));
-      message = ar ? 'تم نسخ الرمز' : 'Token copied';
-    } catch (_) {
-      message = ar ? 'تعذر نسخ الرمز' : 'Could not copy the token';
-    }
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-    }
-  }
-
   Future<void> _confirmDeleteAccount() async {
     if (_deletingAccount) return;
     final l10n = AppLocalizations.of(context);
     final session = context.read<AuthSessionCubit>();
     setState(() => _deletingAccount = true);
     try {
-      await session.deleteAccount(confirm: () async {
-        if (!mounted) return false;
-        final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            scrollable: true,
-            title: Text(l10n.account.deleteAccount),
-            content: Text(l10n.account.deleteAccountMessage),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: Text(l10n.common.cancel),
+      final phrase = l10n.account.deleteAccountPhrase;
+      var matches = false;
+      var submitting = false;
+      var failed = false;
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => StatefulBuilder(builder: (dialogContext, update) {
+          return PopScope(
+            canPop: !submitting,
+            child: AlertDialog(
+              scrollable: true,
+              title: Text(l10n.account.deleteAccount),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l10n.account.deleteAccountMessage),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(l10n.account.deleteAccountInstruction),
+                  Text(phrase,
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: AppSpacing.sm),
+                  TextField(
+                    key: const Key('account_delete_phrase'),
+                    enabled: !submitting,
+                    decoration: InputDecoration(
+                      labelText: l10n.account.deleteAccountConfirmation,
+                    ),
+                    onChanged: (value) => update(() {
+                      matches = value.trim().toUpperCase() == phrase;
+                      failed = false;
+                    }),
+                  ),
+                  if (failed) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(l10n.account.deleteAccountFailed,
+                        style: TextStyle(
+                            color: Theme.of(dialogContext).colorScheme.error)),
+                  ],
+                ],
               ),
-              FilledButton(
-                key: const Key('account_delete_confirm'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: Theme.of(dialogContext).colorScheme.error,
-                  foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+              actions: [
+                TextButton(
+                  onPressed: submitting
+                      ? null
+                      : () => Navigator.of(dialogContext).pop(),
+                  child: Text(l10n.common.cancel),
                 ),
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: Text(l10n.account.deleteAccount),
-              ),
-            ],
-          ),
-        );
-        return confirmed == true && mounted;
-      });
-    } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.account.deleteAccountFailed)),
+                FilledButton(
+                  key: const Key('account_delete_confirm'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Theme.of(dialogContext).colorScheme.error,
+                    foregroundColor:
+                        Theme.of(dialogContext).colorScheme.onError,
+                  ),
+                  onPressed: !matches || submitting
+                      ? null
+                      : () async {
+                          if (submitting) return;
+                          update(() {
+                            submitting = true;
+                            failed = false;
+                          });
+                          try {
+                            await session.deleteAccount(
+                                confirm: () async => true);
+                            if (dialogContext.mounted)
+                              Navigator.of(dialogContext).pop();
+                          } catch (_) {
+                            if (dialogContext.mounted) {
+                              update(() {
+                                submitting = false;
+                                failed = true;
+                              });
+                            }
+                          }
+                        },
+                  child: submitting
+                      ? const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2))
+                      : Text(l10n.account.deleteAccount),
+                ),
+              ],
+            ),
+          );
+        }),
       );
     } finally {
       if (mounted) setState(() => _deletingAccount = false);
@@ -444,17 +413,30 @@ class _OverviewSection extends StatelessWidget {
 
     final copy = l10n.account;
     return _ProfileDetailsGroup(children: [
-      _OverviewCard(icon: Icons.mail_outline, title: copy.email,
+      _OverviewCard(
+          icon: Icons.mail_outline,
+          title: copy.email,
           value: profile.hasEmail ? profile.email : copy.unavailable,
-          badge: profile.hasEmail ? _EmailStatusBadge(verified: profile.emailConfirmed,
-              verifiedLabel: copy.emailVerified, unverifiedLabel: copy.emailNotVerified) : null),
-      _OverviewCard(icon: Icons.phone_outlined, title: copy.phone,
-          value: profile.hasPhoneNumber ? profile.phoneNumber : copy.unavailable),
-      _OverviewCard(icon: Icons.home_outlined, title: copy.address,
+          badge: profile.hasEmail
+              ? _EmailStatusBadge(
+                  verified: profile.emailConfirmed,
+                  verifiedLabel: copy.emailVerified,
+                  unverifiedLabel: copy.emailNotVerified)
+              : null),
+      _OverviewCard(
+          icon: Icons.phone_outlined,
+          title: copy.phone,
+          value:
+              profile.hasPhoneNumber ? profile.phoneNumber : copy.unavailable),
+      _OverviewCard(
+          icon: Icons.home_outlined,
+          title: copy.address,
           value: profile.hasAddress ? profile.address : copy.unavailable),
       const _ProfileAddressCard(),
       if (profile.createdAt != null)
-        _OverviewCard(icon: Icons.event_outlined, title: copy.memberSince,
+        _OverviewCard(
+            icon: Icons.event_outlined,
+            title: copy.memberSince,
             value: _formatDate(profile.createdAt!)),
     ]);
   }
@@ -470,7 +452,10 @@ class _OverviewFallback extends StatelessWidget {
   Widget build(BuildContext context) {
     final copy = l10n.account;
     return _ProfileDetailsGroup(children: [
-      _OverviewCard(icon: Icons.phone_outlined, title: copy.phone, value: copy.unavailable),
+      _OverviewCard(
+          icon: Icons.phone_outlined,
+          title: copy.phone,
+          value: copy.unavailable),
       const _ProfileAddressCard(),
     ]);
   }
@@ -566,64 +551,77 @@ class _ProfileHeroState extends State<_ProfileHero> {
     final copy = AppLocalizations.of(context).account;
     final theme = Theme.of(context);
 
-    return BrandHeaderSurface(child: SafeArea(bottom: false, child: Padding(
-      padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md, AppSpacing.md, AppSpacing.md, AppSpacing.lg),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(copy.title,
-            style: theme.textTheme.headlineSmall?.copyWith(
-                color: colors.onPrimary, fontWeight: FontWeight.w800)),
-        const SizedBox(height: AppSpacing.xs),
-        Text(copy.profileSubtitle,
-            style:
-                theme.textTheme.bodyMedium?.copyWith(color: colors.onPrimary)),
-        const SizedBox(height: AppSpacing.lg),
-        FutureBuilder<String?>(
-            future: _storedName,
-            builder: (context, snapshot) {
-              final stored = snapshot.data?.trim();
-              final fromProfile = widget.name?.trim();
-              final displayName = (fromProfile != null && fromProfile.isNotEmpty)
-                  ? fromProfile
-                  : (stored == null || stored.isEmpty ? copy.unavailable : stored);
-              final displayEmail = widget.email?.trim();
-              return Container(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                    color: colors.onPrimary.withValues(alpha: .12),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(
-                        color: colors.onPrimary.withValues(alpha: .20))),
-                child: Row(children: [
-                  CircleAvatar(
-                      radius: 24,
-                      backgroundColor: colors.onPrimary.withValues(alpha: .18),
-                      child: Icon(Icons.person_outline,
-                          color: colors.onPrimary, size: 24)),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                      child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(displayName,
-                          style: theme.textTheme.titleLarge?.copyWith(
-                              color: colors.onPrimary,
-                              fontWeight: FontWeight.w800)),
-                      if (displayEmail != null && displayEmail.isNotEmpty)
-                        ...<Widget>[
-                          const SizedBox(height: AppSpacing.xxs),
-                          Text(displayEmail,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                  color:
-                                      colors.onPrimary.withValues(alpha: .85))),
-                        ],
-                    ],
-                  )),
-                ]),
-              );
-            }),
-      ]),
-    )));
+    return BrandHeaderSurface(
+        child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md, AppSpacing.md, AppSpacing.md, AppSpacing.lg),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(copy.title,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                            color: colors.onPrimary,
+                            fontWeight: FontWeight.w800)),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(copy.profileSubtitle,
+                        style: theme.textTheme.bodyMedium
+                            ?.copyWith(color: colors.onPrimary)),
+                    const SizedBox(height: AppSpacing.lg),
+                    FutureBuilder<String?>(
+                        future: _storedName,
+                        builder: (context, snapshot) {
+                          final stored = snapshot.data?.trim();
+                          final fromProfile = widget.name?.trim();
+                          final displayName =
+                              (fromProfile != null && fromProfile.isNotEmpty)
+                                  ? fromProfile
+                                  : (stored == null || stored.isEmpty
+                                      ? copy.unavailable
+                                      : stored);
+                          final displayEmail = widget.email?.trim();
+                          return Container(
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            decoration: BoxDecoration(
+                                color: colors.onPrimary.withValues(alpha: .12),
+                                borderRadius: BorderRadius.circular(24),
+                                border: Border.all(
+                                    color: colors.onPrimary
+                                        .withValues(alpha: .20))),
+                            child: Row(children: [
+                              CircleAvatar(
+                                  radius: 24,
+                                  backgroundColor:
+                                      colors.onPrimary.withValues(alpha: .18),
+                                  child: Icon(Icons.person_outline,
+                                      color: colors.onPrimary, size: 24)),
+                              const SizedBox(width: AppSpacing.md),
+                              Expanded(
+                                  child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(displayName,
+                                      style: theme.textTheme.titleLarge
+                                          ?.copyWith(
+                                              color: colors.onPrimary,
+                                              fontWeight: FontWeight.w800)),
+                                  if (displayEmail != null &&
+                                      displayEmail.isNotEmpty) ...<Widget>[
+                                    const SizedBox(height: AppSpacing.xxs),
+                                    Text(displayEmail,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                                color: colors.onPrimary
+                                                    .withValues(alpha: .85))),
+                                  ],
+                                ],
+                              )),
+                            ]),
+                          );
+                        }),
+                  ]),
+            )));
   }
 }
 
@@ -661,7 +659,8 @@ class _OverviewCard extends StatelessWidget {
         Text(value, style: Theme.of(context).textTheme.bodyLarge),
         if (badge != null) badge!,
       ]),
-      trailing: onTap == null ? null : const Icon(Icons.arrow_forward_ios, size: 16),
+      trailing:
+          onTap == null ? null : const Icon(Icons.arrow_forward_ios, size: 16),
       onTap: onTap,
     );
   }
@@ -820,9 +819,11 @@ class _AccountTile extends StatelessWidget {
 
     return ListTile(
       leading: Icon(icon, color: tint),
-      title: Text(title, style: theme.textTheme.titleSmall?.copyWith(color: tint)),
+      title:
+          Text(title, style: theme.textTheme.titleSmall?.copyWith(color: tint)),
       subtitle: subtitle == null ? null : Text(subtitle!),
-      trailing: trailing ?? (destructive ? null : const Icon(Icons.arrow_forward_ios, size: 16)),
+      trailing: trailing ??
+          (destructive ? null : const Icon(Icons.arrow_forward_ios, size: 16)),
       onTap: onTap,
     );
   }
@@ -834,10 +835,12 @@ class _ProfileDetailsGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<AppSemanticColors>() ?? AppSemanticColors.light;
+    final colors = Theme.of(context).extension<AppSemanticColors>() ??
+        AppSemanticColors.light;
     return Material(
       color: colors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
           side: BorderSide(color: colors.border)),
       clipBehavior: Clip.antiAlias,
       child: Column(children: [

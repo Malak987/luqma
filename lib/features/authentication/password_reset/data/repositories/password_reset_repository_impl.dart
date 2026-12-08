@@ -55,6 +55,8 @@ class PasswordResetRepositoryImpl implements PasswordResetRepository {
         Failure(
           error.code,
           debugMessage: error.message,
+          backendCode: error.backendCode,
+          retryAfter: error.retryAfter,
         ),
       );
     } on FailureException {

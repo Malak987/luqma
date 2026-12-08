@@ -1,3 +1,4 @@
+import '../../../shared/domain/verification_resend_limiter.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -50,7 +51,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
 
   /// Mirrors `EmailVerificationCubit.resendCooldownRemaining` so the countdown
   /// label repaints without the cubit emitting a state every second.
-  late int _cooldownRemaining;
+  late VerificationLimit _limit;
   Timer? _cooldownTicker;
 
   /// True when the email arrived from Register and must not be edited.
@@ -60,8 +61,10 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
   void initState() {
     super.initState();
     _emailController = TextEditingController(text: widget.email?.trim() ?? '');
-    _cooldownRemaining = _cubit.resendCooldownRemaining;
+    _limit =
+        context.read<EmailVerificationCubit>().limitFor(_emailController.text);
     _startCooldownTicker();
+    if (_emailIsFixed) unawaited(_cubit.startFlow(_emailController.text));
   }
 
   @override
@@ -159,7 +162,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
               const SizedBox(height: AppSpacing.md),
               _ResendButton(
                 key: kEmailVerificationResendButtonKey,
-                remaining: _cooldownRemaining,
+                limit: _limit,
                 onResend: _submitResend,
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -197,9 +200,9 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
       return;
     }
 
-    if (state.lastAction == EmailVerificationAction.resend &&
-        state.message != null) {
-      _showMessage(context, state.message!);
+    if (state.lastAction == EmailVerificationAction.resend) {
+      _showMessage(
+          context, state.message ?? l10n.auth.verificationRequestAcknowledged);
     }
   }
 
@@ -217,7 +220,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
 
   void _submitResend() {
     final cubit = context.read<EmailVerificationCubit>();
-    if (!cubit.canResend) {
+    if (_limit.locked || _limit.seconds > 0 || cubit.state.isBusy) {
       return;
     }
     if (!_emailIsFixed && Validators.email(_emailController.text) != null) {
@@ -253,10 +256,10 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
         _cooldownTicker?.cancel();
         return;
       }
-      final remaining = _cubit.resendCooldownRemaining;
-      if (remaining != _cooldownRemaining) {
-        setState(() => _cooldownRemaining = remaining);
-      }
+      final limit = context
+          .read<EmailVerificationCubit>()
+          .limitFor(_emailController.text);
+      if (limit != _limit) setState(() => _limit = limit);
     });
   }
 
@@ -322,32 +325,42 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
 
 class _ResendButton extends StatelessWidget {
   const _ResendButton({
-    required this.remaining,
+    required this.limit,
     required this.onResend,
     super.key,
   });
 
-  final int remaining;
+  final VerificationLimit limit;
   final VoidCallback onResend;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final isCoolingDown = remaining > 0;
+    final isCoolingDown = limit.seconds > 0;
 
     return BlocSelector<EmailVerificationCubit, EmailVerificationState, bool>(
       selector: (state) => state.isResending,
       builder: (context, isResending) {
-        return AppButton(
-          text: isCoolingDown
-              ? l10n.auth.resendIn(remaining)
-              : '${l10n.auth.didNotReceiveCode} ${l10n.auth.resendOtp}',
-          width: double.infinity,
-          loading: isResending,
-          enabled: !isResending && !isCoolingDown,
-          semanticLabel: l10n.auth.resendOtp,
-          onPressed: onResend,
-        );
+        return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (limit.remaining >= 0)
+                Text(l10n.auth.verificationAttempts(limit.remaining)),
+              AppButton(
+                text: limit.locked
+                    ? l10n.auth.verificationLimitReached
+                    : isCoolingDown
+                        ? (limit.remaining < 0
+                            ? l10n.auth.resendIn(limit.seconds)
+                            : l10n.auth.verificationCooldown(limit.seconds))
+                        : '${l10n.auth.didNotReceiveCode} ${l10n.auth.resendOtp}',
+                width: double.infinity,
+                loading: isResending,
+                enabled: !isResending && !isCoolingDown && !limit.locked,
+                semanticLabel: l10n.auth.resendOtp,
+                onPressed: onResend,
+              )
+            ]);
       },
     );
   }

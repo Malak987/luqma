@@ -1,5 +1,8 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../cubit/store_details_cubit.dart';
 
 import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -35,10 +38,14 @@ class MenuItemDetailsSheet extends StatefulWidget {
     required this.item,
     this.initialSelection,
     this.onShare,
+    this.canOrder = true,
+    this.orderUnavailableMessage,
     super.key,
   });
   final MenuItem item;
   final VoidCallback? onShare;
+  final bool canOrder;
+  final String? orderUnavailableMessage;
   final MenuItemSelection? initialSelection;
   @override
   State<MenuItemDetailsSheet> createState() => _MenuItemDetailsSheetState();
@@ -73,6 +80,22 @@ class _MenuItemDetailsSheetState extends State<MenuItemDetailsSheet> {
   Widget build(BuildContext context) {
     final item = widget.item;
     final l10n = AppLocalizations.of(context);
+    final availability =
+        context.select((StoreDetailsCubit? details) => details == null
+            ? null
+            : (
+                details.state.store.isActive,
+                details.state.store.isOpenNow,
+                details.state.failed
+              ));
+    final storeAvailable = availability == null
+        ? widget.canOrder
+        : availability.$1 && availability.$2 == true && !availability.$3;
+    final storeUnknown = availability != null &&
+        availability.$1 &&
+        (availability.$2 == null ||
+            (availability.$2 == true && availability.$3));
+    final canOrder = storeAvailable && item.isActive;
     final copy = l10n.catalog;
     final arabic = l10n.locale.languageCode == 'ar';
     final theme = Theme.of(context);
@@ -153,7 +176,8 @@ class _MenuItemDetailsSheetState extends State<MenuItemDetailsSheet> {
                                 header: true,
                                 child: _MarkedMenuLabel(
                                   name,
-                                  style: theme.textTheme.headlineSmall?.copyWith(
+                                  style:
+                                      theme.textTheme.headlineSmall?.copyWith(
                                     color: colors.headingText,
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -161,12 +185,15 @@ class _MenuItemDetailsSheetState extends State<MenuItemDetailsSheet> {
                               ),
                             ),
                             const SizedBox(width: AppSpacing.sm),
-                            Flexible(child: Text(
+                            Flexible(
+                                child: Text(
                               copy.money(item.price),
                               textAlign: TextAlign.end,
-                              semanticsLabel: '${copy.price}: ${copy.money(item.price)}',
+                              semanticsLabel:
+                                  '${copy.price}: ${copy.money(item.price)}',
                               style: theme.textTheme.titleLarge?.copyWith(
-                                color: priceColor, fontWeight: FontWeight.w800,
+                                color: priceColor,
+                                fontWeight: FontWeight.w800,
                               ),
                             )),
                           ],
@@ -177,8 +204,9 @@ class _MenuItemDetailsSheetState extends State<MenuItemDetailsSheet> {
                         ],
                         if (altName.isNotEmpty &&
                             altName.toLowerCase() != name.toLowerCase())
-                          Text(altName, style: theme.textTheme.bodySmall?.copyWith(
-                              color: colors.mutedText)),
+                          Text(altName,
+                              style: theme.textTheme.bodySmall
+                                  ?.copyWith(color: colors.mutedText)),
                         if (item.isSoldByWeight || item.weight != null) ...[
                           const SizedBox(height: AppSpacing.sm),
                           MenuItemWeight(item: item),
@@ -279,17 +307,22 @@ class _MenuItemDetailsSheetState extends State<MenuItemDetailsSheet> {
                                 ),
                                 // Returns only documented cart selections. The
                                 // Cart service supplies the authoritative price.
-                                onPressed: () => Navigator.of(context).pop(
-                                  MenuItemSelection(
-                                    optionId: _optionId,
-                                    addonIds: _addonIds,
-                                    quantity: _quantity,
-                                  ),
-                                ),
+                                onPressed: !canOrder
+                                    ? null
+                                    : () => Navigator.of(context).pop(
+                                          MenuItemSelection(
+                                            optionId: _optionId,
+                                            addonIds: _addonIds,
+                                            quantity: _quantity,
+                                          ),
+                                        ),
                                 child: Text(
-                                  copy.addToCart,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                  storeAvailable
+                                      ? copy.addToCart
+                                      : storeUnknown
+                                          ? l10n.orders.storeAvailabilityUnknown
+                                          : (widget.orderUnavailableMessage ??
+                                              l10n.orders.storeClosed),
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w800,
                                     fontSize: 16,
@@ -350,8 +383,7 @@ class _SectionDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors =
-        Theme.of(context).extension<AppSemanticColors>() ??
+    final colors = Theme.of(context).extension<AppSemanticColors>() ??
         AppSemanticColors.light;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
@@ -429,19 +461,19 @@ class _Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-    decoration: BoxDecoration(
-      color: background,
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: Text(
-      text,
-      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-        color: foreground,
-        fontWeight: FontWeight.w800,
-      ),
-    ),
-  );
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          text,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: foreground,
+                fontWeight: FontWeight.w800,
+              ),
+        ),
+      );
 }
 
 RegExp _labelWords(String words) => RegExp(
@@ -465,7 +497,8 @@ final _extraCheeseLabel = _labelWords(
 );
 
 String? _menuLabelMark(String label) {
-  final normalized = label.trim().toLowerCase().replaceAll(_arabicLabelMarks, '');
+  final normalized =
+      label.trim().toLowerCase().replaceAll(_arabicLabelMarks, '');
   if (_tripleLabel.hasMatch(normalized)) return '×3';
   if (_doubleLabel.hasMatch(normalized)) return '×2';
   if ((normalized == 'hot' || _spicyLabel.hasMatch(normalized)) &&
@@ -583,9 +616,8 @@ class _ChoiceCard extends StatelessWidget {
         label: '$label, $priceText',
         excludeSemantics: true,
         child: Material(
-          color: selected
-              ? colors.primary.withValues(alpha: .07)
-              : colors.surface,
+          color:
+              selected ? colors.primary.withValues(alpha: .07) : colors.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
             side: BorderSide(
@@ -736,29 +768,30 @@ class _QuantityStepper extends StatelessWidget {
       String tooltip,
       VoidCallback? onTap, {
       required bool filled,
-    }) => Tooltip(
-      message: tooltip,
-      child: Material(
-        color: filled ? colors.primary : colors.surface,
-        shape: const CircleBorder(),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: SizedBox.square(
-            dimension: 38,
-            child: Icon(
-              icon,
-              size: 20,
-              color: onTap == null
-                  ? colors.mutedText.withValues(alpha: .4)
-                  : filled
-                  ? colors.onPrimary
-                  : colors.headingText,
+    }) =>
+        Tooltip(
+          message: tooltip,
+          child: Material(
+            color: filled ? colors.primary : colors.surface,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: SizedBox.square(
+                dimension: 38,
+                child: Icon(
+                  icon,
+                  size: 20,
+                  color: onTap == null
+                      ? colors.mutedText.withValues(alpha: .4)
+                      : filled
+                          ? colors.onPrimary
+                          : colors.headingText,
+                ),
+              ),
             ),
           ),
-        ),
-      ),
-    );
+        );
 
     return Container(
       padding: const EdgeInsets.all(5),

@@ -16,8 +16,28 @@ import 'package:luqma_app/core/notifications/notification_tap_router.dart';
 import 'package:luqma_app/core/notifications/push_notification_platform.dart';
 import 'package:luqma_app/core/notifications/push_notifications_service.dart';
 import 'package:luqma_app/core/storage/secure_storage_service.dart';
+import 'package:luqma_app/core/routing/app_routes.dart';
 import 'package:luqma_app/features/authentication/presentation/cubit/auth_session_cubit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:luqma_app/features/orders/domain/customer_order.dart';
+
+const _legacyOwner = '10000000-0000-4000-8000-000000000001';
+const _legacyOrderId = '20000000-0000-4000-8000-000000000001';
+const _legacyData = {
+  'orderId': _legacyOrderId,
+  'type': 'backend-test-event',
+  'status': '3',
+};
+const _currentOrder = CustomerOrder(
+  id: _legacyOrderId, userId: _legacyOwner, status: 5, items: [],
+);
+
+NotificationTapRouter _orderRouter(Future<OrdersPage> Function(int) getMyOrders) =>
+    NotificationTapRouter(resolve: NotificationDestinationResolver(
+      getMyOrders: getMyOrders,
+      getStore: (id) async => throw StateError('Unexpected store lookup'),
+      findProduct: (productId, storeId) async => null,
+    ).resolve);
 
 void main() {
   testWidgets('initialization reports a safe category without the error text', (tester) async {
@@ -169,27 +189,29 @@ void main() {
     expect(setup.platform.shown, isEmpty);
     expect(setup.preferences.getBool('push_android_account_changed'), isTrue);
   });
-  testWidgets('debug token is available during a sync outage and cleared on logout',
+  testWidgets('logout clears ownership and rotates a token after a failed upload',
       (tester) async {
     final setup = await _Setup.create(tester);
     setup.upload.failure = const Failure(FailureCode.network);
     await setup.start();
-    expect(setup.service.debugAndroidRegistrationToken, isNull);
-
     await setup.signIn('account-a');
-    expect(setup.service.debugAndroidRegistrationToken, 'device-a');
+
     expect(setup.upload.calls, hasLength(1));
+    expect(setup.preferences.getString('push_installation_owner'), 'account-a');
+    expect(await setup.storage.readAndroidPushBinding(), isNull);
 
     await setup.auth.logout();
     await tester.pump();
-    expect(setup.service.debugAndroidRegistrationToken, isNull);
+    expect(setup.platform.tokenDeletions, 1);
+    expect(setup.preferences.getString('push_installation_owner'), isNull);
+    expect(await setup.storage.readAndroidPushBinding(), isNull);
   });
 
   testWidgets('local foreground notification resolves its target only on tap', (tester) async {
     const owner = '10000000-0000-4000-8000-000000000001';
     const order = '20000000-0000-4000-8000-000000000001';
     final resolved = <NotificationDestination>[];
-    final router = NotificationTapRouter(resolve: (destination, _, _) async {
+    final router = NotificationTapRouter(resolve: (destination, owner, isCurrent) async {
       resolved.add(destination);
       return null;
     });
@@ -214,6 +236,175 @@ void main() {
     await tester.pump();
     expect(resolved.single.orderId, order);
     expect(routes, hasLength(1));
+  });
+
+  testWidgets('Android captures an early warm tap during local plugin setup',
+      (tester) async {
+    final pages = <int>[];
+    final router = _orderRouter((page) async {
+      pages.add(page);
+      return const OrdersPage([_currentOrder], 1, false);
+    });
+    final setup = await _Setup.create(tester, router: router,
+        previousOwner: _legacyOwner);
+    await setup.storage.saveAndroidPushBinding(_legacyOwner, 'device-a');
+    await setup.signIn(_legacyOwner);
+    final routes = <RouteSettings?>[];
+    addTearDown(router.attach(routes.add));
+    final presentation = Completer<void>();
+    setup.platform.presentationGate = presentation;
+    final start = setup.service.start();
+    await tester.pump();
+
+    expect(setup.platform.presentationStarted, isTrue);
+    setup.platform.opened.add(
+      const RemoteMessage(messageId: 'early-warm', data: _legacyData),
+    );
+    await tester.pump();
+    expect(routes, isEmpty);
+    presentation.complete();
+    await start;
+    await tester.pump();
+
+    expect(pages, [1]);
+    expect(routes.single?.name, AppRoutes.orderDetails);
+    expect(routes.single?.arguments, same(_currentOrder));
+  });
+
+  for (final legacy in [true, false]) {
+    testWidgets('cold Android tap waits for auth and shell, not FCM token (legacy=$legacy)',
+        (tester) async {
+      final pages = <int>[];
+      final router = _orderRouter((page) async {
+        pages.add(page);
+        return const OrdersPage([_currentOrder], 1, false);
+      });
+      final setup = await _Setup.create(tester, router: router,
+          previousOwner: _legacyOwner);
+      await setup.storage.saveAndroidPushBinding(_legacyOwner, 'device-a');
+      final token = Completer<String?>();
+      setup.platform.tokenGate = token;
+      final message = RemoteMessage(messageId: 'cold-tap', data: legacy
+          ? _legacyData
+          : const {
+              'version': '1', 'type': 'order_status',
+              'recipientUserId': _legacyOwner, 'orderId': _legacyOrderId,
+            });
+      setup.platform.coldRemote = message;
+      await setup.start();
+      await setup.service.start();
+      expect(setup.platform.initialReads, 1);
+      expect(pages, isEmpty);
+
+      await setup.signIn(_legacyOwner);
+      expect(pages, isEmpty);
+      expect(setup.platform.tokenReads, 1);
+      expect(setup.upload.calls, isEmpty);
+
+      final routes = <RouteSettings?>[];
+      addTearDown(router.attach(routes.add));
+      await tester.pump();
+      expect(routes.single?.name, AppRoutes.orderDetails);
+      expect(routes.single?.arguments, same(_currentOrder));
+
+      setup.platform.opened.add(message);
+      await tester.pump();
+      expect(pages, [1]);
+      expect(routes, hasLength(1));
+      token.complete('device-a');
+      await tester.pump();
+    });
+  }
+
+  for (final path in ['foreground', 'background', 'cold_remote', 'cold_local']) {
+    testWidgets('legacy $path tap opens current authorized order', (tester) async {
+      final pages = <int>[];
+      final router = _orderRouter((page) async {
+        pages.add(page);
+        return const OrdersPage([_currentOrder], 1, false);
+      });
+      final setup = await _Setup.create(tester, router: router,
+          previousOwner: _legacyOwner);
+      await setup.storage.saveAndroidPushBinding(_legacyOwner, 'device-a');
+      final routes = <RouteSettings?>[];
+      const remote = RemoteMessage(messageId: 'legacy', data: _legacyData);
+      if (path == 'cold_remote') setup.platform.coldRemote = remote;
+      if (path == 'cold_local') {
+        setup.platform.coldLocal = jsonEncode({
+          'owner': _legacyOwner, 'id': 'legacy', 'data': _legacyData,
+        });
+      }
+      await setup.start();
+      expect(pages, isEmpty);
+      await setup.signIn(_legacyOwner);
+      expect(routes, isEmpty);
+      addTearDown(router.attach(routes.add));
+
+      if (path == 'foreground') {
+        setup.platform.send('legacy', data: _legacyData);
+        await tester.pump();
+        expect(setup.platform.shown, hasLength(1));
+        expect(routes, isEmpty);
+        expect(pages, [1]);
+        setup.platform.onLocalTap!(setup.platform.lastShownPayload);
+        setup.platform.onLocalTap!(setup.platform.lastShownPayload);
+      } else if (path == 'background') {
+        setup.platform.opened.add(remote);
+      }
+      await tester.pump();
+
+      expect(routes.single?.name, AppRoutes.orderDetails);
+      expect(routes.single?.arguments, same(_currentOrder));
+      expect(pages, path == 'foreground' ? [1, 1] : [1]);
+    });
+  }
+
+  testWidgets('unverified legacy order text is withheld in the foreground',
+      (tester) async {
+    final pages = <int>[];
+    final router = _orderRouter((page) async {
+      pages.add(page);
+      return const OrdersPage([], 1, false);
+    });
+    final routes = <RouteSettings?>[];
+    addTearDown(router.attach(routes.add));
+    final setup = await _Setup.create(tester, router: router);
+    await setup.signIn(_legacyOwner);
+    await setup.start();
+
+    setup.platform.send('unknown-legacy-order', data: _legacyData);
+    await tester.pump();
+    expect(setup.platform.shown, isEmpty);
+    expect(routes, isEmpty);
+    expect(pages, [1]);
+  });
+
+  testWidgets('account switch discards a pending legacy lookup',
+      (tester) async {
+    final lookup = Completer<OrdersPage>();
+    final pages = <int>[];
+    final router = _orderRouter((page) {
+      pages.add(page);
+      return lookup.future;
+    });
+    final routes = <RouteSettings?>[];
+    addTearDown(router.attach(routes.add));
+    final setup = await _Setup.create(tester, router: router);
+    await setup.signIn(_legacyOwner);
+    await setup.start();
+
+    setup.platform.opened.add(
+      const RemoteMessage(messageId: 'old-legacy', data: _legacyData),
+    );
+    await tester.pump();
+    expect(pages, [1]);
+    await setup.auth.logout();
+    await tester.pump();
+    await setup.signIn('10000000-0000-4000-8000-000000000002');
+
+    lookup.complete(const OrdersPage([_currentOrder], 1, false));
+    await tester.pump();
+    expect(routes, isEmpty);
   });
 
   testWidgets('Android background tap opens using a trusted binding during an upload failure',
@@ -383,6 +574,9 @@ class _Platform extends PushNotificationPlatform {
   void Function(String?)? onLocalTap;
   RemoteMessage? coldRemote;
   String? coldLocal;
+  Completer<void>? presentationGate;
+  Completer<String?>? tokenGate;
+  int initialReads = 0;
   final shown = <int>[];
   Object? initializationError;
   bool presentationStarted = false;
@@ -406,6 +600,7 @@ class _Platform extends PushNotificationPlatform {
   }) async {
     presentationStarted = true;
     this.onLocalTap = onLocalTap;
+    await presentationGate?.future;
   }
   @override
   Stream<String> get tokenChanges => _tokens.stream;
@@ -414,7 +609,10 @@ class _Platform extends PushNotificationPlatform {
   @override
   Stream<RemoteMessage> get openedMessages => opened.stream;
   @override
-  Future<RemoteMessage?> initialMessage() async => coldRemote;
+  Future<RemoteMessage?> initialMessage() async {
+    initialReads++;
+    return coldRemote;
+  }
   @override
   Future<String?> localLaunchPayload() async => coldLocal;
   @override
@@ -429,7 +627,8 @@ class _Platform extends PushNotificationPlatform {
   @override
   Future<String?> getToken() async {
     tokenReads++;
-    return token;
+    final pending = tokenGate;
+    return pending == null ? token : await pending.future;
   }
   @override
   Future<void> deleteToken() async {

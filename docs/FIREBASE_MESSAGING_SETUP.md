@@ -83,10 +83,10 @@ FCM's `notification` object.
 | `restaurantId` | Store UUID. Required for restaurant and product types. |
 | `productId` | Menu item UUID belonging to the given store. Required for product offers. |
 
-On a signed-in Android debug build, open **Account → FCM token (Debug) →
-Copy**. This reads the last token obtained by the existing service. It does
-not trigger a new registration or send the token anywhere. Paste it only in
-Firebase Console's test message dialog.
+For manual tests, use a dedicated test account and deliver automatic messages
+through the authorized test backend. Use an existing authorized test device
+registration for Console tests. Keep test registration tokens out of logs,
+reports and screenshots.
 
 For a Firebase Console test, add these custom data pairs to a test notification
 for a signed-in Android test device:
@@ -114,6 +114,27 @@ the existing repositories, with products scoped to the selected store.
 Unavailable catalog targets return to Home. The app ignores URLs and named
 routes supplied by FCM.
 
+### Legacy Android order notifications
+
+The current automatic backend sender can send exactly `orderId`, `status`,
+and `type` with no version or recipient. For this shape, the app accepts a
+valid order UUID, a nonempty string type, and a known order status code
+(`0`–`6`) or lifecycle name. This path opens orders only. An explicit version
+always uses the versioned rules, and an invalid or mismatched explicit
+recipient still causes rejection.
+
+Before displaying a local foreground notification for a legacy order, Luqma
+checks the exact order UUID in the authenticated customer's GetMyOrders
+pages. It checks again on tap, verifies that the session is still current,
+and uses the returned order details. The status in the push never updates
+the order on its own. If an order is unavailable, the app uses the existing
+safe fallback. Receiving a notification does not navigate.
+
+Android can render notification text in the background or on a terminated
+app before Flutter can check which customer is signed in. Preventing old
+account content from being shown in those states still requires the server
+to unbind old tokens. Client-side checks still protect in-app navigation.
+
 ## Android reliability and account ownership
 
 On Android debug builds, the service emits fixed diagnostic categories for
@@ -130,13 +151,13 @@ rotated token must be acknowledged before the app trusts that binding. A
 backend authentication rejection invalidates this locally trusted binding.
 Logout and account switching clear it and rotate the Firebase token.
 
-The current notification contract has no verifiable recipient field. Once the
-app observes that an Android installation has switched accounts, it suppresses
-foreground notification text on that installation, including after restart.
-An accepted push may still trigger a refresh of the authenticated customer's
-own orders. This safeguard applies to Dart-rendered banners. Android renders
-OS notification messages in the background, so the backend must keep their
-content generic until recipient handling is agreed and verified.
+Once Luqma observes that an Android installation has switched accounts, it
+suppresses foreground notification text under the existing account-history
+guard, including after restart. A legacy order notice can be shown only
+after the current customer’s order lookup verifies ownership. An accepted
+push may still trigger a refresh of the authenticated customer's own orders.
+These checks apply to banners shown by Flutter. For OS-rendered notifications,
+use generic visible content until the backend can unbind old tokens.
 
 The backend needs to associate each registration token with exactly one
 account atomically. Repeated saves of the same token/account should be safe.
@@ -167,3 +188,37 @@ an OS push already in transit.
    content, the old token is deleted before the next binding is saved, and
    unverified foreground text stays hidden after account switching. Check OS
    delivery and server-side unbinding separately.
+
+### Release build checks
+
+The shared Android manifest includes the exact `FLUTTER_NOTIFICATION_CLICK`
+filter with the `DEFAULT` category on `MainActivity`. Android uses
+`luqma_customer_updates` as the default notification channel and requests
+notification permission on supported versions. Automatic token setup remains
+disabled until the app has an authenticated session and permission.
+
+Build and inspect the release artifact with the approved Android Firebase
+client configuration. The repository does not ship
+`android/app/google-services.json`. The checked-in Gradle release build
+currently uses the debug signing configuration, so supply the approved
+production signing setup before distributing an APK or app bundle.
+
+```bash
+flutter build apk --release
+find build/app/intermediates -path '*/merged_manifest*/release/*' -name AndroidManifest.xml
+```
+
+After installing the correctly signed build, check the installed intent
+resolution and repeat the device checklist in all three app states:
+
+```bash
+adb shell cmd package resolve-activity --brief \
+  -a FLUTTER_NOTIFICATION_CLICK \
+  -c android.intent.category.DEFAULT \
+  -p com.example.luqma_app
+```
+
+The expected component is `com.example.luqma_app/.MainActivity`. The
+`tool/check_android_notification_activity.sh` smoke test also checks cold
+and warm activity launches through this action. It does not exercise FCM
+delivery or authorization.

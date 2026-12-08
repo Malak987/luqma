@@ -1,3 +1,5 @@
+import '../../../../../core/network/retry_after.dart';
+import '../../../../../core/network/retry_interceptor.dart';
 import 'package:dio/dio.dart';
 
 import '../../../../../core/error/failures.dart';
@@ -63,6 +65,8 @@ class PasswordResetRemoteDataSourceImpl
         options: Options(
           extra: <String, dynamic>{
             DioClient.requiresAuthenticationExtraKey: false,
+            if (path == ApiConstants.forgotPassword)
+              RetryInterceptor.disableKey: true,
           },
         ),
       );
@@ -83,6 +87,19 @@ class PasswordResetRemoteDataSourceImpl
 
       return envelope.data!;
     } on DioException catch (error) {
+      if (path == ApiConstants.forgotPassword &&
+          error.response?.statusCode == 429) {
+        throw RemoteException(
+          code: FailureCode.validation,
+          backendCode: 'verification_throttled',
+          retryAfter:
+              retryAfterDelay(error.response?.headers.value('retry-after')),
+        );
+      }
+      if (path == ApiConstants.forgotPassword &&
+          error.response?.statusCode == 404) {
+        throw const RemoteException(code: FailureCode.validation);
+      }
       throw _mapDioException(error, operation);
     } on RemoteException {
       rethrow;

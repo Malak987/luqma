@@ -17,6 +17,12 @@ class AccountTranslations {
   String get deleteAccountMessage => _isArabic
       ? 'سيُحذف حساب لقمة المرتبط بهذا البريد نهائيًا، وسيتم تسجيل خروجك. لا يمكنك التراجع عن الحذف.'
       : 'This permanently deletes the Luqma account linked to this email and signs you out. It cannot be undone.';
+  String get deleteAccountPhrase => _isArabic ? 'مسح الحساب' : 'DELETE ACCOUNT';
+  String get deleteAccountInstruction => _isArabic
+      ? 'اكتب العبارة التالية لتأكيد الحذف:'
+      : 'Type the following phrase to confirm deletion:';
+  String get deleteAccountConfirmation =>
+      _isArabic ? 'عبارة التأكيد' : 'Confirmation phrase';
   String get deleteAccountFailed => _isArabic
       ? 'تعذّر تأكيد حذف الحساب.'
       : 'Could not confirm account deletion.';
@@ -37,8 +43,7 @@ class AccountTranslations {
 
   String get unavailable =>
       _isArabic ? 'غير متاح حاليًا' : 'Currently unavailable';
-  String get emailVerified =>
-      _isArabic ? 'البريد موثّق' : 'Email verified';
+  String get emailVerified => _isArabic ? 'البريد موثّق' : 'Email verified';
   String get emailNotVerified =>
       _isArabic ? 'البريد غير موثّق' : 'Email not verified';
 
@@ -70,9 +75,9 @@ class AccountTranslations {
   String get profileSaveFailed => _isArabic
       ? 'تعذر حفظ التغييرات. حاول مرة أخرى.'
       : 'Your changes could not be saved. Please try again.';
-  String get profileUpdated =>
-      _isArabic ? 'تم تحديث الملف الشخصي بنجاح'
-          : 'Your profile has been updated';
+  String get profileUpdated => _isArabic
+      ? 'تم تحديث الملف الشخصي بنجاح'
+      : 'Your profile has been updated';
 
   /// Shown under the email field, before the user does anything: the API is
   /// verified to ignore this field, so the form must not imply it is editable.
@@ -98,8 +103,7 @@ class AccountTranslations {
       : 'Enter the code we sent to your email and choose a new password.';
   String get resetCodeSentTo =>
       _isArabic ? 'أرسلنا رمز التحقق إلى' : 'We sent a verification code to';
-  String get resetCodeDelivered =>
-      _isArabic ? 'تم إرسال الرمز' : 'Code sent';
+  String get resetCodeDelivered => _isArabic ? 'تم إرسال الرمز' : 'Code sent';
   String get sendingResetCode =>
       _isArabic ? 'جارٍ إرسال الرمز' : 'Sending the code';
   String get resetCodeSendFailed => _isArabic

@@ -1,3 +1,4 @@
+import '../../../shared/domain/verification_resend_limiter.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -51,7 +52,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
   final _passwordFocusNode = FocusNode();
   final _confirmPasswordFocusNode = FocusNode();
 
-  late int _cooldownRemaining;
+  late VerificationLimit _limit;
   Timer? _cooldownTicker;
 
   /// The email is fixed once the Forgot screen handed it over; the user must
@@ -70,7 +71,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
     _emailController = TextEditingController(
       text: widget.email?.trim() ?? cubit.state.email ?? '',
     );
-    _cooldownRemaining = cubit.requestCooldownRemaining;
+    _limit = context.read<PasswordResetCubit>().limitFor(_emailController.text);
     _startCooldownTicker();
   }
 
@@ -203,25 +204,38 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
               ),
               const SizedBox(height: AppSpacing.md),
               // Rebuilt with the page, not by a `BlocSelector`: the countdown
-              // text comes from `_cooldownRemaining`, which the ticker updates
+              // text comes from `_limit`, which the ticker updates
               // with `setState`, and a selector would leave it stale because it
               // only rebuilds when its selected value changes.
               BlocBuilder<PasswordResetCubit, PasswordResetState>(
                 builder: (context, state) {
                   final isResending = state.isResending;
-                  final coolingDown = _cooldownRemaining > 0;
-                  return AppButton(
-                    key: kResetPasswordResendKey,
-                    text: coolingDown
-                        ? l10n.auth.resendIn(_cooldownRemaining)
-                        : '${l10n.auth.didNotReceiveResetCode} '
-                            '${l10n.auth.resendResetCode}',
-                    width: double.infinity,
-                    loading: isResending,
-                    enabled: !isResending && !coolingDown,
-                    semanticLabel: l10n.auth.resendResetCode,
-                    onPressed: _submitResend,
-                  );
+                  final coolingDown = _limit.seconds > 0;
+                  return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (_limit.remaining >= 0)
+                          Text(
+                              l10n.auth.verificationAttempts(_limit.remaining)),
+                        AppButton(
+                          key: kResetPasswordResendKey,
+                          text: _limit.locked
+                              ? l10n.auth.verificationLimitReached
+                              : coolingDown
+                                  ? (_limit.remaining < 0
+                                      ? l10n.auth.resendIn(_limit.seconds)
+                                      : l10n.auth
+                                          .verificationCooldown(_limit.seconds))
+                                  : '${l10n.auth.didNotReceiveResetCode} '
+                                      '${l10n.auth.resendResetCode}',
+                          width: double.infinity,
+                          loading: isResending,
+                          enabled:
+                              !isResending && !coolingDown && !_limit.locked,
+                          semanticLabel: l10n.auth.resendResetCode,
+                          onPressed: _submitResend,
+                        )
+                      ]);
                 },
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -264,10 +278,9 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
       return;
     }
 
-    if (state.isCodeSent &&
-        state.lastAction == PasswordResetAction.resend &&
-        state.message != null) {
-      _showMessage(context, state.message!);
+    if (state.isCodeSent && state.lastAction == PasswordResetAction.resend) {
+      _showMessage(
+          context, state.message ?? l10n.auth.verificationRequestAcknowledged);
     }
   }
 
@@ -286,7 +299,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
 
   void _submitResend() {
     final cubit = context.read<PasswordResetCubit>();
-    if (!cubit.canRequest) {
+    if (_limit.locked || _limit.seconds > 0 || cubit.state.isBusy) {
       return;
     }
     // Only validate the address when it is editable; otherwise a fixed email
@@ -321,11 +334,9 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
         _cooldownTicker?.cancel();
         return;
       }
-      final remaining =
-          context.read<PasswordResetCubit>().requestCooldownRemaining;
-      if (remaining != _cooldownRemaining) {
-        setState(() => _cooldownRemaining = remaining);
-      }
+      final limit =
+          context.read<PasswordResetCubit>().limitFor(_emailController.text);
+      if (limit != _limit) setState(() => _limit = limit);
     });
   }
 

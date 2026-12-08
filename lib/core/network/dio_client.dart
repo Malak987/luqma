@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:luqma_app/core/network/api_constants.dart';
 import 'package:luqma_app/core/network/retry_interceptor.dart';
@@ -46,6 +48,39 @@ class DioClient {
 
   final SecureStorageService _secureStorageService;
   final Dio _dio;
+  static const _sessionKey = 'authenticatedRequestGeneration';
+  int _generation = 0;
+  bool _sessionEnding = false;
+  Future<void> Function()? _onSessionRejected;
+  CancelToken _sessionRequests = CancelToken();
+
+  void startAuthenticatedSession() => _sessionEnding = false;
+
+  void onSessionRejected(Future<void> Function() handler) {
+    _onSessionRejected = handler;
+  }
+
+  void endAuthenticatedSession() {
+    _sessionEnding = true;
+    _generation++;
+    _sessionRequests.cancel();
+    _sessionRequests = CancelToken();
+    _stripAuthorization(_dio.options.headers);
+  }
+
+  void _stripAuthorization(Map<String, dynamic> headers) {
+    headers.removeWhere((key, _) => key.toLowerCase() == 'authorization');
+  }
+
+  bool _isStale(RequestOptions options) {
+    final generation = options.extra[_sessionKey];
+    return generation != null && (_sessionEnding || generation != _generation);
+  }
+
+  DioException _cancelled(RequestOptions options) {
+    _stripAuthorization(options.headers);
+    return DioException(requestOptions: options, type: DioExceptionType.cancel);
+  }
 
   Dio get dio => _dio;
 
@@ -56,14 +91,24 @@ class DioClient {
     final requiresAuthentication =
         options.extra[requiresAuthenticationExtraKey] == true;
 
+    _stripAuthorization(options.headers);
     if (!requiresAuthentication) {
-      options.headers.removeWhere(
-        (key, _) => key.toLowerCase() == 'authorization',
-      );
       handler.next(options);
       return;
     }
 
+    options.extra.putIfAbsent(_sessionKey, () => _generation);
+    options.cancelToken ??= _sessionRequests;
+    if (_isStale(options) || options.cancelToken?.isCancelled == true) {
+      handler.reject(_cancelled(options));
+      return;
+    }
+    final expected = options.extra.remove(expectedAuthTokenExtraKey);
+    if (expected != null) {
+      // A token upload was pinned to these credentials. Automatic retries
+      // must never discard that constraint.
+      options.extra[RetryInterceptor.disableKey] = true;
+    }
     final owner = options.extra[expectedUserIdExtraKey];
     final String? token;
     try {
@@ -82,9 +127,10 @@ class DioClient {
       ));
       return;
     }
-    final expected = options.extra.remove(expectedAuthTokenExtraKey);
-    if (expected != null && (expected != token || options.cancelToken?.isCancelled == true)) {
-      handler.reject(DioException(requestOptions: options, type: DioExceptionType.cancel));
+    if (_isStale(options) ||
+        options.cancelToken?.isCancelled == true ||
+        (expected != null && expected != token)) {
+      handler.reject(_cancelled(options));
       return;
     }
     if (token != null && token.isNotEmpty) {
@@ -106,6 +152,10 @@ class DioClient {
     Response<dynamic> response,
     ResponseInterceptorHandler handler,
   ) {
+    if (_isStale(response.requestOptions)) {
+      handler.reject(_cancelled(response.requestOptions));
+      return;
+    }
     handler.next(response);
   }
 
@@ -113,6 +163,17 @@ class DioClient {
     DioException error,
     ErrorInterceptorHandler handler,
   ) {
+    if (_isStale(error.requestOptions)) {
+      handler.next(_cancelled(error.requestOptions));
+      return;
+    }
+    final rejectSession = _onSessionRejected;
+    if (rejectSession != null &&
+        error.response?.statusCode == 401 &&
+        error.requestOptions.extra[_sessionKey] != null &&
+        error.requestOptions.headers['Authorization'] != null) {
+      unawaited(rejectSession().catchError((Object _) {}));
+    }
     handler.next(error);
   }
 }

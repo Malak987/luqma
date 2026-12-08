@@ -130,6 +130,13 @@ class _RegisterPageState extends State<RegisterPage> {
               RegisterSubmitButton(onPressed: _submit),
               const SizedBox(height: AppSpacing.sm),
               TextButton(
+                onPressed: () {
+                  if (context.read<RegisterCubit>().state.isLoading) return;
+                  AppRouter.replaceWithNamed(context, AppRoutes.verification);
+                },
+                child: Text(l10n.auth.alreadyHaveVerificationCode),
+              ),
+              TextButton(
                 onPressed: () => _backToLogin(context),
                 child: Text(l10n.auth.backToLogin),
               ),

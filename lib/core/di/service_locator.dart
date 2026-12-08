@@ -1,3 +1,5 @@
+import '../../features/authentication/shared/domain/verification_resend_limiter.dart';
+import '../../features/catalog/domain/usecases/ensure_store_open_use_case.dart';
 import '../../features/account/data/repositories/account_deletion_repository_impl.dart';
 import '../../features/account/domain/repositories/account_deletion_repository.dart';
 
@@ -243,7 +245,10 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
 
   if (!sl.isRegistered<RegisterUseCase>()) {
     sl.registerLazySingleton<RegisterUseCase>(
-      () => RegisterUseCase(sl<RegisterRepository>()),
+      () => RegisterUseCase(
+        sl<RegisterRepository>(),
+        resendLimiter: sl<VerificationResendLimiter>(),
+      ),
     );
   }
 
@@ -283,11 +288,22 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
     );
   }
 
+  if (!sl.isRegistered<VerificationResendLimiter>()) {
+    sl.registerLazySingleton(() {
+      final storage = sl<SecureStorageService>();
+      return VerificationResendLimiter(
+        read: storage.readVerificationLimits,
+        write: storage.writeVerificationLimits,
+      );
+    });
+  }
+
   if (!sl.isRegistered<EmailVerificationCubit>()) {
     sl.registerFactory<EmailVerificationCubit>(
       () => EmailVerificationCubit(
         confirmEmailUseCase: sl<ConfirmEmailUseCase>(),
         resendOtpUseCase: sl<ResendOtpUseCase>(),
+        resendLimiter: sl<VerificationResendLimiter>(),
       ),
     );
   }
@@ -329,6 +345,7 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
       () => PasswordResetCubit(
         forgotPasswordUseCase: sl<ForgotPasswordUseCase>(),
         resetPasswordUseCase: sl<ResetPasswordUseCase>(),
+        resendLimiter: sl<VerificationResendLimiter>(),
       ),
     );
   }
@@ -339,12 +356,13 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
 
   if (!sl.isRegistered<NotificationTapRouter>()) {
     sl.registerLazySingleton(() => NotificationTapRouter(
-      resolve: NotificationDestinationResolver(
-        getMyOrders: (page) => sl<GetMyOrdersUseCase>()(page, null),
-        getStore: (id) => sl<GetStoreDetailsUseCase>()(id, force: true),
-        findProduct: (item, store) => sl<FindMenuItemUseCase>()(item, storeId: store),
-      ).resolve,
-    ));
+          resolve: NotificationDestinationResolver(
+            getMyOrders: (page) => sl<GetMyOrdersUseCase>()(page, null),
+            getStore: (id) => sl<GetStoreDetailsUseCase>()(id, force: true),
+            findProduct: (item, store) =>
+                sl<FindMenuItemUseCase>()(item, storeId: store),
+          ).resolve,
+        ));
   }
   if (!sl.isRegistered<FcmTokenRemoteDataSource>()) {
     sl.registerLazySingleton(() => FcmTokenRemoteDataSource(sl<DioClient>()));
@@ -370,28 +388,35 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
 
   if (!sl.isRegistered<AuthSessionCubit>()) {
     sl.registerLazySingleton<AuthSessionCubit>(
-      () => AuthSessionCubit(
-        secureStorageService: sl<SecureStorageService>(),
-        accountDeletion: sl<AccountDeletionRepository>(),
-        onSessionEnding: () {
-          if (sl.isRegistered<PushNotificationsService>()) {
-            sl<PushNotificationsService>().sessionEnding();
-          }
-        },
-        onSessionCleared: () async {
-          await sl<AddressSnapshotCache>().clear();
-          // Per-account state that these singletons outlive: without this the
-          // next account to sign in on this device would briefly see the
-          // previous user's profile, or be offered the previous user's address
-          // on the Reset screen.
-          if (sl.isRegistered<ProfileCubit>()) {
-            sl<ProfileCubit>().reset();
-          }
-          if (sl.isRegistered<PasswordResetCubit>()) {
-            sl<PasswordResetCubit>().clearCachedEmail();
-          }
-        },
-      ),
+      () {
+        final client = sl<DioClient>();
+        final session = AuthSessionCubit(
+          secureStorageService: sl<SecureStorageService>(),
+          accountDeletion: sl<AccountDeletionRepository>(),
+          onSessionAuthenticated: client.startAuthenticatedSession,
+          onSessionEnding: () {
+            client.endAuthenticatedSession();
+            if (sl.isRegistered<PushNotificationsService>()) {
+              sl<PushNotificationsService>().sessionEnding();
+            }
+          },
+          onSessionCleared: () async {
+            // Per-account state that these singletons outlive: without this the
+            // next account to sign in on this device would briefly see the
+            // previous user's profile, or be offered the previous user's address
+            // on the Reset screen.
+            if (sl.isRegistered<ProfileCubit>()) {
+              sl<ProfileCubit>().reset();
+            }
+            if (sl.isRegistered<PasswordResetCubit>()) {
+              sl<PasswordResetCubit>().clearCachedEmail();
+            }
+            await sl<AddressSnapshotCache>().clear();
+          },
+        );
+        client.onSessionRejected(session.logout);
+        return session;
+      },
     );
   }
 
@@ -520,10 +545,12 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
     );
   }
   if (!sl.isRegistered<GetStoreOffersUseCase>()) {
-    sl.registerLazySingleton(() => GetStoreOffersUseCase(sl<StoreOffersRepository>()));
+    sl.registerLazySingleton(
+        () => GetStoreOffersUseCase(sl<StoreOffersRepository>()));
   }
   if (!sl.isRegistered<GetStoreOfferUseCase>()) {
-    sl.registerLazySingleton(() => GetStoreOfferUseCase(sl<StoreOffersRepository>()));
+    sl.registerLazySingleton(
+        () => GetStoreOfferUseCase(sl<StoreOffersRepository>()));
   }
 
   if (!sl.isRegistered<OrderRemoteDataSource>()) {
@@ -531,26 +558,40 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
   }
   if (!sl.isRegistered<OrderRepository>()) {
     sl.registerLazySingleton<OrderRepository>(() => OrderRepositoryImpl(
-      sl<OrderRemoteDataSource>(), sl<SecureStorageService>(),
-    ));
+          sl<OrderRemoteDataSource>(),
+          sl<SecureStorageService>(),
+        ));
+  }
+  if (!sl.isRegistered<EnsureStoreOpenUseCase>()) {
+    sl.registerLazySingleton(
+        () => EnsureStoreOpenUseCase(sl<GetStoreDetailsUseCase>()));
   }
   if (!sl.isRegistered<PlaceOrderUseCase>()) {
-    sl.registerLazySingleton(() => PlaceOrderUseCase(sl<OrderRepository>()));
+    sl.registerLazySingleton(() => PlaceOrderUseCase(
+          sl<OrderRepository>(),
+          ensureOpen: sl<EnsureStoreOpenUseCase>(),
+        ));
   }
   if (!sl.isRegistered<GetMyOrdersUseCase>()) {
     sl.registerLazySingleton(() => GetMyOrdersUseCase(sl<OrderRepository>()));
   }
   if (!sl.isRegistered<GetStoreTablesUseCase>()) {
     sl.registerLazySingleton(() => GetStoreTablesUseCase(
-      sl<OrderRepository>(), sl<GetMenuItemsUseCase>(), sl<CatalogPaging>(),
-    ));
+          sl<OrderRepository>(),
+          sl<GetMenuItemsUseCase>(),
+          sl<CatalogPaging>(),
+        ));
   }
   if (!sl.isRegistered<CheckoutCubit>()) {
-    sl.registerFactory(() => CheckoutCubit(sl<PlaceOrderUseCase>(), sl<GetStoreTablesUseCase>(),
-      getStore: sl<GetStoreDetailsUseCase>(), getStores: sl<GetStoresUseCase>(),
-      getAddresses: sl<GetMyAddressesUseCase>(),
-      getOffers: sl<GetStoreOffersUseCase>(), getOffer: sl<GetStoreOfferUseCase>(),
-    ));
+    sl.registerFactory(() => CheckoutCubit(
+          sl<PlaceOrderUseCase>(),
+          sl<GetStoreTablesUseCase>(),
+          getStore: sl<GetStoreDetailsUseCase>(),
+          getStores: sl<GetStoresUseCase>(),
+          getAddresses: sl<GetMyAddressesUseCase>(),
+          getOffers: sl<GetStoreOffersUseCase>(),
+          getOffer: sl<GetStoreOfferUseCase>(),
+        ));
   }
   if (!sl.isRegistered<MyOrdersCubit>()) {
     sl.registerFactory(() => MyOrdersCubit(sl<GetMyOrdersUseCase>()));
@@ -578,6 +619,8 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
         updateToCartUseCase: sl<UpdateToCartUseCase>(),
         clearCartUseCase: sl<ClearCartUseCase>(),
         getMyCartUseCase: sl<GetMyCartUseCase>(),
+        ensureOpen: sl<EnsureStoreOpenUseCase>(),
+        verifyCartStore: sl<GetStoreTablesUseCase>().verifyCartStore,
       ),
     );
   }
@@ -702,19 +745,20 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
     const routesUrl = String.fromEnvironment('LUQMA_ROUTES_URL');
     if (routesUrl.isNotEmpty && !sl.isRegistered<GoogleStoreRouteDistance>()) {
       sl.registerLazySingleton(() => GoogleStoreRouteDistance(
-                Dio(BaseOptions(
-                  connectTimeout: const Duration(seconds: 8),
-                  receiveTimeout: const Duration(seconds: 20),
-                  sendTimeout: const Duration(seconds: 8),
-                )),
-                endpoint: routesUrl,
-                getToken: sl<SecureStorageService>().getToken,
-              ));
+            Dio(BaseOptions(
+              connectTimeout: const Duration(seconds: 8),
+              receiveTimeout: const Duration(seconds: 20),
+              sendTimeout: const Duration(seconds: 8),
+            )),
+            endpoint: routesUrl,
+            getToken: sl<SecureStorageService>().getToken,
+          ));
     }
     sl.registerLazySingleton<GetStoresUseCase>(
       () => GetStoresUseCase(
         sl<StoreDiscoveryRepository>(),
-        routeDistance: routesUrl.isEmpty ? null : sl<GoogleStoreRouteDistance>(),
+        routeDistance:
+            routesUrl.isEmpty ? null : sl<GoogleStoreRouteDistance>(),
         getMenuItems: sl<GetMenuItemsUseCase>(),
         menuPaging: sl<CatalogPaging>(),
       ),
@@ -842,8 +886,8 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
 
   if (!sl.isRegistered<DeleteAddressUseCase>()) {
     sl.registerLazySingleton(() => DeleteAddressUseCase(
-      AddressRepositoryImpl(sl<AddressRemoteDataSource>()),
-    ));
+          AddressRepositoryImpl(sl<AddressRemoteDataSource>()),
+        ));
   }
 
   if (!sl.isRegistered<GetMyAddressesUseCase>()) {

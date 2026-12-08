@@ -18,10 +18,11 @@ class PriceRangeSheet extends StatefulWidget {
   final num ceiling;
 
   List<num> get stops => <num>{
-    minimum,
-    for (final value in [100, 250, 500, 1000]) if (value < ceiling) value,
-    ceiling,
-  }.toList();
+        minimum,
+        for (final value in [100, 250, 500, 1000])
+          if (value < ceiling) value,
+        ceiling,
+      }.toList();
 
   final StorePriceRange? initial;
 
@@ -55,8 +56,7 @@ class _PriceRangeSheetState extends State<PriceRangeSheet> {
       // Snap a stored value to the nearest stop.
       var best = 0;
       for (var i = 0; i < widget.stops.length; i++) {
-        if ((widget.stops[i] - max).abs() <
-            (widget.stops[best] - max).abs()) {
+        if ((widget.stops[i] - max).abs() < (widget.stops[best] - max).abs()) {
           best = i;
         }
       }
@@ -81,7 +81,7 @@ class _PriceRangeSheetState extends State<PriceRangeSheet> {
       ),
       child: SafeArea(
         top: false,
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
               AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, AppSpacing.lg),
           child: Column(
@@ -107,12 +107,15 @@ class _PriceRangeSheetState extends State<PriceRangeSheet> {
                     tooltip: copy.close,
                     onTap: () => Navigator.of(context).maybePop(),
                   ),
-                  const Spacer(),
-                  Text(
-                    copy.setPriceRange,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: colors.headingText,
-                      fontWeight: FontWeight.w800,
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      copy.setPriceRange,
+                      textAlign: TextAlign.end,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        color: colors.headingText,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.xs),
@@ -142,34 +145,31 @@ class _PriceRangeSheetState extends State<PriceRangeSheet> {
                         : colors.border,
                   ),
                 ),
-                child: Row(
+                child: Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Icon(Icons.payments_outlined,
                         size: 18, color: colors.accent),
-                    const SizedBox(width: AppSpacing.xs),
                     Text(
                       isDark ? copy.currentRange : copy.selectedBudget,
                       style: theme.textTheme.bodySmall
                           ?.copyWith(color: colors.mutedText),
                     ),
-                    const Spacer(),
-                    Flexible(
-                      child: Container(
-                        key: const Key('price_range_summary'),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: isDark ? Colors.transparent : colors.surface,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          copy.priceRangeText(stops.first, stops[_index]),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            color: isDark ? colors.accent : colors.primary,
-                            fontWeight: FontWeight.w800,
-                          ),
+                    Container(
+                      key: const Key('price_range_summary'),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: isDark ? Colors.transparent : colors.surface,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        copy.priceRangeText(stops.first, stops[_index]),
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: isDark ? colors.accent : colors.primary,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
@@ -322,12 +322,14 @@ class _SteppedTrack extends StatelessWidget {
                       Positioned(
                         left: _pad,
                         right: _pad,
-                        child: SizedBox(height: 4, child: ColoredBox(color: idle)),
+                        child:
+                            SizedBox(height: 4, child: ColoredBox(color: idle)),
                       ),
                       Positioned(
                         left: rtl ? position(index) : _pad,
                         right: rtl ? _pad : width - position(index),
-                        child: SizedBox(height: 4, child: ColoredBox(color: filled)),
+                        child: SizedBox(
+                            height: 4, child: ColoredBox(color: filled)),
                       ),
                     ],
                     for (var i = 0; i < stops.length; i++)
@@ -361,8 +363,9 @@ class _SteppedTrack extends StatelessWidget {
                               color: i == index
                                   ? (isDark ? colors.accent : colors.primary)
                                   : colors.mutedText,
-                              fontWeight:
-                                  i == index ? FontWeight.w800 : FontWeight.w500,
+                              fontWeight: i == index
+                                  ? FontWeight.w800
+                                  : FontWeight.w500,
                             ),
                           ),
                           Text(
