@@ -14,6 +14,7 @@ import 'package:luqma_app/features/account/presentation/pages/edit_profile_page.
 import 'package:luqma_app/features/authentication/password_reset/presentation/cubit/password_reset_cubit.dart';
 import 'package:luqma_app/features/authentication/password_reset/presentation/cubit/password_reset_state.dart';
 import 'package:luqma_app/features/authentication/password_reset/presentation/pages/forgot_password_page.dart';
+import 'package:luqma_app/features/authentication/shared/domain/verification_resend_limiter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Proves the two profile routes resolve to the real pages, that they take no
@@ -322,6 +323,13 @@ class _OfflinePasswordResetCubit extends Cubit<PasswordResetState>
 
   @override
   int get requestCooldownRemaining => 0;
+
+  @override
+  VerificationLimit limitFor(String email) => (
+        seconds: requestCooldownRemaining,
+        remaining: -1,
+        locked: false,
+      );
 
   @override
   Future<void> requestReset({

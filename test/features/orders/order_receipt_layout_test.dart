@@ -39,7 +39,11 @@ void main() {
     final disclosure = find.widgetWithText(ListTile, l.orders.receipt);
     final trackingScroll = find.descendant(
       of: find.byType(OrderDetailsPage),
-      matching: find.byType(Scrollable),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Scrollable &&
+            axisDirectionToAxis(widget.axisDirection) == Axis.vertical,
+      ),
     );
     Future<void> openReceipt() async {
       await tester.scrollUntilVisible(disclosure, 120, scrollable: trackingScroll);

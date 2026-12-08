@@ -211,8 +211,11 @@ void main() {
       final choice = await revealCategoryTab(tester, menuCategory().nameEn);
       await tester.tap(choice);
       await tester.pump();
-      await tester
-          .pump(reduced ? Duration.zero : const Duration(milliseconds: 250));
+      // Apply the post-layout jump or start the ticker before advancing time.
+      await tester.pump();
+      if (!reduced) {
+        await tester.pump(const Duration(milliseconds: 250));
+      }
       expect(tester.element(productsAnchor), same(anchor));
       final bounds = tester.getRect(productsAnchor);
       expect(bounds.top, greaterThanOrEqualTo(0));
@@ -254,8 +257,16 @@ void main() {
         await tester.tap(await revealCategoryTab(tester, all));
         await tester.pumpAndSettle();
         expect(cubit.state.filters.menuCategoryId, isNull);
-        expect(cubit.state.products.items.map((item) => item.id),
-            [menuItemId, otherMenuItemId]);
+        // Starters has display order 0, so its item comes first even though
+        // the repository returned the main dish first.
+        expect(
+          cubit.state.products.items
+              .map((item) => (item.menuCategoryId, item.id)),
+          [
+            (otherMenuCategoryId, otherMenuItemId),
+            (menuCategoryId, menuItemId),
+          ],
+        );
       }
       expect(tester.takeException(), isNull);
     });
