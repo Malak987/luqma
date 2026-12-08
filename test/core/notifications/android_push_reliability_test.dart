@@ -40,7 +40,7 @@ NotificationTapRouter _orderRouter(Future<OrdersPage> Function(int) getMyOrders)
     ).resolve);
 
 void main() {
-  testWidgets('initialization reports a safe category without the error text', (tester) async {
+  _testAndroidWidgets('initialization reports a safe category without the error text', (tester) async {
     final setup = await _Setup.create(tester);
     setup.platform.initializationError = StateError('sensitive initialization detail');
     await setup.service.start();
@@ -51,7 +51,7 @@ void main() {
     expect(setup.upload.calls, isEmpty);
   });
 
-  testWidgets('missing Firebase resources have a distinct diagnostic', (tester) async {
+  _testAndroidWidgets('missing Firebase resources have a distinct diagnostic', (tester) async {
     final setup = await _Setup.create(tester);
     setup.platform.initializationError =
         FirebaseException(plugin: 'core', code: 'not-initialized');
@@ -61,7 +61,7 @@ void main() {
     expect(setup.upload.calls, isEmpty);
   });
 
-  testWidgets('permission denial never retrieves or uploads a token', (tester) async {
+  _testAndroidWidgets('permission denial never retrieves or uploads a token', (tester) async {
     final setup = await _Setup.create(tester);
     setup.platform.authorization = AuthorizationStatus.denied;
     await setup.signIn('account-a');
@@ -76,7 +76,7 @@ void main() {
     expect(setup.platform.permissionRequests, 1);
   });
 
-  testWidgets('missing token is diagnosed and retries after the first delay', (tester) async {
+  _testAndroidWidgets('missing token is diagnosed and retries after the first delay', (tester) async {
     final setup = await _Setup.create(tester);
     setup.platform.token = null;
     await setup.signIn('account-a');
@@ -89,7 +89,7 @@ void main() {
     expect(setup.upload.calls, [(token: 'device-a', credential: 'auth-account-a')]);
   });
 
-  testWidgets('first upload failure suppresses unverified pushes and backs off', (tester) async {
+  _testAndroidWidgets('first upload failure suppresses unverified pushes and backs off', (tester) async {
     final setup = await _Setup.create(tester);
     setup.upload.failure = const Failure(FailureCode.network, debugMessage: 'sensitive network detail');
     await setup.signIn('account-a');
@@ -115,7 +115,7 @@ void main() {
     expect(setup.platform.shown, hasLength(1));
   });
 
-  testWidgets('restored binding shows one local message and one refresh during a sync outage', (tester) async {
+  _testAndroidWidgets('restored binding shows one local message and one refresh during a sync outage', (tester) async {
     final setup = await _Setup.create(tester, previousOwner: 'account-a');
     await setup.storage.saveAndroidPushBinding('account-a', 'device-a');
     setup.upload.failure = const Failure(FailureCode.network);
@@ -134,7 +134,7 @@ void main() {
     expect(setup.logs.join(), isNot(contains('device-a')));
   });
 
-  testWidgets('login, token refresh and resume upload only new bindings', (tester) async {
+  _testAndroidWidgets('login, token refresh and resume upload only new bindings', (tester) async {
     final setup = await _Setup.create(tester);
     await setup.start();
     expect(setup.upload.calls, isEmpty);
@@ -152,7 +152,7 @@ void main() {
     expect(setup.upload.calls.map((call) => call.token), ['device-a', 'device-b']);
   });
 
-  testWidgets('logout revokes presentation, cancels an in-flight save and deletes the token', (tester) async {
+  _testAndroidWidgets('logout revokes presentation, cancels an in-flight save and deletes the token', (tester) async {
     final setup = await _Setup.create(tester);
     await setup.signIn('account-a');
     await setup.start();
@@ -175,7 +175,7 @@ void main() {
     expect(setup.platform.clearCalls, greaterThanOrEqualTo(1));
   });
 
-  testWidgets('account switching rotates first and suppresses pushes without a verified recipient', (tester) async {
+  _testAndroidWidgets('account switching rotates first and suppresses pushes without a verified recipient', (tester) async {
     final setup = await _Setup.create(tester, previousOwner: 'account-a');
     await setup.storage.saveAndroidPushBinding('account-a', 'device-a');
     await setup.signIn('account-b');
@@ -189,7 +189,7 @@ void main() {
     expect(setup.platform.shown, isEmpty);
     expect(setup.preferences.getBool('push_android_account_changed'), isTrue);
   });
-  testWidgets('logout clears ownership and rotates a token after a failed upload',
+  _testAndroidWidgets('logout clears ownership and rotates a token after a failed upload',
       (tester) async {
     final setup = await _Setup.create(tester);
     setup.upload.failure = const Failure(FailureCode.network);
@@ -207,7 +207,7 @@ void main() {
     expect(await setup.storage.readAndroidPushBinding(), isNull);
   });
 
-  testWidgets('local foreground notification resolves its target only on tap', (tester) async {
+  _testAndroidWidgets('local foreground notification resolves its target only on tap', (tester) async {
     const owner = '10000000-0000-4000-8000-000000000001';
     const order = '20000000-0000-4000-8000-000000000001';
     final resolved = <NotificationDestination>[];
@@ -238,7 +238,7 @@ void main() {
     expect(routes, hasLength(1));
   });
 
-  testWidgets('Android captures an early warm tap during local plugin setup',
+  _testAndroidWidgets('Android captures an early warm tap during local plugin setup',
       (tester) async {
     final pages = <int>[];
     final router = _orderRouter((page) async {
@@ -272,7 +272,7 @@ void main() {
   });
 
   for (final legacy in [true, false]) {
-    testWidgets('cold Android tap waits for auth and shell, not FCM token (legacy=$legacy)',
+    _testAndroidWidgets('cold Android tap waits for auth and shell, not FCM token (legacy=$legacy)',
         (tester) async {
       final pages = <int>[];
       final router = _orderRouter((page) async {
@@ -317,7 +317,7 @@ void main() {
   }
 
   for (final path in ['foreground', 'background', 'cold_remote', 'cold_local']) {
-    testWidgets('legacy $path tap opens current authorized order', (tester) async {
+    _testAndroidWidgets('legacy $path tap opens current authorized order', (tester) async {
       final pages = <int>[];
       final router = _orderRouter((page) async {
         pages.add(page);
@@ -359,7 +359,7 @@ void main() {
     });
   }
 
-  testWidgets('unverified legacy order text is withheld in the foreground',
+  _testAndroidWidgets('unverified legacy order text is withheld in the foreground',
       (tester) async {
     final pages = <int>[];
     final router = _orderRouter((page) async {
@@ -379,7 +379,7 @@ void main() {
     expect(pages, [1]);
   });
 
-  testWidgets('account switch discards a pending legacy lookup',
+  _testAndroidWidgets('account switch discards a pending legacy lookup',
       (tester) async {
     final lookup = Completer<OrdersPage>();
     final pages = <int>[];
@@ -407,7 +407,7 @@ void main() {
     expect(routes, isEmpty);
   });
 
-  testWidgets('Android background tap opens using a trusted binding during an upload failure',
+  _testAndroidWidgets('Android background tap opens using a trusted binding during an upload failure',
       (tester) async {
     final router = NotificationTapRouter();
     final routes = <RouteSettings?>[];
@@ -425,7 +425,7 @@ void main() {
   });
 
   for (final local in [false, true]) {
-    testWidgets('cold ${local ? 'local' : 'remote'} tap waits for session and shell',
+    _testAndroidWidgets('cold ${local ? 'local' : 'remote'} tap waits for session and shell',
         (tester) async {
       final router = NotificationTapRouter();
       final setup = await _Setup.create(tester, router: router, previousOwner: 'account-a');
@@ -447,7 +447,7 @@ void main() {
     });
   }
 
-  testWidgets('a previous account local tap cannot open the new account shell', (tester) async {
+  _testAndroidWidgets('a previous account local tap cannot open the new account shell', (tester) async {
     final router = NotificationTapRouter();
     final setup = await _Setup.create(tester, router: router, previousOwner: 'account-a');
     await setup.signIn('account-a');
@@ -468,6 +468,31 @@ void main() {
 
 }
 
+final _fixtures = Expando<_Setup>();
+
+void _testAndroidWidgets(
+  String description,
+  Future<void> Function(WidgetTester) body,
+) {
+  testWidgets(description, (tester) async {
+    final originalPrint = debugPrint;
+    final originalPlatform = debugDefaultTargetPlatformOverride;
+    try {
+      await body(tester);
+    } finally {
+      try {
+        // Dispose before the widget binding checks timers and debug overrides.
+        final fixture = _fixtures[tester];
+        if (fixture != null) await tester.runAsync(fixture.dispose);
+      } finally {
+        _fixtures[tester] = null;
+        debugPrint = originalPrint;
+        debugDefaultTargetPlatformOverride = originalPlatform;
+      }
+    }
+  });
+}
+
 class _Setup {
   _Setup(this.auth, this.storage, this.platform, this.upload, this.preferences,
       this.service, this.logs, this.tester);
@@ -486,14 +511,11 @@ class _Setup {
     NotificationTapRouter? router,
   }) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final logs = <String>[];
-    final originalPrint = debugPrint;
     debugPrint = (message, {wrapWidth}) {
       if (message != null) logs.add(message);
     };
-    addTearDown(() => debugPrint = originalPrint);
     SharedPreferences.setMockInitialValues({
       if (previousOwner != null) 'push_installation_owner': previousOwner,
     });
@@ -507,12 +529,16 @@ class _Setup {
     service = PushNotificationsService(auth: auth, storage: storage,
       preferences: preferences, tokens: upload, router: router ?? NotificationTapRouter(),
       platform: platform);
-    addTearDown(() async {
-      await service.dispose();
-      await auth.close();
-      await platform.dispose();
-    });
-    return _Setup(auth, storage, platform, upload, preferences, service, logs, tester);
+    final fixture =
+        _Setup(auth, storage, platform, upload, preferences, service, logs, tester);
+    _fixtures[tester] = fixture;
+    return fixture;
+  }
+
+  Future<void> dispose() async {
+    await service.dispose();
+    await auth.close();
+    await platform.dispose();
   }
 
   Future<void> signIn(String account) async {

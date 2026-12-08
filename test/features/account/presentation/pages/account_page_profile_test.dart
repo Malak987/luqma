@@ -1,20 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:luqma_app/core/storage/secure_storage_service.dart';
-import 'package:luqma_app/features/authentication/presentation/cubit/auth_session_cubit.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:luqma_app/core/di/service_locator.dart';
 import 'package:luqma_app/core/error/failures.dart';
 import 'package:luqma_app/core/localization/app_localizations.dart';
 import 'package:luqma_app/core/presentation/cubit/app_settings_cubit.dart';
 import 'package:luqma_app/core/routing/app_routes.dart';
 import 'package:luqma_app/core/storage/preferences_storage_service.dart';
+import 'package:luqma_app/core/storage/secure_storage_service.dart';
 import 'package:luqma_app/core/theme/app_theme.dart';
 import 'package:luqma_app/features/account/domain/entities/profile_draft.dart';
 import 'package:luqma_app/features/account/domain/entities/user_profile.dart';
+import 'package:luqma_app/features/account/domain/repositories/account_deletion_repository.dart';
 import 'package:luqma_app/features/account/presentation/cubit/profile_cubit.dart';
 import 'package:luqma_app/features/account/presentation/cubit/profile_state.dart';
 import 'package:luqma_app/features/account/presentation/pages/account_page.dart';
+import 'package:luqma_app/features/authentication/presentation/cubit/auth_session_cubit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _email = 'someone@example.test';
@@ -38,7 +40,11 @@ void main() {
 
   testWidgets('deletion requires the phrase and can be cancelled',
       (tester) async {
+    final deletion = _UnusedAccountDeletionRepository();
+    sl.registerSingleton<AccountDeletionRepository>(deletion);
+    addTearDown(() => sl.unregister<AccountDeletionRepository>());
     final session = AuthSessionCubit(
+      accountDeletion: deletion,
       secureStorageService: SecureStorageService(const FlutterSecureStorage()),
     );
     addTearDown(session.close);
@@ -311,6 +317,9 @@ Future<void> _pumpAccount(
   );
   await _settle(tester);
 }
+
+class _UnusedAccountDeletionRepository extends Fake
+    implements AccountDeletionRepository {}
 
 /// A cubit that behaves like the real one for the states the page renders,
 /// without any Dio call.

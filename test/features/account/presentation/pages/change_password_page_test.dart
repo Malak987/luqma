@@ -13,6 +13,7 @@ import 'package:luqma_app/features/account/presentation/cubit/profile_state.dart
 import 'package:luqma_app/features/account/presentation/pages/change_password_page.dart';
 import 'package:luqma_app/features/authentication/password_reset/presentation/cubit/password_reset_cubit.dart';
 import 'package:luqma_app/features/authentication/password_reset/presentation/cubit/password_reset_state.dart';
+import 'package:luqma_app/features/authentication/shared/domain/verification_resend_limiter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _email = 'someone@example.test';
@@ -419,6 +420,13 @@ class _FakePasswordResetCubit extends Cubit<PasswordResetState>
 
   @override
   int get requestCooldownRemaining => _coolingDown ? 60 : 0;
+
+  @override
+  VerificationLimit limitFor(String email) => (
+        seconds: requestCooldownRemaining,
+        remaining: -1,
+        locked: false,
+      );
 
   /// Lets a test move past the client-side cooldown, which in production only
   /// elapses with real time.
