@@ -6,7 +6,6 @@ abstract final class AppSizes {
   static const double authFieldHeight = 48;
   static const double authButtonHeight = 48;
   static const double authLinkHeight = 44;
-  static const double socialButtonSize = 48;
 
   /// Upper bound of the logo width. The logo itself scales down on narrow or
   /// short screens (see `AppLogo`).

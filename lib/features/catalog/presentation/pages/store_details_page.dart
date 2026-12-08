@@ -339,10 +339,10 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
     return Scaffold(
       backgroundColor: colors.background,
       body: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: Theme.of(context).brightness == Brightness.dark
+        value: (Theme.of(context).brightness == Brightness.dark
             ? SystemUiOverlayStyle.light
-            : SystemUiOverlayStyle.dark,
-        child: SafeArea(bottom: false, child: _buildBody()),
+            : SystemUiOverlayStyle.dark).copyWith(statusBarColor: Colors.transparent),
+        child: SafeArea(top: false, bottom: false, child: _buildBody()),
       ),
     );
   }

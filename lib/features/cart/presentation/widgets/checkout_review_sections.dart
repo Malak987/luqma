@@ -10,9 +10,11 @@ import '../../../orders/presentation/tracking_surface.dart';
 import '../../domain/entities/cart.dart';
 
 class CheckoutMethodsRow extends StatelessWidget {
-  const CheckoutMethodsRow({required this.selected, required this.onSelected, super.key});
-  final CheckoutMethod selected;
+  const CheckoutMethodsRow({required this.selected, required this.onSelected,
+      this.available = CheckoutMethod.values, super.key});
+  final CheckoutMethod? selected;
   final ValueChanged<CheckoutMethod>? onSelected;
+  final Iterable<CheckoutMethod> available;
 
   @override
   Widget build(BuildContext context) {
@@ -26,15 +28,19 @@ class CheckoutMethodsRow extends StatelessWidget {
           child: TrackingSurface(
             color: selected == method ? colors.primary : colors.surface,
             padding: EdgeInsets.zero,
-            child: Semantics(selected: selected == method, button: true, child: InkWell(
-              onTap: onSelected == null ? null : () => onSelected!(method),
+            child: Semantics(selected: selected == method, button: true,
+              enabled: onSelected != null && available.contains(method), child: InkWell(
+              key: ValueKey('checkout_method_${method.name}'),
+              onTap: onSelected == null || !available.contains(method)
+                  ? null : () => onSelected!(method),
               child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
                 child: Column(children: [
                   Icon(switch (method) {
                     CheckoutMethod.delivery => Icons.delivery_dining_rounded,
                     CheckoutMethod.dineIn => Icons.table_restaurant_outlined,
                     CheckoutMethod.pickup => Icons.shopping_bag_outlined,
-                  }, size: 20, color: selected == method ? colors.onPrimary : colors.link),
+                  }, size: 20, color: selected == method ? colors.onPrimary
+                      : available.contains(method) ? colors.link : colors.mutedText),
                   const SizedBox(height: 5),
                   Text(switch (method) {
                     CheckoutMethod.delivery => l.orders.ar ? 'توصيل' : 'Delivery',
@@ -42,7 +48,8 @@ class CheckoutMethodsRow extends StatelessWidget {
                     CheckoutMethod.pickup => l.orders.ar ? 'تيك أواي' : 'Pickup',
                   }, textAlign: TextAlign.center,
                     style: theme.textTheme.labelMedium?.copyWith(
-                      color: selected == method ? colors.onPrimary : colors.bodyText,
+                      color: selected == method ? colors.onPrimary
+                          : available.contains(method) ? colors.bodyText : colors.mutedText,
                       fontWeight: FontWeight.w700)),
                 ]),
               ),

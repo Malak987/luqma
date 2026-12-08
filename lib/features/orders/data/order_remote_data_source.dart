@@ -14,10 +14,12 @@ class OrderRemoteDataSource {
   Future<CustomerOrder> checkout({
     required int orderType, String? addressId, String? tableId, String? offerId, String? notes,
     String? expectedUserId,
+    bool payWithInstaPay = false,
   }) => _request(
     () => client.dio.post<Object?>(ApiConstants.checkout,
       data: {
         'orderType': orderType,
+        if (payWithInstaPay) 'paymentMethod': 'instaPay',
         if (addressId != null) 'addressId': addressId,
         if (tableId != null) 'tableId': tableId,
         if (offerId != null) 'offerId': offerId,

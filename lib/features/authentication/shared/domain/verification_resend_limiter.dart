@@ -24,8 +24,8 @@ class VerificationResendLimiter {
     Duration(minutes: 1),
     Duration(minutes: 2),
     Duration(minutes: 10),
-    Duration(minutes: 20),
     Duration(hours: 1),
+    Duration(hours: 6),
   ];
 
   final Future<void> Function(String) _write;

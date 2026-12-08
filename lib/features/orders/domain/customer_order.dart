@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import 'insta_pay_payment.dart';
+
 class CustomerOrder extends Equatable {
   const CustomerOrder({
     required this.id, this.userId, this.storeId, this.storeNameAr,
@@ -8,7 +10,7 @@ class CustomerOrder extends Equatable {
     this.totalAmount, this.offerId, this.discountAmount, this.taxAmount,
     this.commissionRate, this.commissionAmount,
     this.isCommissionCollected, this.notes, this.createdDateTime,
-    this.driver, this.tableCapacity, required this.items,
+    this.driver, this.tableCapacity, this.instaPayPayment, required this.items,
   });
   final String id;
   final String? userId, storeId, storeNameAr, storeNameEn, addressId, tableId,
@@ -21,13 +23,20 @@ class CustomerOrder extends Equatable {
   final List<OrderLine> items;
   final OrderDriver? driver;
   final int? tableCapacity;
+  final InstaPayPayment? instaPayPayment;
+
+  InstaPayPayment? get validInstaPayPayment =>
+      userId?.isNotEmpty == true &&
+              instaPayPayment?.matchesOrder(storeId, totalAmount) == true
+          ? instaPayPayment
+          : null;
 
   @override
   List<Object?> get props => [
     id, userId, storeId, storeNameAr, storeNameEn, orderType, status, addressId,
     tableId, tableName, subTotal, deliveryFee, totalAmount, commissionRate,
     commissionAmount, isCommissionCollected, notes, createdDateTime, driver,
-    tableCapacity, offerId, discountAmount, taxAmount, items,
+    tableCapacity, offerId, discountAmount, taxAmount, instaPayPayment, items,
   ];
 }
 

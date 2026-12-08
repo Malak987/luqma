@@ -8,6 +8,7 @@ import 'package:luqma_app/features/catalog/domain/usecases/get_active_menu_categ
 import 'package:luqma_app/features/catalog/domain/usecases/get_menu_items_use_case.dart';
 import 'package:luqma_app/features/catalog/presentation/cubit/store_menu_cubit.dart';
 import 'package:luqma_app/features/catalog/presentation/widgets/menu_category_tabs.dart';
+import 'package:luqma_app/features/catalog/presentation/widgets/store_details_header.dart';
 import 'package:luqma_app/core/localization/app_localizations.dart';
 import 'package:luqma_app/core/theme/app_theme.dart';
 import 'package:luqma_app/features/catalog/presentation/pages/store_details_page.dart';
@@ -19,6 +20,23 @@ import '../../support/menu_fixtures.dart';
 import '../../support/cart_test_provider.dart';
 
 void main() {
+  testWidgets('cover reaches the status bar while back remains below it', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 28);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: withMenu(StoreDetailsPage(store: store())),
+    ));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.byType(StoreDetailsHeader)).dy, 0);
+    expect(tester.getTopLeft(find.byKey(const Key('store_back'))).dy, greaterThanOrEqualTo(28));
+    expect(tester.takeException(), isNull);
+  });
+
   for (final locale in [const Locale('ar'), const Locale('en')]) {
     for (final dark in [false, true]) {
       for (final open in [false, true]) {

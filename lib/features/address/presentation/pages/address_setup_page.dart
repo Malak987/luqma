@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/app_content_width.dart';
 import '../../../location/domain/entities/location_coordinates.dart';
 import '../cubit/address_setup_cubit.dart';
 import '../cubit/address_setup_state.dart';
@@ -51,7 +52,7 @@ class AddressSetupPage extends StatelessWidget {
             ),
           ),
           body: SafeArea(
-            child: _bodyFor(context, state, colors),
+            child: AppContentWidth(child: _bodyFor(context, state, colors)),
           ),
         );
       },

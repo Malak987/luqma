@@ -5,14 +5,17 @@ import '../../domain/queries/catalog_identifiers.dart';
 import '../../domain/repositories/store_details_repository.dart';
 import '../models/catalog_response_envelope_model.dart';
 import '../models/store_model.dart';
+import 'store_fulfillment_cache.dart';
 
 /// In-memory, bounded, per-store and per-origin snapshots. In-flight requests
 /// for the same key are shared; errors never overwrite a confirmed snapshot.
 class StoreDetailsRepositoryImpl implements StoreDetailsRepository {
   StoreDetailsRepositoryImpl(this._client,
-      {this.ttl = const Duration(minutes: 3), DateTime Function()? clock})
-      : _clock = clock ?? DateTime.now;
+      {this.ttl = const Duration(minutes: 3), DateTime Function()? clock,
+      StoreFulfillmentCache? fulfillment})
+      : _clock = clock ?? DateTime.now, _fulfillment = fulfillment;
   final DioClient _client;
+  final StoreFulfillmentCache? _fulfillment;
   final Duration ttl;
   final DateTime Function() _clock;
   final Map<String, StoreDetailsSnapshot> _cache = {};
@@ -75,7 +78,7 @@ class StoreDetailsRepositoryImpl implements StoreDetailsRepository {
       if (store.id.toLowerCase() != id.toLowerCase()) {
         throw const FailureException(Failure(FailureCode.unknown));
       }
-      return StoreDetailsSnapshot(store, _clock());
+      return StoreDetailsSnapshot(_fulfillment?.resolve(store) ?? store, _clock());
     } on FailureException {
       rethrow;
     } on RemoteException catch (e) {

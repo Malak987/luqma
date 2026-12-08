@@ -47,6 +47,7 @@ class _Orders extends Fake implements OrderRepository {
     String? tableId,
     String? offerId,
     String? notes,
+    bool payWithInstaPay = false,
   }) async {
     submissions++;
     return const CustomerOrder(id: 'receipt', items: []);

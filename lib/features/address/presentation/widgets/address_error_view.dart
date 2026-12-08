@@ -24,40 +24,44 @@ class AddressErrorView extends StatelessWidget {
 
     return Center(
       key: const Key('address_error_state'),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.error_outline,
-                size: AppSizes.iconLarge * 1.6, color: colors.mutedText),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              l10n.loadFailed,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: colors.headingText,
-                fontWeight: FontWeight.w700,
+      // Scrolls only when the content cannot fit (short landscape screens at
+      // large text); otherwise it stays centered exactly as before.
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.error_outline,
+                  size: AppSizes.iconLarge * 1.6, color: colors.mutedText),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                l10n.loadFailed,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: colors.headingText,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colors.mutedText,
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.mutedText,
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            SizedBox(
-              width: 220,
-              child: AppButton(
-                key: const Key('address_retry_button'),
-                text: l10n.retry,
-                onPressed: onRetry,
+              const SizedBox(height: AppSpacing.lg),
+              SizedBox(
+                width: 220,
+                child: AppButton(
+                  key: const Key('address_retry_button'),
+                  text: l10n.retry,
+                  onPressed: onRetry,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

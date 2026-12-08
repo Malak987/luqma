@@ -8,12 +8,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/error/failures.dart';
+import '../../../../core/payments/insta_pay_destination.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_content_width.dart';
 import '../cubit/cart_cubit.dart';
 import '../../domain/entities/cart.dart';
 import '../../domain/entities/delivery_quote.dart';
+import '../../../catalog/domain/entities/store.dart';
 import '../../../catalog/domain/usecases/get_stores_use_case.dart';
 import '../../../orders/domain/customer_order.dart';
 import '../../../orders/presentation/table_picker.dart';
@@ -21,6 +23,7 @@ import '../widgets/cart_store_banner.dart';
 import '../widgets/checkout_review_sections.dart';
 import '../widgets/checkout_confirmation_dialog.dart';
 import '../widgets/checkout_delivery_quote.dart';
+import '../widgets/checkout_payment_section.dart';
 import '../../../orders/presentation/tracking_surface.dart';
 import '../../../address/domain/entities/address.dart';
 import '../../../address/presentation/cubit/address_setup_cubit.dart';
@@ -48,15 +51,19 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
   StoreOffer? _selectedOffer;
   Future<List<StoreOffer>>? _offers;
   bool _confirming = false;
-  Future<Failure?>? _availability;
+  Future<(Store?, Failure?)>? _availability;
   (CheckoutCubit, String?)? _availabilityTarget;
+  InstaPayDestination? _instaPay;
 
-  Future<Failure?>? _checkStore(CheckoutCubit cubit, String? id) {
+  Future<(Store?, Failure?)>? _checkStore(CheckoutCubit cubit, String? id) {
     final check = cubit.verifyAvailability(id);
-    return check?.then<Failure?>((_) => null,
-        onError: (Object error) => error is FailureException
-            ? error.failure
-            : const Failure(FailureCode.unknown));
+    return check?.then<(Store?, Failure?)>((store) => (store, null),
+        onError: (Object error) => (
+              null,
+              error is FailureException
+                  ? error.failure
+                  : const Failure(FailureCode.unknown)
+            ));
   }
 
   @override
@@ -88,10 +95,6 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
     final state = cartCubit.state;
     final cart = state.cart;
     final addresses = context.watch<AddressSetupCubit?>()?.state;
-    final delivery = _method == CheckoutMethod.delivery;
-    final address = delivery && addresses?.isPopulated == true
-        ? addresses?.selectedAddress
-        : null;
     final available = cart != null &&
         cart.items.isNotEmpty &&
         cart.items.every(
@@ -104,36 +107,54 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
     if (_offerStore != storeId) {
       _offerStore = storeId;
       _selectedOffer = null;
+      _instaPay = null;
       _offers = storeId == null ? null : cubit.offersFor(storeId);
     }
     final offer = _selectedOffer;
-    final target =
-        storeId == null || address == null ? null : (storeId, address);
-    if (_quoteTarget != target) {
-      _quoteTarget = target;
-      _quote =
-          target == null ? null : cubit.quoteDelivery(target.$1, target.$2);
-    }
-    final dineIn = _method == CheckoutMethod.dineIn;
-    final ready = available &&
-        _method.isConfirmed &&
-        (!delivery || address != null) &&
-        (!dineIn ||
-            (_table != null &&
-                _table!.storeId == storeId &&
-                _tableCart == cart)) &&
-        !state.isMutating &&
-        !state.isSynchronizing &&
-        !state.pricesAreStale &&
-        !state.isSynchronizationFailure &&
-        !state.hasError;
-    return FutureBuilder<Failure?>(
-        future: _availability,
+    final storeCheck = _availability;
+    return FutureBuilder<(Store?, Failure?)>(
+        future: storeCheck,
         builder: (context, storeStatus) {
-          final blocked = storeStatus.data;
-          final storeVerified = _availability == null ||
+          final (snapshot, blocked) = storeStatus.data ?? (null, null);
+          final storeVerified = storeCheck == null ||
               (storeStatus.connectionState == ConnectionState.done &&
                   blocked == null);
+          final store = storeVerified ? snapshot : null;
+          final methods = CheckoutMethod.values
+              .where((method) => method.isAvailableFor(store))
+              .toSet();
+          final preferredMethod = _method;
+          final method = methods.contains(preferredMethod)
+              ? preferredMethod
+              : methods.firstOrNull;
+          final destination = store?.instaPay;
+          final instaPay = _instaPay;
+          final delivery = method == CheckoutMethod.delivery;
+          final dineIn = method == CheckoutMethod.dineIn;
+          final address = delivery && addresses?.isPopulated == true
+              ? addresses?.selectedAddress
+              : null;
+          final target = storeId == null || address == null || !storeVerified
+              ? null
+              : (storeId, address);
+          if (_quoteTarget != target) {
+            _quoteTarget = target;
+            _quote = target == null
+                ? null
+                : cubit.quoteDelivery(target.$1, target.$2);
+          }
+          final ready = available &&
+              (instaPay == null || instaPay == destination) &&
+              (!delivery || address != null) &&
+              (!dineIn ||
+                  (_table?.storeId == storeId &&
+                      _tableCart == cart &&
+                      _table != null)) &&
+              !state.isMutating &&
+              !state.isSynchronizing &&
+              !state.pricesAreStale &&
+              !state.isSynchronizationFailure &&
+              !state.hasError;
           return BlocListener<CheckoutCubit, CheckoutState>(
             listenWhen: (previous, next) =>
                 previous.order == null && next.order != null,
@@ -187,10 +208,10 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
                                         label: Text(l.orders.submit),
                                         onPressed: !ready ||
                                                 !storeVerified ||
+                                                method == null ||
                                                 checkout.busy
                                             ? null
                                             : () async {
-                                                final method = _method;
                                                 final table =
                                                     dineIn ? _table : null;
                                                 final notes = _notes.text;
@@ -214,7 +235,11 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
                                                         cart ||
                                                     cartCubit.storeHint !=
                                                         storeId ||
-                                                    _method != method ||
+                                                    _method !=
+                                                        preferredMethod ||
+                                                    _instaPay != instaPay ||
+                                                    _availability !=
+                                                        storeCheck ||
                                                     (dineIn &&
                                                         _table != table) ||
                                                     _selectedOffer != offer ||
@@ -238,7 +263,8 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
                                                     notes: notes,
                                                     reviewedDeliveryFee:
                                                         quote?.estimatedFee,
-                                                    offer: offer);
+                                                    offer: offer,
+                                                    instaPay: instaPay);
                                               },
                                       ),
                                     )));
@@ -281,8 +307,9 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
                               style: Theme.of(context).textTheme.titleLarge),
                           const SizedBox(height: 8),
                           CheckoutMethodsRow(
-                              selected: _method,
-                              onSelected: checkout.busy
+                              selected: method,
+                              available: methods,
+                              onSelected: checkout.busy || !storeVerified
                                   ? null
                                   : (method) => setState(() {
                                         _method = method;
@@ -294,8 +321,11 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
                                           _selectedOffer = null;
                                         }
                                       })),
-                          if (!_method.isConfirmed)
-                            Text(l.orders.pendingMethods),
+                          if (method == null)
+                            Text(CheckoutMethod.values
+                                    .any((value) => value.isConfirmed)
+                                ? l.orders.noFulfillment
+                                : l.orders.pendingMethods),
                           const SizedBox(height: AppSpacing.md),
                           if (dineIn)
                             Padding(
@@ -342,18 +372,15 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
                             ),
                           )),
                           const SizedBox(height: AppSpacing.sm),
-                          TrackingSurface(
-                            color: (Theme.of(context)
-                                        .extension<AppSemanticColors>() ??
-                                    AppSemanticColors.light)
-                                .iconSurface,
-                            padding: EdgeInsets.zero,
-                            child: ListTile(
-                              leading: const Icon(Icons.payments_outlined),
-                              title: Text(l.cart.payment),
-                              subtitle: Text(l.orders.cash),
-                              trailing: const Icon(Icons.check_circle_outline),
-                            ),
+                          CheckoutPaymentSection(
+                            storeName:
+                                (l.orders.ar ? store?.nameAr : store?.nameEn) ??
+                                    '',
+                            destination: destination,
+                            selected: instaPay,
+                            onSelected: checkout.busy || !storeVerified
+                                ? null
+                                : (value) => setState(() => _instaPay = value),
                           ),
                           const SizedBox(height: AppSpacing.sm),
                           CheckoutOfferPicker(
@@ -394,8 +421,25 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
                               'delivery_quote_changed' => l.orders.ar
                                   ? 'رسوم التوصيل اتغيّرت. حدّث السعر قبل التأكيد.'
                                   : 'Delivery fees changed. Refresh the quote before confirming.',
+                              'fulfillment_unavailable' =>
+                                l.orders.fulfillmentUnavailable,
+                              'instapay_unavailable' =>
+                                l.orders.instaPayUnavailable,
                               _ => l.orders.failure(failure),
                             }),
+                          if (checkout.failure?.backendCode ==
+                                  'fulfillment_unavailable' ||
+                              checkout.failure?.backendCode ==
+                                  'instapay_unavailable')
+                            TextButton(
+                              onPressed: checkout.busy
+                                  ? null
+                                  : () => setState(() {
+                                        _availability =
+                                            _checkStore(cubit, storeId);
+                                      }),
+                              child: Text(l.cart.retry),
+                            ),
                           if (delivery && target != null && !checkout.busy)
                             TextButton(
                                 onPressed: () => setState(() {

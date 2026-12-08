@@ -17,7 +17,6 @@ abstract final class AppDesignTokens {
   static const double authFieldHeight = AppSizes.authFieldHeight;
   static const double authButtonHeight = AppSizes.authButtonHeight;
   static const double authLinkHeight = AppSizes.authLinkHeight;
-  static const double socialButtonSize = AppSizes.socialButtonSize;
   static const double radiusSmall = AppRadius.small;
   static const double radiusMedium = AppRadius.medium;
   static const double radiusLarge = AppRadius.large;

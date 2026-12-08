@@ -25,7 +25,8 @@ void main() {
           'https://luqma-api.runasp.net/api/MainCategory/GetAll');
       expect(harness.request?.data, isNull);
       expect(harness.request?.queryParameters, isEmpty);
-      expect(harness.request?.headers.containsKey('Authorization'), isFalse);
+      expect(harness.request!.headers.keys.map((name) => name.toLowerCase()),
+          isNot(contains('authorization')));
       expect(harness.request?.extra[DioClient.requiresAuthenticationExtraKey],
           isNot(true));
       expect(harness.storage.tokenReads, 0);
