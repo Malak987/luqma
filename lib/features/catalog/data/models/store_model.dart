@@ -1,3 +1,4 @@
+import '../../../../core/payments/insta_pay_destination.dart';
 import '../../domain/entities/store.dart';
 import 'catalog_json.dart';
 import 'store_cuisine_model.dart';
@@ -15,9 +16,14 @@ class StoreModel {
     required this.mainCategoryId,
     required this.isActive,
     this.isOpenNow,
+    this.isDineIn,
+    this.isPickup,
+    this.isDelivery,
     this.iconUrl,
     this.address,
     this.phoneNumber,
+    this.instaPayNumber,
+    this.instaPay,
     this.mainCategoryNameAr,
     this.mainCategoryNameEn,
     this.descriptionAr,
@@ -45,9 +51,12 @@ class StoreModel {
   final String mainCategoryId;
   final bool isActive;
   final bool? isOpenNow;
+  final bool? isDineIn, isPickup, isDelivery;
   final String? iconUrl;
   final String? address;
   final String? phoneNumber;
+  final String? instaPayNumber;
+  final InstaPayDestination? instaPay;
   final String? mainCategoryNameAr;
   final String? mainCategoryNameEn;
   final String? descriptionAr;
@@ -80,6 +89,7 @@ class StoreModel {
 
   factory StoreModel.fromJson(Object? value) {
     final json = catalogObject(value);
+    final instaPayNumber = catalogLenientOptionalString(json, 'instaPayNumber');
     return StoreModel(
       id: catalogId(json, 'id'),
       nameAr: catalogName(json, 'nameAr', 'nameEn'),
@@ -87,9 +97,20 @@ class StoreModel {
       mainCategoryId: catalogId(json, 'mainCategoryId'),
       isActive: catalogBool(json, 'isActive'),
       isOpenNow: catalogOptionalBool(json, 'isOpenNow'),
+      isDineIn: catalogOptionalBool(json, 'isDineIn'),
+      isPickup: catalogOptionalBool(json, 'isPickup'),
+      isDelivery: catalogOptionalBool(json, 'isDelivery'),
       iconUrl: catalogOptionalString(json, 'iconUrl'),
       address: catalogOptionalString(json, 'address'),
       phoneNumber: catalogOptionalString(json, 'phoneNumber'),
+      instaPayNumber: instaPayNumber,
+      instaPay: json['instaPayCheckoutEnabled'] == false
+          ? null
+          : InstaPayDestination.tryParse(
+              catalogLenientOptionalString(json, 'instaPayPaymentLink'),
+              recipient: instaPayNumber,
+              recipientName: catalogLenientOptionalString(json, 'instaPayName'),
+            ),
       mainCategoryNameAr: catalogOptionalString(json, 'mainCategoryNameAr'),
       mainCategoryNameEn: catalogOptionalString(json, 'mainCategoryNameEn'),
       descriptionAr: catalogOptionalString(json, 'descriptionAr'),
@@ -119,9 +140,14 @@ class StoreModel {
         mainCategoryId: mainCategoryId,
         isActive: isActive,
         isOpenNow: isOpenNow,
+        isDineIn: isDineIn,
+        isPickup: isPickup,
+        isDelivery: isDelivery,
         iconUrl: iconUrl,
         address: address,
         phoneNumber: phoneNumber,
+        instaPayNumber: instaPayNumber,
+        instaPay: instaPay,
         mainCategoryNameAr: mainCategoryNameAr,
         mainCategoryNameEn: mainCategoryNameEn,
         descriptionAr: descriptionAr,

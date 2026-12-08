@@ -1,4 +1,6 @@
+import '../../../core/payments/insta_pay_destination.dart';
 import '../domain/customer_order.dart';
+import '../domain/insta_pay_payment.dart';
 
 typedef JsonObject = Map<String, dynamic>;
 
@@ -34,6 +36,29 @@ OrderDriver? _driver(JsonObject row) {
   return OrderDriver(name: name, phone: phone, plate: plate);
 }
 
+InstaPayPayment? _readInstaPay(Object? value) {
+  if (value is! JsonObject || value['currency'] != 'EGP') return null;
+  final storeId = _text(value, ['storeId']);
+  final recipient = _text(value, ['recipient']);
+  final amount = value['amountMinor'];
+  final status = switch (value['status']) {
+    'pending' => InstaPayStatus.pending,
+    'verified' => InstaPayStatus.verified,
+    'rejected' => InstaPayStatus.rejected,
+    _ => null,
+  };
+  if (storeId == null || recipient == null || amount is! int || amount <= 0 || status == null) {
+    return null;
+  }
+  final destination = InstaPayDestination.tryParse(
+    _text(value, ['link']),
+    recipient: recipient,
+    recipientName: _text(value, ['recipientName']),
+  );
+  if (destination == null) return null;
+  return InstaPayPayment(storeId: storeId, destination: destination, amountMinor: amount, status: status);
+}
+
 CustomerOrder readOrder(Object? value) {
   final j = orderObject(value);
   final id = j['id'];
@@ -55,6 +80,7 @@ CustomerOrder readOrder(Object? value) {
     createdDateTime: DateTime.tryParse(j['createdDateTime'] as String? ?? ''),
     driver: j['orderType'] == 2 ? _driver(j) : null,
     tableCapacity: j['tableCapacity'] is int ? j['tableCapacity'] as int : null,
+    instaPayPayment: _readInstaPay(j['instaPayPayment']),
     items: _list(j['items'], (line) => OrderLine(
       imageUrl: _text(line, ['imageUrl', 'menuItemImageUrl', 'image', 'imagePath']),
       id: line['id'] as String?, menuItemId: line['menuItemId'] as String?,

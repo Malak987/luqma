@@ -1,6 +1,9 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../../core/payments/insta_pay_destination.dart';
 import 'store_cuisine.dart';
+
+typedef StoreFulfillment = ({bool? pickup, bool? dineIn, bool? delivery});
 
 /// Store snapshot supplied by the customer-facing Store API.
 ///
@@ -14,9 +17,14 @@ class Store extends Equatable {
     required this.mainCategoryId,
     required this.isActive,
     this.isOpenNow,
+    this.isDineIn,
+    this.isPickup,
+    this.isDelivery,
     this.iconUrl,
     this.address,
     this.phoneNumber,
+    this.instaPayNumber,
+    this.instaPay,
     this.mainCategoryNameAr,
     this.mainCategoryNameEn,
     this.descriptionAr,
@@ -44,9 +52,12 @@ class Store extends Equatable {
   final String mainCategoryId;
   final bool isActive;
   final bool? isOpenNow;
+  final bool? isDineIn, isPickup, isDelivery;
   final String? iconUrl;
   final String? address;
   final String? phoneNumber;
+  final String? instaPayNumber;
+  final InstaPayDestination? instaPay;
   final String? mainCategoryNameAr;
   final String? mainCategoryNameEn;
   final String? descriptionAr;
@@ -129,16 +140,40 @@ class Store extends Equatable {
     return low <= max && high >= min;
   }
 
-  Store withDistanceKm(num kilometers) => Store(
+  StoreFulfillment get fulfillment =>
+      (pickup: isPickup, dineIn: isDineIn, delivery: isDelivery);
+
+  bool get hasAvailableFulfillment =>
+      isPickup != false || isDineIn != false || isDelivery != false;
+
+  bool get canAcceptOrders =>
+      isActive && isOpenNow == true && hasAvailableFulfillment;
+
+  Store withDistanceKm(num kilometers) => _copy(distanceKm: kilometers);
+
+  Store withKnownFulfillment(StoreFulfillment known) => _copy(
+        fulfillment: (
+          pickup: isPickup ?? known.pickup,
+          dineIn: isDineIn ?? known.dineIn,
+          delivery: isDelivery ?? known.delivery,
+        ),
+      );
+
+  Store _copy({num? distanceKm, StoreFulfillment? fulfillment}) => Store(
         id: id,
         nameAr: nameAr,
         nameEn: nameEn,
         mainCategoryId: mainCategoryId,
         isActive: isActive,
         isOpenNow: isOpenNow,
+        isDineIn: fulfillment?.dineIn ?? isDineIn,
+        isPickup: fulfillment?.pickup ?? isPickup,
+        isDelivery: fulfillment?.delivery ?? isDelivery,
         iconUrl: iconUrl,
         address: address,
         phoneNumber: phoneNumber,
+        instaPayNumber: instaPayNumber,
+        instaPay: instaPay,
         mainCategoryNameAr: mainCategoryNameAr,
         mainCategoryNameEn: mainCategoryNameEn,
         descriptionAr: descriptionAr,
@@ -146,7 +181,7 @@ class Store extends Equatable {
         cuisines: cuisines,
         averageRating: averageRating,
         ratingsCount: ratingsCount,
-        distanceKm: kilometers,
+        distanceKm: distanceKm ?? this.distanceKm,
         deliveryTimeMinutes: deliveryTimeMinutes,
         deliveryFee: deliveryFee,
         priceLevel: priceLevel,
@@ -168,9 +203,14 @@ class Store extends Equatable {
         mainCategoryId,
         isActive,
         isOpenNow,
+        isDineIn,
+        isPickup,
+        isDelivery,
         iconUrl,
         address,
         phoneNumber,
+        instaPayNumber,
+        instaPay,
         mainCategoryNameAr,
         mainCategoryNameEn,
         descriptionAr,

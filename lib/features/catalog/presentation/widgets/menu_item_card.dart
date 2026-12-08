@@ -193,14 +193,18 @@ class _AddControl extends StatelessWidget {
         ),
       );
     } else if (quantity <= 0) {
+      final disabled = theme.colorScheme.onSurface;
       action = Material(
         key: ValueKey('menu_add_${itemId.toLowerCase()}'),
-        color: onAdd == null ? colors.elevatedSurface : colors.surface,
-        elevation: 3,
+        color: onAdd == null
+            ? Color.alphaBlend(disabled.withValues(alpha: .12), colors.surface)
+            : colors.surface,
+        elevation: onAdd == null ? 0 : 3,
         shadowColor: Colors.black38,
         shape: const CircleBorder(),
         child: Semantics(
           button: true,
+          enabled: onAdd != null && !isAdding,
           label: copy.add,
           excludeSemantics: true,
           child: InkWell(
@@ -221,7 +225,9 @@ class _AddControl extends StatelessWidget {
                       )
                     : Icon(Icons.add_rounded,
                         size: 22,
-                        color: onAdd == null ? colors.mutedText : actionColor),
+                        color: onAdd == null
+                            ? disabled.withValues(alpha: .54)
+                            : actionColor),
               ),
             ),
           ),

@@ -139,11 +139,13 @@ class AuthTranslations {
       : 'Resend available in ${seconds}s';
 
   String verificationCooldown(int seconds) {
-    final minutes = (seconds ~/ 60).toString().padLeft(2, '0');
+    final hours = seconds ~/ Duration.secondsPerHour;
+    final minutes = ((seconds ~/ 60) % 60).toString().padLeft(2, '0');
     final rest = (seconds % 60).toString().padLeft(2, '0');
+    final wait = hours > 0 ? '$hours:$minutes:$rest' : '$minutes:$rest';
     return _isArabic
-        ? 'يمكنك إعادة إرسال رمز التحقق بعد $minutes:$rest'
-        : 'You can resend the verification code in $minutes:$rest';
+        ? 'يمكنك إعادة إرسال رمز التحقق بعد $wait'
+        : 'You can resend the verification code in $wait';
   }
 
   String verificationAttempts(int remaining) => _isArabic

@@ -12,11 +12,12 @@ class OrderRepositoryImpl implements OrderRepository {
   @override
   Future<CustomerOrder> checkout({
     required CheckoutMethod method, String? addressId, String? tableId, String? offerId, String? notes,
+    bool payWithInstaPay = false,
   }) async {
     final user = await _signedInUser();
     final order = await _remote.checkout(orderType: method.code,
         addressId: addressId, tableId: tableId, offerId: offerId, notes: notes,
-        expectedUserId: user);
+        expectedUserId: user, payWithInstaPay: payWithInstaPay);
     await _verifyOwner(user, [order]);
     return order;
   }

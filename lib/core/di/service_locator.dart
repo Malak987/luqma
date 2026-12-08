@@ -123,6 +123,7 @@ import '../../features/catalog/domain/usecases/find_menu_item_use_case.dart';
 import '../../features/catalog/domain/repositories/store_details_repository.dart';
 import '../../features/catalog/data/repositories/cached_store_menu_repository.dart';
 import '../../features/catalog/data/repositories/store_details_repository_impl.dart';
+import '../../features/catalog/data/repositories/store_fulfillment_cache.dart';
 import '../../features/catalog/domain/usecases/get_store_details_use_case.dart';
 import '../../features/catalog/presentation/cubit/store_menu_cubit.dart';
 
@@ -729,9 +730,13 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
     );
   }
 
+  if (!sl.isRegistered<StoreFulfillmentCache>()) {
+    sl.registerLazySingleton(StoreFulfillmentCache.new);
+  }
   if (!sl.isRegistered<StoreDiscoveryRepository>()) {
     sl.registerLazySingleton<StoreDiscoveryRepository>(
-      () => StoreDiscoveryRepositoryImpl(sl<StoreDiscoveryRemoteDataSource>()),
+      () => StoreDiscoveryRepositoryImpl(sl<StoreDiscoveryRemoteDataSource>(),
+          fulfillment: sl<StoreFulfillmentCache>()),
     );
   }
 
@@ -823,7 +828,8 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
 
   if (!sl.isRegistered<StoreDetailsRepository>()) {
     sl.registerLazySingleton<StoreDetailsRepository>(
-        () => StoreDetailsRepositoryImpl(sl<DioClient>()));
+        () => StoreDetailsRepositoryImpl(sl<DioClient>(),
+            fulfillment: sl<StoreFulfillmentCache>()));
   }
   if (!sl.isRegistered<GetStoreDetailsUseCase>()) {
     sl.registerLazySingleton<GetStoreDetailsUseCase>(

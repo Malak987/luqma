@@ -14,6 +14,7 @@ void main() {
   Future<_FakeLoginRepository> pump(
     WidgetTester tester, {
     Size size = const Size(390, 844),
+    Locale locale = const Locale('en'),
     ThemeData? theme,
   }) async {
     await tester.binding.setSurfaceSize(size);
@@ -25,7 +26,7 @@ void main() {
         theme: theme ?? AppTheme.light,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        locale: const Locale('en'),
+        locale: locale,
         routes: <String, WidgetBuilder>{
           '/home': (_) => const Scaffold(
                 body: Text('Home'),
@@ -48,6 +49,21 @@ void main() {
     expect(find.text('Email'), findsOneWidget);
     expect(find.text('Username or email'), findsNothing);
   });
+
+  for (final locale in [const Locale('ar'), const Locale('en')]) {
+    testWidgets('shows no social sign-in controls in $locale', (tester) async {
+      await pump(tester, locale: locale);
+      final copy = AppLocalizations(locale).auth;
+
+      expect(find.text(copy.continueWith), findsNothing);
+      for (final provider in [copy.google, copy.facebook, copy.apple]) {
+        expect(find.textContaining(provider), findsNothing);
+      }
+      expect(find.byType(Tooltip), findsOneWidget);
+      expect(find.text(copy.email), findsOneWidget);
+      expect(find.text(copy.forgotPassword), findsOneWidget);
+    });
+  }
 
   testWidgets('rejects a username that is not an email', (tester) async {
     final repository = await pump(tester);

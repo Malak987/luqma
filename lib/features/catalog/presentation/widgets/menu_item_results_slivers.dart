@@ -23,6 +23,7 @@ class MenuItemResultsSliver extends StatefulWidget {
     required this.onItemTap,
     required this.onAddTap,
     required this.sections,
+    this.canOrderWithoutDetails = true,
     super.key,
   });
 
@@ -36,6 +37,7 @@ class MenuItemResultsSliver extends StatefulWidget {
   /// Quick "Add" on a row: adds directly, or opens the sheet when the product
   /// has options or addons to choose from.
   final ValueChanged<MenuItem> onAddTap;
+  final bool canOrderWithoutDetails;
   @override
   State<MenuItemResultsSliver> createState() => _MenuItemResultsSliverState();
 }
@@ -47,6 +49,14 @@ class _MenuItemResultsSliverState extends State<MenuItemResultsSliver> {
   final Map<String, Widget> _tiles = {};
   void _openItem(MenuItem item) => widget.onItemTap(item);
   void _addItem(MenuItem item) => widget.onAddTap(item);
+
+  @override
+  void didUpdateWidget(covariant MenuItemResultsSliver oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.canOrderWithoutDetails != widget.canOrderWithoutDetails) {
+      _tiles.clear();
+    }
+  }
 
   @override
   Widget build(
@@ -185,6 +195,7 @@ class _MenuItemResultsSliverState extends State<MenuItemResultsSliver> {
             itemId: id,
             onTap: _openItem,
             onAdd: _addItem,
+            canOrderWithoutDetails: widget.canOrderWithoutDetails,
           ),
         ),
       );
@@ -195,10 +206,12 @@ class _MenuItemTile extends StatelessWidget {
     required this.itemId,
     required this.onTap,
     required this.onAdd,
+    required this.canOrderWithoutDetails,
   });
   final String itemId;
   final ValueChanged<MenuItem> onTap;
   final ValueChanged<MenuItem> onAdd;
+  final bool canOrderWithoutDetails;
 
   @override
   Widget build(
@@ -211,11 +224,10 @@ class _MenuItemTile extends StatelessWidget {
           // Configurable products can have several server cart lines. For a
           // plain item, show an in-row stepper only when the response has one
           // unambiguous no-option/no-addon line; no client line key is made.
-          final storeOpen = context.select((StoreDetailsCubit? details) =>
-              details == null ||
-              (details.state.store.isActive &&
-                  !details.state.failed &&
-                  details.state.store.isOpenNow == true));
+          final canOrder = context.select((StoreDetailsCubit? details) =>
+              details == null
+                  ? canOrderWithoutDetails
+                  : !details.state.failed && details.state.store.canAcceptOrders);
           final customizable =
               item.options.isNotEmpty || item.addons.isNotEmpty;
           // Only this item's own line is selected, so a change to any other cart
@@ -249,8 +261,8 @@ class _MenuItemTile extends StatelessWidget {
                 isAdding: selection.$2 && line == null,
                 readOnlyLine: line != null && !canUpdate,
                 onTap: () => onTap(item),
-                onAdd: storeOpen && item.isActive ? () => onAdd(item) : null,
-                onIncrement: storeOpen &&
+                onAdd: canOrder && item.isActive ? () => onAdd(item) : null,
+                onIncrement: canOrder &&
                         canUpdate &&
                         line.quantity < kMaxCartLineQuantity
                     ? () => _changeQuantity(context, line, 1)

@@ -507,7 +507,8 @@ class CartPageContent extends StatelessWidget {
 
   bool _isAvailabilityFailure(Failure? failure) =>
       failure?.backendCode == 'store_closed' ||
-      failure?.backendCode == 'store_availability_unknown';
+      failure?.backendCode == 'store_availability_unknown' ||
+      failure?.backendCode == 'no_fulfillment';
 
   void _showMessage(BuildContext context, String message) {
     ScaffoldMessenger.of(context)

@@ -2,11 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/error/failures.dart';
+import '../../../core/payments/insta_pay_destination.dart';
 import '../../cart/domain/entities/cart.dart';
 import '../../cart/domain/entities/delivery_quote.dart';
 import '../../address/domain/entities/address.dart';
 import '../../address/domain/usecases/get_my_addresses_use_case.dart';
 import '../../catalog/domain/usecases/get_store_details_use_case.dart';
+import '../../catalog/domain/entities/store.dart';
 import '../../catalog/domain/usecases/get_stores_use_case.dart';
 import '../../cart/presentation/cubit/cart_cubit.dart';
 import '../domain/customer_order.dart';
@@ -45,7 +47,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   final GetStoreOffersUseCase? _getOffers;
   final GetStoreOfferUseCase? _getOffer;
 
-  Future<void>? verifyAvailability(String? storeId) =>
+  Future<Store>? verifyAvailability(String? storeId) =>
       _place.verifyAvailability(storeId);
 
   Future<List<StoreOffer>> offersFor(String storeId) =>
@@ -75,6 +77,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     final getStores = _getStores;
     if (getStore == null || getStores == null) return null;
     final store = (await getStore(storeId)).store;
+    if (store.isDelivery == false) return null;
     final destination =
         (latitude: address.latitude, longitude: address.longitude);
     final trip =
@@ -124,7 +127,8 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       RestaurantTable? table,
       String? notes,
       num? reviewedDeliveryFee,
-      StoreOffer? offer}) async {
+      StoreOffer? offer,
+      InstaPayDestination? instaPay}) async {
     if (state.busy ||
         state.order != null ||
         state.checkHistory ||
@@ -166,6 +170,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
             table: table,
             offerId: offer?.id,
             notes: notes,
+            instaPay: instaPay,
             canSubmit: () =>
                 !isClosed && !cart.isClosed && cart.storeHint == storeId,
             onSending: () => sent = true);

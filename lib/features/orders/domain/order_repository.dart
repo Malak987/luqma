@@ -1,13 +1,16 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
 
 import '../../../core/error/failures.dart';
+import '../../../core/payments/insta_pay_destination.dart';
 import '../../cart/domain/entities/cart.dart';
+import '../../catalog/domain/entities/store.dart';
 import '../../catalog/domain/queries/catalog_identifiers.dart';
 import '../../catalog/domain/queries/catalog_paging.dart';
 import '../../catalog/domain/queries/menu_item_query.dart';
 import '../../catalog/domain/usecases/get_menu_items_use_case.dart';
 import '../../catalog/domain/usecases/ensure_store_open_use_case.dart';
 import 'customer_order.dart';
+import 'insta_pay_payment.dart';
 
 /// Debug runs use the verified test mapping. Release builds require explicit codes.
 enum CheckoutMethod {
@@ -25,6 +28,14 @@ enum CheckoutMethod {
       code >= 0 &&
       code <= 2 &&
       values.where((method) => method.code == code).length == 1;
+
+  bool isAvailableFor(Store? store) =>
+      isConfirmed &&
+      (switch (this) {
+        CheckoutMethod.delivery => store?.isDelivery != false,
+        CheckoutMethod.pickup => store?.isPickup != false,
+        CheckoutMethod.dineIn => store?.isDineIn != false,
+      });
 }
 
 abstract interface class OrderRepository {
@@ -34,6 +45,7 @@ abstract interface class OrderRepository {
     String? tableId,
     String? offerId,
     String? notes,
+    bool payWithInstaPay = false,
   });
   Future<void> rateStore(String storeId, int rating, String comment);
   Future<OrdersPage> myOrders({required int pageNumber, int? status});
@@ -46,7 +58,7 @@ class PlaceOrderUseCase {
   final OrderRepository _orders;
   final EnsureStoreOpenUseCase? _ensureOpen;
 
-  Future<void>? verifyAvailability(String? storeId) =>
+  Future<Store>? verifyAvailability(String? storeId) =>
       _ensureOpen?.call(storeId);
 
   Future<CustomerOrder> call(CheckoutMethod method,
@@ -55,6 +67,7 @@ class PlaceOrderUseCase {
       RestaurantTable? table,
       String? offerId,
       String? notes,
+      InstaPayDestination? instaPay,
       bool Function()? canSubmit,
       void Function()? onSending}) async {
     if (!method.isConfirmed ||
@@ -65,17 +78,38 @@ class PlaceOrderUseCase {
             (table == null || table.storeId != storeId))) {
       throw const FailureException(Failure(FailureCode.validation));
     }
-    await verifyAvailability(storeId);
+    final store = await verifyAvailability(storeId);
+    if (!method.isAvailableFor(store)) {
+      throw const FailureException(Failure(FailureCode.validation,
+          backendCode: 'fulfillment_unavailable'));
+    }
+    if (instaPay != null && instaPay != store?.instaPay) {
+      throw const FailureException(
+          Failure(FailureCode.validation, backendCode: 'instapay_unavailable'));
+    }
     if (canSubmit?.call() == false) {
       throw const FailureException(Failure(FailureCode.validation));
     }
     onSending?.call();
-    return _orders.checkout(
+    final order = await _orders.checkout(
         method: method,
         addressId: method == CheckoutMethod.delivery ? addressId : null,
         tableId: method == CheckoutMethod.dineIn ? table!.id : null,
         offerId: offerId,
-        notes: notes);
+        notes: notes,
+        payWithInstaPay: instaPay != null);
+    if (instaPay != null) {
+      final payment = order.validInstaPayPayment;
+      if (storeId == null ||
+          order.storeId?.toLowerCase() != storeId.toLowerCase() ||
+          payment?.status != InstaPayStatus.pending ||
+          payment?.destination.matchesTransfer(instaPay) != true ||
+          order.status != 0) {
+        throw const FailureException(
+            Failure(FailureCode.unknown, backendCode: 'instapay_unconfirmed'));
+      }
+    }
+    return order;
   }
 }
 

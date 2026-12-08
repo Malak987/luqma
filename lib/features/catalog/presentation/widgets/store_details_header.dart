@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -38,7 +39,11 @@ class StoreDetailsHeader extends StatelessWidget {
       return Padding(
         padding: const EdgeInsets.only(bottom: 6),
         child: Stack(clipBehavior: Clip.none, children: [
-          _StoreCover(store: store, height: coverHeight),
+          AnnotatedRegion<SystemUiOverlayStyle>(
+            value: SystemUiOverlayStyle.light
+                .copyWith(statusBarColor: Colors.transparent),
+            child: _StoreCover(store: store, height: coverHeight),
+          ),
           Padding(
             padding: EdgeInsets.fromLTRB(_cardInset, cardTop, _cardInset, 0),
             child: _StoreInfoCard(store: store, logoSize: logoSize),
@@ -142,7 +147,8 @@ class _StoreLogo extends StatelessWidget {
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: colors.accent.withValues(alpha: .75)),
         boxShadow: const [
-          BoxShadow(color: Colors.black26, blurRadius: 16, offset: Offset(0, 6)),
+          BoxShadow(
+              color: Colors.black26, blurRadius: 16, offset: Offset(0, 6)),
         ],
       ),
       child: Padding(
@@ -193,7 +199,9 @@ class _StoreInfoCard extends StatelessWidget {
     final facts = <Widget>[
       _Fact(
         icon: rated ? Icons.star_rounded : Icons.star_outline_rounded,
-        label: rated ? copy.number(double.parse(rating.toStringAsFixed(1))) : copy.noRatingsYet,
+        label: rated
+            ? copy.number(double.parse(rating.toStringAsFixed(1)))
+            : copy.noRatingsYet,
         iconColor: colors.accent,
       ),
       _Fact(
@@ -259,8 +267,7 @@ class _StoreInfoCard extends StatelessWidget {
                 Row(children: [
                   SizedBox(
                     width: logoSize + AppSpacing.sm,
-                    height: logoSize -
-                        StoreDetailsHeader._logoOverhang,
+                    height: logoSize - StoreDetailsHeader._logoOverhang,
                   ),
                   Expanded(
                     child: Column(
@@ -281,7 +288,6 @@ class _StoreInfoCard extends StatelessWidget {
                             ),
                           ),
                         ],
-
                       ],
                     ),
                   ),
@@ -301,22 +307,29 @@ class _StoreInfoCard extends StatelessWidget {
                       description,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(color: Colors.white70),
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: Colors.white70),
                     ),
                   ),
                 ],
                 const Divider(height: 32, color: Colors.white24),
                 LayoutBuilder(builder: (context, constraints) {
                   final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-                  final columns = (constraints.maxWidth / (88 * scale)).floor()
-                      .clamp(1, facts.length).toInt();
+                  final columns = (constraints.maxWidth / (88 * scale))
+                      .floor()
+                      .clamp(1, facts.length)
+                      .toInt();
                   const gap = 8.0;
-                  final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
+                  final width =
+                      (constraints.maxWidth - gap * (columns - 1)) / columns;
                   return Wrap(
                     spacing: gap,
                     runSpacing: AppSpacing.md,
                     alignment: WrapAlignment.center,
-                    children: [for (final fact in facts) SizedBox(width: width, child: fact)],
+                    children: [
+                      for (final fact in facts)
+                        SizedBox(width: width, child: fact)
+                    ],
                   );
                 }),
               ]),

@@ -21,6 +21,8 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/di/service_locator.dart';
 import '../../../core/notifications/push_notifications_service.dart';
 import '../domain/order_repository.dart';
+import '../domain/insta_pay_payment.dart';
+import 'insta_pay_payment_panel.dart';
 import 'order_tracking.dart';
 import 'restaurant_review.dart';
 
@@ -207,6 +209,33 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
                         const SizedBox(height: 10),
                         _StoreBanner(order: widget.order, store: _store),
                         const SizedBox(height: 10),
+                        BlocSelector<OrderTrackingCubit, OrderTrackingSnapshot,
+                            (InstaPayPayment?, bool, String?)>(
+                          selector: (state) {
+                            final receipt = state.order;
+                            final status = receipt.status;
+                            final sameStore = receipt.storeId?.toLowerCase() ==
+                                widget.order.storeId?.toLowerCase();
+                            final name = ar ? receipt.storeNameAr ?? receipt.storeNameEn :
+                                receipt.storeNameEn ?? receipt.storeNameAr;
+                            return (sameStore ? receipt.validInstaPayPayment : null,
+                                status != null && status >= 0 && status < 5, name);
+                          },
+                          builder: (context, value) {
+                            final (payment, canPay, name) = value;
+                            if (payment == null || name == null || name.trim().isEmpty) {
+                              return const SizedBox.shrink();
+                            }
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: InstaPayPaymentPanel(
+                                storeName: name,
+                                payment: payment,
+                                canPay: canPay,
+                              ),
+                            );
+                          },
+                        ),
                         BlocSelector<OrderTrackingCubit, OrderTrackingSnapshot, (int?, int?)>(
                           selector: (state) => (state.order.status, state.order.orderType),
                           builder: (context, value) => OrderProgressPanel(status: value.$1, orderType: value.$2),

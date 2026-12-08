@@ -306,9 +306,13 @@ class CartCubit extends Cubit<CartState> {
           if (storeId == null) throw EnsureStoreOpenUseCase.unavailable;
           if (knownStore == null) await _verifyCartStore?.call(storeId, _base!);
           if (isClosed) break;
-          await ensureOpen(storeId);
+          final store = await ensureOpen(storeId);
           if (isClosed) break;
           if (job.target != target) continue;
+          if (!store.hasAvailableFulfillment) {
+            throw const FailureException(
+                Failure(FailureCode.validation, backendCode: 'no_fulfillment'));
+          }
         }
 
         if (confirmed == 0) {

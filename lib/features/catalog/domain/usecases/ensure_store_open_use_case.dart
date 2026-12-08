@@ -1,4 +1,5 @@
 import '../../../../core/error/failures.dart';
+import '../entities/store.dart';
 import '../repositories/store_details_repository.dart';
 import 'get_store_details_use_case.dart';
 
@@ -16,7 +17,7 @@ class EnsureStoreOpenUseCase {
     Failure(FailureCode.validation, backendCode: unknownCode),
   );
 
-  Future<void> call(String? storeId) async {
+  Future<Store> call(String? storeId) async {
     if (storeId == null || storeId.isEmpty) throw unavailable;
     final StoreDetailsSnapshot snapshot;
     try {
@@ -32,5 +33,6 @@ class EnsureStoreOpenUseCase {
       );
     }
     if (store.isOpenNow != true) throw unavailable;
+    return store;
   }
 }

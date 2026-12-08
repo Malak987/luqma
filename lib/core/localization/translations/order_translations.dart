@@ -20,6 +20,50 @@ class OrderTranslations {
       ? 'تفاصيل الطلب اتغيّرت. راجعها قبل ما تأكّد الإرسال.'
       : 'The order details changed. Review them before confirming.';
   String get cash => ar ? 'الدفع نقدًا' : 'Pay in cash';
+  String get fulfillmentUnavailable => ar
+      ? 'طريقة الطلب دي مش متاحة دلوقتي للمحل.'
+      : 'This order method is not currently offered by the store.';
+  String get noFulfillment => ar
+      ? 'المحل لا يستقبل طلبات بأي طريقة حاليًا.'
+      : 'This store is not accepting orders by any method right now.';
+  String get instaPay => ar ? 'إنستاباي' : 'InstaPay';
+  String get instaPayUnavailable => ar
+      ? 'بيانات إنستاباي للمحل اتغيّرت. راجع طريقة الدفع قبل التأكيد.'
+      : 'The store’s InstaPay details changed. Review the payment method before confirming.';
+  String get instaPayTotalAfterOrder => ar
+      ? 'الإجمالي النهائي وتعليمات التحويل هيظهروا بعد تأكيد الطلب من السيرفر.'
+      : 'The final total and transfer instructions appear after the server confirms the order.';
+  String get instaPayUnconfirmed => ar
+      ? 'السيرفر ما أكدش بيانات دفع إنستاباي. ما تحولش أي مبلغ وراجع طلباتك قبل إعادة الطلب.'
+      : 'The server did not confirm InstaPay details. Do not transfer money; check your orders before trying again.';
+  String instaPayRecipient(String recipient) =>
+      ar ? 'حساب المستلم: $recipient' : 'Recipient account: $recipient';
+  String instaPayRecipientName(String name) =>
+      ar ? 'اسم المستلم: $name' : 'Recipient name: $name';
+  String instaPayAmount(String amount) =>
+      ar ? 'المبلغ المطلوب: $amount ج.م' : 'Exact amount: EGP $amount';
+  String get instaPayPending => ar
+      ? 'الدفع في انتظار تحقق المطعم. لو حوّلت المبلغ، ما تدفعش مرة تانية.'
+      : 'Awaiting restaurant verification. If you already transferred the money, do not pay again.';
+  String get instaPayVerified =>
+      ar ? 'المطعم أكد استلام التحويل.' : 'The restaurant verified the transfer.';
+  String get instaPayRejected => ar
+      ? 'المطعم لم يقبل التحويل. تواصل مع المطعم قبل الدفع مرة أخرى.'
+      : 'The restaurant did not accept the transfer. Contact the restaurant before paying again.';
+  String get instaPayCopyAmount => ar ? 'نسخ المبلغ' : 'Copy amount';
+  String get instaPayCopied => ar ? 'تم نسخ المبلغ' : 'Amount copied';
+  String get instaPayCopyFailed => ar ? 'تعذر نسخ المبلغ' : 'Could not copy the amount';
+  String get instaPayCopyRecipient => ar ? 'نسخ حساب المستلم' : 'Copy recipient';
+  String get instaPayRecipientCopied => ar ? 'تم نسخ حساب المستلم' : 'Recipient copied';
+  String get instaPayRecipientCopyFailed =>
+      ar ? 'تعذر نسخ حساب المستلم' : 'Could not copy the recipient';
+  String get instaPayManualTransfer => ar
+      ? 'افتح إنستاباي وانسخ بيانات التحويل. اتأكد من اسم المستلم جوّه إنستاباي قبل ما تدفع.'
+      : 'Open InstaPay and use these transfer details. Verify the recipient in InstaPay before paying.';
+  String get instaPayOpen => ar ? 'فتح إنستاباي' : 'Open InstaPay';
+  String get instaPayOpenFailed => ar
+      ? 'تعذر فتح رابط إنستاباي. تأكد إن التطبيق مثبت أو إن المتصفح متاح.'
+      : 'Could not open the InstaPay link. Check that InstaPay or a browser is available.';
   String get chooseTable => ar ? 'اختار طاولتك' : 'Choose your table';
   String get method => ar ? 'طريقة استلام الطلب' : 'Order method';
   String get newOrder => ar ? 'طلب جديد' : 'New order';
@@ -88,6 +132,7 @@ class OrderTranslations {
 
   String failure(Failure failure) {
     if (failure.backendCode == 'store_closed') return storeClosed;
+    if (failure.backendCode == 'no_fulfillment') return noFulfillment;
     if (failure.backendCode == 'store_availability_unknown') {
       return storeAvailabilityUnknown;
     }

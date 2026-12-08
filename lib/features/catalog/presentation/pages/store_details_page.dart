@@ -224,12 +224,15 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
       builder: (_) {
         final details = context.read<StoreDetailsCubit?>();
         final store = details?.state.store ?? widget.store;
+        final copy = AppLocalizations.of(context).orders;
         final sheet = MenuItemDetailsSheet(
           item: item,
-          canOrder: store.isActive && store.isOpenNow == true,
-          orderUnavailableMessage: store.isActive && store.isOpenNow == null
-              ? AppLocalizations.of(context).orders.storeAvailabilityUnknown
-              : null,
+          canOrder: store.canAcceptOrders,
+          orderUnavailableMessage: !store.hasAvailableFulfillment
+              ? copy.noFulfillment
+              : store.isActive && store.isOpenNow == null
+                  ? copy.storeAvailabilityUnknown
+                  : null,
           onShare: () {
             final arabic =
                 AppLocalizations.of(context).locale.languageCode == 'ar';
@@ -289,15 +292,14 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
     final l10n = AppLocalizations.of(context);
     final copy = l10n.cart;
     final availability = cart.state.failure?.backendCode;
-    final message = availability == 'store_closed'
-        ? l10n.orders.storeClosed
-        : availability == 'store_availability_unknown'
-            ? l10n.orders.storeAvailabilityUnknown
-            : result == CartMutationResult.storeConflict
-                ? copy.storeConflict
-                : cart.state.items.isNotEmpty
-                    ? copy.addFailedWithCart
-                    : copy.actionFailed;
+    final message = switch (availability) {
+      'store_closed' => l10n.orders.storeClosed,
+      'store_availability_unknown' => l10n.orders.storeAvailabilityUnknown,
+      'no_fulfillment' => l10n.orders.noFulfillment,
+      _ when result == CartMutationResult.storeConflict => copy.storeConflict,
+      _ when cart.state.items.isNotEmpty => copy.addFailedWithCart,
+      _ => copy.actionFailed,
+    };
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
@@ -339,10 +341,11 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
     return Scaffold(
       backgroundColor: colors.background,
       body: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: Theme.of(context).brightness == Brightness.dark
-            ? SystemUiOverlayStyle.light
-            : SystemUiOverlayStyle.dark,
-        child: SafeArea(bottom: false, child: _buildBody()),
+        value: (Theme.of(context).brightness == Brightness.dark
+                ? SystemUiOverlayStyle.light
+                : SystemUiOverlayStyle.dark)
+            .copyWith(statusBarColor: Colors.transparent),
+        child: SafeArea(top: false, bottom: false, child: _buildBody()),
       ),
     );
   }
@@ -401,6 +404,7 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
                     sections: _sections,
                     onItemTap: _openItem,
                     onAddTap: _quickAdd,
+                    canOrderWithoutDetails: widget.store.canAcceptOrders,
                   ),
                   const MenuItemPaginationSliver(),
                   const SliverToBoxAdapter(child: SizedBox(height: 104)),

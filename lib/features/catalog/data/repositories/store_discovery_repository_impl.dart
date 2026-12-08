@@ -5,10 +5,13 @@ import '../../domain/entities/store.dart';
 import '../../domain/queries/store_query.dart';
 import '../../domain/repositories/store_discovery_repository.dart';
 import '../datasources/store_discovery_remote_data_source.dart';
+import 'store_fulfillment_cache.dart';
 
 class StoreDiscoveryRepositoryImpl implements StoreDiscoveryRepository {
-  const StoreDiscoveryRepositoryImpl(this._remote);
+  const StoreDiscoveryRepositoryImpl(this._remote, {StoreFulfillmentCache? fulfillment})
+      : _fulfillment = fulfillment;
   final StoreDiscoveryRemoteDataSource _remote;
+  final StoreFulfillmentCache? _fulfillment;
 
   @override
   Future<List<Cuisine>> getActiveCuisines() => _mapFailure(() async =>
@@ -21,7 +24,10 @@ class StoreDiscoveryRepositoryImpl implements StoreDiscoveryRepository {
         final page = await _remote.getStores(query);
         return CatalogPage<Store>(
           items: page.items
-              .map((model) => model.toDomain())
+              .map((model) {
+                final store = model.toDomain();
+                return _fulfillment?.resolve(store) ?? store;
+              })
               .toList(growable: false),
           pageNumber: page.pageNumber,
           totalPages: page.totalPages,

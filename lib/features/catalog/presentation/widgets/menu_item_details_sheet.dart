@@ -84,17 +84,28 @@ class _MenuItemDetailsSheetState extends State<MenuItemDetailsSheet> {
         context.select((StoreDetailsCubit? details) => details == null
             ? null
             : (
-                details.state.store.isActive,
-                details.state.store.isOpenNow,
-                details.state.failed
+                active: details.state.store.isActive,
+                open: details.state.store.isOpenNow,
+                failed: details.state.failed,
+                hasFulfillment: details.state.store.hasAvailableFulfillment,
               ));
     final storeAvailable = availability == null
         ? widget.canOrder
-        : availability.$1 && availability.$2 == true && !availability.$3;
+        : availability.active &&
+            availability.open == true &&
+            !availability.failed &&
+            availability.hasFulfillment;
     final storeUnknown = availability != null &&
-        availability.$1 &&
-        (availability.$2 == null ||
-            (availability.$2 == true && availability.$3));
+        availability.active &&
+        (availability.open == null ||
+            (availability.open == true && availability.failed));
+    final unavailableMessage = availability == null
+        ? widget.orderUnavailableMessage ?? l10n.orders.storeClosed
+        : !availability.hasFulfillment
+            ? l10n.orders.noFulfillment
+            : storeUnknown
+                ? l10n.orders.storeAvailabilityUnknown
+                : l10n.orders.storeClosed;
     final canOrder = storeAvailable && item.isActive;
     final copy = l10n.catalog;
     final arabic = l10n.locale.languageCode == 'ar';
@@ -319,10 +330,7 @@ class _MenuItemDetailsSheetState extends State<MenuItemDetailsSheet> {
                                 child: Text(
                                   storeAvailable
                                       ? copy.addToCart
-                                      : storeUnknown
-                                          ? l10n.orders.storeAvailabilityUnknown
-                                          : (widget.orderUnavailableMessage ??
-                                              l10n.orders.storeClosed),
+                                      : unavailableMessage,
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w800,
                                     fontSize: 16,
