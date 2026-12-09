@@ -20,6 +20,7 @@ import 'package:luqma_app/features/catalog/domain/usecases/get_store_details_use
 import 'package:luqma_app/features/orders/domain/customer_order.dart';
 import 'package:luqma_app/features/orders/domain/insta_pay_payment.dart';
 import 'package:luqma_app/features/orders/domain/order_repository.dart';
+import 'package:luqma_app/features/orders/domain/payment_method.dart';
 import 'package:luqma_app/features/orders/presentation/insta_pay_payment_panel.dart';
 import 'package:luqma_app/features/orders/presentation/order_cubits.dart';
 import 'package:luqma_app/features/orders/presentation/order_details_page.dart';
@@ -100,7 +101,7 @@ void main() {
       addTearDown(() =>
           messenger.setMockMethodCallHandler(SystemChannels.platform, null));
 
-      Widget paymentPanel(InstaPayStatus status) => _localizedApp(
+      Widget paymentPanel({required bool canPay}) => _localizedApp(
             locale: locale,
             scale: 1,
             home: Scaffold(
@@ -110,9 +111,8 @@ void main() {
                   storeId: _storeId,
                   destination: payee,
                   amountMinor: 12550,
-                  status: status,
                 ),
-                canPay: true,
+                canPay: canPay,
                 autoOpen: true,
                 launch: (uri, {mode = LaunchMode.platformDefault}) async {
                   events.add((uri, mode));
@@ -122,16 +122,19 @@ void main() {
             ),
           );
 
-      await tester.pumpWidget(paymentPanel(InstaPayStatus.pending));
+      await tester.pumpWidget(paymentPanel(canPay: true));
       await tester.pumpAndSettle();
       expect(events, ['125.50', (payee.link, LaunchMode.externalNonBrowserApplication)]);
       expect(find.text(copy.instaPayPending), findsOneWidget);
-      await tester.pumpWidget(paymentPanel(InstaPayStatus.pending));
+      // Rebuilding while still payable must not auto-open again.
+      await tester.pumpWidget(paymentPanel(canPay: true));
       await tester.pumpAndSettle();
       expect(events, hasLength(2));
-      await tester.pumpWidget(paymentPanel(InstaPayStatus.verified));
+      // Once no longer payable, actions are hidden and no success confirmation is shown.
+      await tester.pumpWidget(paymentPanel(canPay: false));
       await tester.pumpAndSettle();
-      expect(find.text(copy.instaPayVerified), findsOneWidget);
+      expect(find.text(copy.instaPayPending), findsNothing);
+      expect(find.text(copy.instaPayVerified), findsNothing);
       expect(find.byKey(_openLink), findsNothing);
       expect(events, hasLength(2));
     });
@@ -159,7 +162,6 @@ void main() {
               storeId: _storeId,
               destination: payee,
               amountMinor: 12550,
-              status: InstaPayStatus.pending,
             ),
             canPay: true,
             autoOpen: true,
@@ -183,32 +185,30 @@ void main() {
       expect(find.text(copy.instaPayVerified), findsNothing);
     });
 
-    testWidgets('returning to the order reads restaurant verification $locale',
+    testWidgets('returning to the order refreshes data without confirming payment $locale',
         (tester) async {
-      CustomerOrder order(InstaPayStatus paymentStatus, int orderStatus) =>
+      CustomerOrder order({required int orderStatus}) =>
           CustomerOrder(
             id: 'instapay-review-order',
             userId: 'test-customer',
             storeId: _storeId,
             orderType: 0,
             status: orderStatus,
+            paymentMethod: PaymentMethod.instaPay,
             totalAmount: 125.50,
-            instaPayPayment: InstaPayPayment(
-              storeId: _storeId,
-              destination: payee,
-              amountMinor: 12550,
-              status: paymentStatus,
-            ),
+            instaPayNumber: 'test_diner@instapay',
+            instaPayName: 'Test recipient',
+            instaPayPaymentLink: payee.link.toString(),
             items: const [],
           );
-      final orders = _Orders()..current = order(InstaPayStatus.verified, 1);
+      final orders = _Orders()..current = order(orderStatus: 1);
       sl.registerSingleton(GetMyOrdersUseCase(orders));
       addTearDown(() => sl.unregister<GetMyOrdersUseCase>());
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpWidget(_localizedApp(
         locale: locale,
         scale: 1,
-        home: OrderDetailsPage(order(InstaPayStatus.pending, 0)),
+        home: OrderDetailsPage(order(orderStatus: 0)),
       ));
       await tester.pumpAndSettle();
       expect(find.text(copy.instaPayPending), findsOneWidget);
@@ -217,7 +217,8 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
       expect(orders.reads, 1);
-      expect(find.text(copy.instaPayVerified), findsOneWidget);
+      expect(find.text(copy.instaPayVerified), findsNothing);
+      expect(find.text(copy.instaPayPending), findsNothing);
       expect(find.byKey(_openLink), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
     });
@@ -250,8 +251,7 @@ void main() {
           payment: InstaPayPayment(
               storeId: _storeId,
               destination: payee,
-              amountMinor: 12550,
-              status: InstaPayStatus.pending),
+              amountMinor: 12550),
           canPay: true,
           launch: (uri, {mode = LaunchMode.platformDefault}) async {
             launches.add((uri, mode));
@@ -298,8 +298,7 @@ void main() {
           payment: InstaPayPayment(
               storeId: _storeId,
               destination: payee,
-              amountMinor: 12550,
-              status: InstaPayStatus.pending),
+              amountMinor: 12550),
           canPay: true,
           launch: (uri, {mode = LaunchMode.platformDefault}) async {
             attempts++;
@@ -342,8 +341,7 @@ void main() {
             payment: InstaPayPayment(
                 storeId: _storeId,
                 destination: manualPayee,
-                amountMinor: 12550,
-                status: InstaPayStatus.pending),
+                amountMinor: 12550),
             canPay: true,
           ),
         ),

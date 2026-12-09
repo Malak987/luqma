@@ -16,7 +16,7 @@ import 'package:luqma_app/features/catalog/domain/usecases/get_store_details_use
 import 'package:luqma_app/features/orders/data/order_mapper.dart';
 import 'package:luqma_app/features/orders/data/order_remote_data_source.dart';
 import 'package:luqma_app/features/orders/domain/customer_order.dart';
-import 'package:luqma_app/features/orders/domain/insta_pay_payment.dart';
+import 'package:luqma_app/features/orders/domain/payment_method.dart';
 import 'package:luqma_app/features/orders/domain/order_repository.dart';
 
 const _developmentLink = 'https://ipn.eg/S/test_diner/instapay/Test1';
@@ -39,22 +39,24 @@ Map<String, Object?> _storeJson(String id) => {
 Store _store({String id = _storeId, Map<String, Object?> fields = const {}}) =>
     StoreModel.fromJson({..._storeJson(id), ...fields}).toDomain();
 
-Map<String, Object?> _pendingPayment() => {
-      'storeId': _storeId,
-      'status': 'pending',
-      'currency': 'EGP',
-      'amountMinor': 12550,
-      'link': _developmentLink,
-      'recipient': 'test_diner@instapay',
-    };
-
-Map<String, Object?> _orderJson() => {
+Map<String, Object?> _orderJson({
+  int paymentMethod = 1,
+  String? storeId = _storeId,
+  num? totalAmount = 125.5,
+  String? instaPayNumber = 'test_diner@instapay',
+  String? instaPayName = 'Test recipient',
+  Object? instaPayPaymentLink = _developmentLink,
+}) =>
+    {
       'id': 'order-1',
       'userId': 'customer-1',
-      'storeId': _storeId,
+      'storeId': storeId,
       'status': 0,
-      'totalAmount': 125.5,
-      'instaPayPayment': _pendingPayment(),
+      'paymentMethod': paymentMethod,
+      'totalAmount': totalAmount,
+      'instaPayNumber': instaPayNumber,
+      'instaPayName': instaPayName,
+      'instaPayPaymentLink': instaPayPaymentLink,
       'items': <Object>[],
     };
 
@@ -73,19 +75,21 @@ class _StoreDetails extends Fake implements StoreDetailsRepository {
 }
 
 class _Orders extends Fake implements OrderRepository {
-  final payments = <bool>[];
+  final payments = <PaymentMethod>[];
+  final offerCodes = <String?>[];
   CustomerOrder receipt = readOrder(_orderJson());
 
   @override
   Future<CustomerOrder> checkout({
     required CheckoutMethod method,
+    required PaymentMethod paymentMethod,
     String? addressId,
     String? tableId,
-    String? offerId,
+    String? offerCode,
     String? notes,
-    bool payWithInstaPay = false,
   }) async {
-    payments.add(payWithInstaPay);
+    payments.add(paymentMethod);
+    offerCodes.add(offerCode);
     return receipt;
   }
 }
@@ -212,40 +216,29 @@ void main() {
         cache.resolve(_store(fields: {'isDelivery': true})).isDelivery, isTrue);
   });
 
-  test('an own-store pending receipt is the source of the precise amount', () {
+  test('an own-store InstaPay receipt exposes exact amount from backend fields',
+      () {
     final order = readOrder(_orderJson());
+    expect(order.paymentMethod, PaymentMethod.instaPay);
     expect(order.validInstaPayPayment?.amountToCopy, '125.50');
-    expect(order.validInstaPayPayment?.status, InstaPayStatus.pending);
-    final verified = readOrder({
-      ..._orderJson(),
-      'instaPayPayment': {
-        ..._pendingPayment(),
-        'status': 'verified',
-      }
-    });
-    expect(verified.validInstaPayPayment?.status, InstaPayStatus.verified);
-    for (final overrides in [
+
+    // InstaPay details present on a cash order must not be treated as InstaPay.
+    final cashWithDetails = readOrder({..._orderJson(), 'paymentMethod': 0});
+    expect(cashWithDetails.paymentMethod, PaymentMethod.cash);
+    expect(cashWithDetails.validInstaPayPayment, isNull);
+
+    for (final overrides in <String, Object?>[
       {'userId': null},
       {'totalAmount': 125.51},
       {'totalAmount': 125.501},
-      {
-        'instaPayPayment': {..._pendingPayment(), 'storeId': _otherStoreId}
-      },
-      {
-        'instaPayPayment': {
-          ..._pendingPayment(),
-          'recipient': 'fake_diner@instapay'
-        }
-      },
-      {
-        'instaPayPayment': {..._pendingPayment(), 'currency': 'USD'}
-      },
-      {
-        'instaPayPayment': {..._pendingPayment(), 'status': 'paid'}
-      },
+      {'storeId': _otherStoreId},
+      {'instaPayPaymentLink': 'https://ipn.eg/S/fake_diner/instapay/Test2'},
+      {'instaPayPaymentLink': null, 'instaPayNumber': null, 'instaPayName': null},
+      {'paymentMethod': 99},
     ]) {
       expect(readOrder({..._orderJson(), ...overrides}).validInstaPayPayment,
-          isNull);
+          isNull,
+          reason: '$overrides');
     }
   });
 
@@ -262,6 +255,7 @@ void main() {
       await expectLater(
           place(
             method,
+            paymentMethod: PaymentMethod.cash,
             storeId: _storeId,
             addressId: _otherStoreId,
             table: const RestaurantTable(id: 'table-1', storeId: _storeId),
@@ -277,32 +271,42 @@ void main() {
     final orders = _Orders();
     final details = _StoreDetails(_store(fields: {
       'instaPayPaymentLink': _developmentLink,
+      'instaPayNumber': 'test_diner@instapay',
     }));
     final place = PlaceOrderUseCase(orders,
         ensureOpen: EnsureStoreOpenUseCase(GetStoreDetailsUseCase(details)));
     await expectLater(
         place(CheckoutMethod.pickup,
+            paymentMethod: PaymentMethod.instaPay,
             storeId: _storeId,
-            instaPay: InstaPayDestination.tryParse(_otherStoreLink)),
+            instaPayDestination: InstaPayDestination.tryParse(_otherStoreLink)),
         _failure(FailureCode.validation, 'instapay_unavailable'));
     expect(orders.payments, isEmpty);
 
-    final payee = InstaPayDestination.tryParse(_developmentLink)!;
-    final receipt =
-        await place(CheckoutMethod.pickup, storeId: _storeId, instaPay: payee);
-    expect(receipt.validInstaPayPayment?.status, InstaPayStatus.pending);
-    expect(orders.payments, [true]);
+    final payee = InstaPayDestination.tryParse(_developmentLink,
+        recipient: 'test_diner@instapay')!;
+    final receipt = await place(CheckoutMethod.pickup,
+        paymentMethod: PaymentMethod.instaPay,
+        storeId: _storeId,
+        instaPayDestination: payee);
+    expect(receipt.paymentMethod, PaymentMethod.instaPay);
+    expect(receipt.validInstaPayPayment?.destination.link.toString(),
+        _developmentLink);
+    expect(orders.payments, [PaymentMethod.instaPay]);
 
-    orders.receipt = readOrder({..._orderJson(), 'instaPayPayment': null});
-    final fallback =
-        await place(CheckoutMethod.pickup, storeId: _storeId, instaPay: payee);
-    expect(fallback.validInstaPayPayment?.status, InstaPayStatus.pending);
-    expect(fallback.validInstaPayPayment?.amountToCopy, '125.50');
-    expect(orders.payments, [true, true]);
+    // If the server echoes a cash order for an InstaPay checkout, do not
+    // silently switch to cash and do not resubmit.
+    orders.receipt = readOrder({..._orderJson(), 'paymentMethod': 0});
+    await expectLater(
+        place(CheckoutMethod.pickup,
+            paymentMethod: PaymentMethod.instaPay,
+            storeId: _storeId,
+            instaPayDestination: payee),
+        _failure(FailureCode.unknown, 'instapay_unconfirmed'));
+    expect(orders.payments, [PaymentMethod.instaPay, PaymentMethod.instaPay]);
   }, skip: !CheckoutMethod.pickup.isConfirmed);
 
-  test(
-      'manual transfer requires a pending receipt for the same number and amount',
+  test('manual transfer uses backend payment details without inventing a link',
       () async {
     final restaurant = _store(fields: {
       'instaPayNumber': _recipientNumber,
@@ -315,31 +319,35 @@ void main() {
             GetStoreDetailsUseCase(_StoreDetails(restaurant))));
     CustomerOrder receipt(String recipient) => readOrder({
           ..._orderJson(),
-          'instaPayPayment': {
-            ..._pendingPayment(),
-            'recipient': recipient,
-            'link': null,
-          },
+          'instaPayNumber': recipient,
+          'instaPayName': 'Test recipient',
+          'instaPayPaymentLink': null,
         });
 
-    orders.receipt = receipt('+20 1200000001');
-    final order =
-        await place(CheckoutMethod.pickup, storeId: _storeId, instaPay: payee);
+    orders.receipt = receipt(_recipientNumber);
+    final order = await place(CheckoutMethod.pickup,
+        paymentMethod: PaymentMethod.instaPay,
+        storeId: _storeId,
+        instaPayDestination: payee);
     expect(payee.recipientName, 'Test recipient');
     expect(order.validInstaPayPayment?.destination.recipient, _recipientNumber);
     expect(order.validInstaPayPayment?.destination.link, isNull);
     expect(order.validInstaPayPayment?.amountToCopy, '125.50');
-    expect(order.validInstaPayPayment?.status, InstaPayStatus.pending);
+    expect(orders.payments, [PaymentMethod.instaPay]);
 
+    // Mismatched recipient details from backend: order is still InstaPay but
+    // details are not trustworthy for launching; do not synthesize a link.
     orders.receipt = receipt('01200000002');
-    await expectLater(
-        place(CheckoutMethod.pickup, storeId: _storeId, instaPay: payee),
-        _failure(FailureCode.unknown, 'instapay_unconfirmed'));
-    expect(orders.payments, [true, true]);
+    final mismatched = await place(CheckoutMethod.pickup,
+        paymentMethod: PaymentMethod.instaPay,
+        storeId: _storeId,
+        instaPayDestination: payee);
+    expect(mismatched.paymentMethod, PaymentMethod.instaPay);
+    expect(mismatched.validInstaPayPayment, isNull);
+    expect(orders.payments, [PaymentMethod.instaPay, PaymentMethod.instaPay]);
   }, skip: !CheckoutMethod.pickup.isConfirmed);
 
-  test('cash payload is unchanged and InstaPay sends no client payment data',
-      () async {
+  test('checkout sends the correct payment method as an integer', () async {
     final dio = Dio(BaseOptions(baseUrl: 'https://example.test'));
     addTearDown(() => dio.close(force: true));
     final remote = OrderRemoteDataSource(DioClient(_Session(), dio: dio));
@@ -349,15 +357,20 @@ void main() {
       handler.resolve(Response(
           requestOptions: request,
           statusCode: 200,
-          data: {'isSucceeded': true, 'data': _orderJson()}));
+          data: {'isSucceeded': true, 'data': _orderJson(paymentMethod: 0)}));
     }));
 
-    await remote.checkout(orderType: 0);
-    await remote.checkout(orderType: 0, payWithInstaPay: true);
+    await remote.checkout(orderType: 0, paymentMethod: 0);
+    await remote.checkout(orderType: 0, paymentMethod: 1);
     expect(calls.map((call) => call.path), everyElement(ApiConstants.checkout));
     expect(calls.map((call) => call.extra[RetryInterceptor.disableKey]),
         everyElement(isTrue));
-    expect(calls.first.data, {'orderType': 0});
-    expect(calls.last.data, {'orderType': 0, 'paymentMethod': 'instaPay'});
+    expect(calls.first.data, {'orderType': 0, 'paymentMethod': 0});
+    expect(calls.last.data, {'orderType': 0, 'paymentMethod': 1});
+    for (final call in calls) {
+      final data = call.data as Map;
+      expect(data.containsKey('payWithInstaPay'), isFalse);
+      expect(data.containsKey('offerId'), isFalse);
+    }
   });
 }

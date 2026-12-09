@@ -14,6 +14,7 @@ Map<String, dynamic> _profileJson() => <String, dynamic>{
       'address': '1 Probe Street',
       'role': 'User',
       'emailConfirmed': true,
+      'phoneNumberConfirmed': false,
       'isArchived': false,
       'createAt': '2026-11-28T15:56:05.416757Z',
       'updateAt': '0001-01-01T00:00:00',
@@ -39,6 +40,7 @@ void main() {
       expect(profile.address, '1 Probe Street');
       expect(profile.role, 'User');
       expect(profile.emailConfirmed, isTrue);
+      expect(profile.phoneNumberConfirmed, isFalse);
       expect(profile.isArchived, isFalse);
       expect(profile.createdAt, DateTime.utc(2026, 11, 28, 15, 56, 5, 0, 416757));
     });
@@ -81,6 +83,7 @@ void main() {
       final json = _profileJson()
         ..remove('role')
         ..remove('emailConfirmed')
+        ..remove('phoneNumberConfirmed')
         ..remove('isArchived')
         ..remove('createAt')
         ..remove('updateAt');
@@ -89,6 +92,7 @@ void main() {
 
       expect(profile.role, isEmpty);
       expect(profile.emailConfirmed, isFalse);
+      expect(profile.phoneNumberConfirmed, isFalse);
       expect(profile.isArchived, isFalse);
       expect(profile.createdAt, isNull);
       expect(profile.updatedAt, isNull);
@@ -96,6 +100,16 @@ void main() {
 
     test('rejects a non-boolean emailConfirmed instead of guessing', () {
       final json = _profileJson()..['emailConfirmed'] = 'true';
+
+      expect(
+        () => ProfileModel.fromEnvelope(data: json),
+        throwsA(isA<FormatException>()),
+        reason: 'a wrong type on a security-relevant flag must fail loudly',
+      );
+    });
+
+    test('rejects a non-boolean phoneNumberConfirmed instead of guessing', () {
+      final json = _profileJson()..['phoneNumberConfirmed'] = 'false';
 
       expect(
         () => ProfileModel.fromEnvelope(data: json),
@@ -147,6 +161,7 @@ void main() {
       expect(domain.name, 'luqma_probe_120986');
       expect(domain.email, 'someone@example.test');
       expect(domain.emailConfirmed, isTrue);
+      expect(domain.phoneNumberConfirmed, isFalse);
       expect(domain.isArchived, isFalse);
     });
   });
@@ -236,6 +251,7 @@ void main() {
         'id',
         'role',
         'emailConfirmed',
+        'phoneNumberConfirmed',
         'isArchived',
         'createAt',
         'updateAt',

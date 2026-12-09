@@ -21,7 +21,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const _email = 'someone@example.test';
 
-UserProfile _profile({bool emailConfirmed = true}) => UserProfile(
+UserProfile _profile({
+  bool emailConfirmed = true,
+  bool phoneNumberConfirmed = false,
+}) =>
+    UserProfile(
       id: 'id',
       name: 'Luqma User',
       email: _email,
@@ -29,6 +33,7 @@ UserProfile _profile({bool emailConfirmed = true}) => UserProfile(
       address: '1 Probe Street',
       role: 'User',
       emailConfirmed: emailConfirmed,
+      phoneNumberConfirmed: phoneNumberConfirmed,
       isArchived: false,
       createdAt: DateTime.utc(2026, 11, 28),
     );
@@ -77,7 +82,8 @@ void main() {
     await _openOverview(tester);
     expect(find.text('+20349378080'), findsOneWidget);
     expect(find.text('1 Probe Street'), findsOneWidget);
-    expect(find.text('Email verified'), findsOneWidget);
+    expect(find.text('Verified'), findsOneWidget);
+    expect(find.text('Not verified'), findsOneWidget);
     expect(find.text('Member since'), findsOneWidget);
     expect(find.text('2026-11-28'), findsOneWidget);
   });
@@ -86,12 +92,39 @@ void main() {
       (tester) async {
     await _pumpAccount(
       tester,
-      _FakeProfileCubit(profile: _profile(emailConfirmed: false)),
+      _FakeProfileCubit(
+          profile:
+              _profile(emailConfirmed: false, phoneNumberConfirmed: false)),
     );
 
     await _openOverview(tester);
-    expect(find.text('Email not verified'), findsOneWidget);
-    expect(find.text('Email verified'), findsNothing);
+    expect(find.text('Not verified'), findsNWidgets(2));
+    expect(find.text('Verified'), findsNothing);
+  });
+
+  testWidgets('shows verified phone and unverified email', (tester) async {
+    await _pumpAccount(
+      tester,
+      _FakeProfileCubit(
+          profile:
+              _profile(emailConfirmed: false, phoneNumberConfirmed: true)),
+    );
+
+    await _openOverview(tester);
+    expect(find.text('Verified'), findsOneWidget);
+    expect(find.text('Not verified'), findsOneWidget);
+  });
+
+  testWidgets('shows both email and phone as verified', (tester) async {
+    await _pumpAccount(
+      tester,
+      _FakeProfileCubit(
+          profile: _profile(emailConfirmed: true, phoneNumberConfirmed: true)),
+    );
+
+    await _openOverview(tester);
+    expect(find.text('Verified'), findsNWidgets(2));
+    expect(find.text('Not verified'), findsNothing);
   });
 
   testWidgets('shows a loading state before the profile arrives',
@@ -230,6 +263,60 @@ void main() {
     expect(find.text('حسابي'), findsOneWidget);
     expect(find.text(_email), findsWidgets);
   });
+
+  for (final locale in [const Locale('en'), const Locale('ar')]) {
+    testWidgets('long email and phone do not overflow ($locale)', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 720));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      const longEmail =
+          'very.long.customer.email.address.that.should.not.overflow@example-domain.test';
+      final profile = UserProfile(
+        id: 'id',
+        name: 'A very long customer display name that should still fit',
+        email: longEmail,
+        phoneNumber: '+20122936195099999999',
+        address: '1 Probe Street, very long address line that wraps',
+        role: 'User',
+        emailConfirmed: true,
+        phoneNumberConfirmed: false,
+        isArchived: false,
+        createdAt: DateTime.utc(2026, 11, 28),
+      );
+      await tester.pumpWidget(
+        BlocProvider<ProfileCubit>.value(
+          value: _FakeProfileCubit(profile: profile),
+          child: MaterialApp(
+            theme: AppTheme.light,
+            locale: locale,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(1.5)),
+              child: child!,
+            ),
+            home: Directionality(
+              textDirection: locale.languageCode == 'ar'
+                  ? TextDirection.rtl
+                  : TextDirection.ltr,
+              child: const Scaffold(body: AccountPage()),
+            ),
+          ),
+        ),
+      );
+      await _settle(tester);
+      final overview = find.widgetWithText(
+        ExpansionTile,
+        AppLocalizations(locale).account.overview,
+      );
+      await tester.ensureVisible(overview);
+      await tester.tap(overview);
+      await _settle(tester);
+
+      expect(find.text(longEmail), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
 
 Future<void> _openOverview(WidgetTester tester) async {

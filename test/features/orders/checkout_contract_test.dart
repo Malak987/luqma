@@ -12,6 +12,7 @@ import 'package:luqma_app/features/cart/presentation/cubit/cart_cubit.dart';
 import 'package:luqma_app/features/orders/data/order_mapper.dart';
 import 'package:luqma_app/features/orders/domain/customer_order.dart';
 import 'package:luqma_app/features/orders/domain/order_repository.dart';
+import 'package:luqma_app/features/orders/domain/payment_method.dart';
 import 'package:luqma_app/features/orders/presentation/order_cubits.dart';
 
 import '../cart/support/cart_fixtures.dart';
@@ -27,9 +28,14 @@ class _Orders extends Fake implements OrderRepository {
   Future<CustomerOrder> Function()? respond;
 
   @override
-  Future<CustomerOrder> checkout({required CheckoutMethod method,
-      String? addressId, String? tableId, String? offerId, String? notes,
-      bool payWithInstaPay = false}) async {
+  Future<CustomerOrder> checkout({
+    required CheckoutMethod method,
+    required PaymentMethod paymentMethod,
+    String? addressId,
+    String? tableId,
+    String? offerCode,
+    String? notes,
+  }) async {
     calls.add((method, addressId, tableId));
     if (!submitted.isCompleted) submitted.complete();
     return respond == null ? _receipt : await respond!();
@@ -69,14 +75,14 @@ void main() {
   for (final method in CheckoutMethod.values) {
     if (!method.isConfirmed) {
       test('unconfirmed ${method.name} never reads or submits a cart', () async {
-        expect(() => place(method, addressId: _address, storeId: 'store', table: _table), validation);
+        expect(() => place(method, paymentMethod: PaymentMethod.cash, addressId: _address, storeId: 'store', table: _table), validation);
         await checkout.submit(basket, reviewed, method, addressId: _address, table: _table);
         expect(cartRepository.getMyCartCalls, 0);
         expect(orders.calls, isEmpty);
       });
     } else {
       test('confirmed ${method.name} sends only its applicable selection', () async {
-        await place(method, addressId: _address, storeId: 'store', table: _table);
+        await place(method, paymentMethod: PaymentMethod.cash, addressId: _address, storeId: 'store', table: _table);
         expect(orders.calls, [(method,
           method == CheckoutMethod.delivery ? _address : null,
           method == CheckoutMethod.dineIn ? _table.id : null,
@@ -86,11 +92,11 @@ void main() {
   }
 
   test('delivery requires an address', () {
-    expect(() => place(CheckoutMethod.delivery), validation);
+    expect(() => place(CheckoutMethod.delivery, paymentMethod: PaymentMethod.cash), validation);
     expect(orders.calls, isEmpty);
   }, skip: !CheckoutMethod.delivery.isConfirmed);
   test('dine-in rejects a different restaurant’s table', () {
-    expect(() => place(CheckoutMethod.dineIn, storeId: 'elsewhere', table: _table), validation);
+    expect(() => place(CheckoutMethod.dineIn, paymentMethod: PaymentMethod.cash, storeId: 'elsewhere', table: _table), validation);
     expect(orders.calls, isEmpty);
   }, skip: !CheckoutMethod.dineIn.isConfirmed);
 

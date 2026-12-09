@@ -15,7 +15,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const _email = 'someone@example.test';
 
-UserProfile _profile({bool emailConfirmed = true}) => UserProfile(
+UserProfile _profile({
+  bool emailConfirmed = true,
+  bool phoneNumberConfirmed = false,
+}) =>
+    UserProfile(
       id: 'id',
       name: 'Luqma User',
       email: _email,
@@ -23,6 +27,7 @@ UserProfile _profile({bool emailConfirmed = true}) => UserProfile(
       address: '1 Probe Street',
       role: 'User',
       emailConfirmed: emailConfirmed,
+      phoneNumberConfirmed: phoneNumberConfirmed,
       isArchived: false,
       createdAt: DateTime.utc(2026, 11, 28),
     );
@@ -355,6 +360,7 @@ class _FakeProfileCubit extends Cubit<ProfileState>
             address: stored.address,
             role: stored.role,
             emailConfirmed: stored.emailConfirmed,
+            phoneNumberConfirmed: stored.phoneNumberConfirmed,
             isArchived: stored.isArchived,
             createdAt: stored.createdAt,
             updatedAt: stored.updatedAt,
@@ -403,6 +409,7 @@ class _FakeProfileCubit extends Cubit<ProfileState>
             address: stored.address,
             role: stored.role,
             emailConfirmed: stored.emailConfirmed,
+            phoneNumberConfirmed: stored.phoneNumberConfirmed,
             isArchived: stored.isArchived,
             createdAt: stored.createdAt,
             updatedAt: stored.updatedAt,

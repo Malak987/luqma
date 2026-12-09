@@ -13,6 +13,7 @@ const _email = 'someone@example.test';
 UserProfile _profile({
   String email = _email,
   bool emailConfirmed = true,
+  bool phoneNumberConfirmed = false,
 }) =>
     UserProfile(
       id: 'id',
@@ -22,6 +23,7 @@ UserProfile _profile({
       address: '1 Probe Street',
       role: 'User',
       emailConfirmed: emailConfirmed,
+      phoneNumberConfirmed: phoneNumberConfirmed,
       isArchived: false,
     );
 
