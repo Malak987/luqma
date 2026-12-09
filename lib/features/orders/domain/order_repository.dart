@@ -10,7 +10,7 @@ import '../../catalog/domain/queries/menu_item_query.dart';
 import '../../catalog/domain/usecases/get_menu_items_use_case.dart';
 import '../../catalog/domain/usecases/ensure_store_open_use_case.dart';
 import 'customer_order.dart';
-import 'insta_pay_payment.dart';
+import 'payment_method.dart';
 
 /// Debug runs use the verified test mapping. Release builds require explicit codes.
 enum CheckoutMethod {
@@ -41,11 +41,11 @@ enum CheckoutMethod {
 abstract interface class OrderRepository {
   Future<CustomerOrder> checkout({
     required CheckoutMethod method,
+    required PaymentMethod paymentMethod,
     String? addressId,
     String? tableId,
-    String? offerId,
+    String? offerCode,
     String? notes,
-    bool payWithInstaPay = false,
   });
   Future<void> rateStore(String storeId, int rating, String comment);
   Future<OrdersPage> myOrders({required int pageNumber, int? status});
@@ -62,16 +62,17 @@ class PlaceOrderUseCase {
       _ensureOpen?.call(storeId);
 
   Future<CustomerOrder> call(CheckoutMethod method,
-      {String? addressId,
+      {required PaymentMethod paymentMethod,
+      String? addressId,
       String? storeId,
       RestaurantTable? table,
-      String? offerId,
+      String? offerCode,
       String? notes,
-      InstaPayDestination? instaPay,
+      InstaPayDestination? instaPayDestination,
       bool Function()? canSubmit,
       void Function()? onSending}) async {
     if (!method.isConfirmed ||
-        (offerId != null && !isCatalogId(offerId)) ||
+        (offerCode != null && offerCode.trim().isEmpty) ||
         (method == CheckoutMethod.delivery &&
             (addressId == null || !isCatalogId(addressId))) ||
         (method == CheckoutMethod.dineIn &&
@@ -83,9 +84,14 @@ class PlaceOrderUseCase {
       throw const FailureException(Failure(FailureCode.validation,
           backendCode: 'fulfillment_unavailable'));
     }
-    if (instaPay != null && instaPay != store?.instaPay) {
-      throw const FailureException(
-          Failure(FailureCode.validation, backendCode: 'instapay_unavailable'));
+    if (paymentMethod == PaymentMethod.instaPay) {
+      final storeDestination = store?.instaPay;
+      if (instaPayDestination == null ||
+          storeDestination == null ||
+          !instaPayDestination.matchesTransfer(storeDestination)) {
+        throw const FailureException(
+            Failure(FailureCode.validation, backendCode: 'instapay_unavailable'));
+      }
     }
     if (canSubmit?.call() == false) {
       throw const FailureException(Failure(FailureCode.validation));
@@ -93,40 +99,24 @@ class PlaceOrderUseCase {
     onSending?.call();
     final order = await _orders.checkout(
         method: method,
+        paymentMethod: paymentMethod,
         addressId: method == CheckoutMethod.delivery ? addressId : null,
         tableId: method == CheckoutMethod.dineIn ? table!.id : null,
-        offerId: offerId,
-        // Tells the restaurant not to collect cash before checking the transfer.
-        notes: instaPay == null
-            ? notes
-            : [
-                'الدفع بإنستاباي - راجع التحويل قبل تحصيل أي مبلغ',
-                if (notes != null && notes.trim().isNotEmpty) notes.trim(),
-              ].join('\n'),
-        payWithInstaPay: instaPay != null);
-    if (instaPay != null) {
-      // Interim: the API saved the order but sent no payment object.
-      final total = order.totalAmount;
-      if (order.instaPayPayment == null &&
-          storeId != null &&
-          order.storeId?.toLowerCase() == storeId.toLowerCase() &&
-          order.status == 0 &&
-          order.userId?.isNotEmpty == true &&
-          total != null &&
-          total > 0) {
-        final pending = order.withInstaPayPayment(InstaPayPayment(
-            storeId: storeId,
-            destination: instaPay,
-            amountMinor: (total * 100).round(),
-            status: InstaPayStatus.pending));
-        if (pending.validInstaPayPayment != null) return pending;
+        offerCode: offerCode?.trim(),
+        notes: notes?.trim().isNotEmpty == true ? notes!.trim() : null);
+    if (paymentMethod == PaymentMethod.instaPay) {
+      // The order was created; never resubmit. If the server did not echo an
+      // InstaPay order for this store, surface a confirmation error so the UI
+      // can send the user to order history instead of showing a fake state.
+      final sameStore = storeId == null ||
+          order.storeId?.toLowerCase() == storeId.toLowerCase();
+      if (!sameStore || order.status == 6) {
+        throw const FailureException(
+            Failure(FailureCode.unknown, backendCode: 'instapay_unconfirmed'));
       }
-      final payment = order.validInstaPayPayment;
-      if (storeId == null ||
-          order.storeId?.toLowerCase() != storeId.toLowerCase() ||
-          payment?.status != InstaPayStatus.pending ||
-          payment?.destination.matchesTransfer(instaPay) != true ||
-          order.status != 0) {
+      // Never silently switch the order to cash.
+      if (order.paymentMethod != null &&
+          order.paymentMethod != PaymentMethod.instaPay) {
         throw const FailureException(
             Failure(FailureCode.unknown, backendCode: 'instapay_unconfirmed'));
       }

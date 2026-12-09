@@ -2,6 +2,7 @@ import '../../../core/error/failures.dart';
 import '../../../core/storage/secure_storage_service.dart';
 import '../domain/customer_order.dart';
 import '../domain/order_repository.dart';
+import '../domain/payment_method.dart';
 import 'order_remote_data_source.dart';
 
 class OrderRepositoryImpl implements OrderRepository {
@@ -11,13 +12,22 @@ class OrderRepositoryImpl implements OrderRepository {
 
   @override
   Future<CustomerOrder> checkout({
-    required CheckoutMethod method, String? addressId, String? tableId, String? offerId, String? notes,
-    bool payWithInstaPay = false,
+    required CheckoutMethod method,
+    required PaymentMethod paymentMethod,
+    String? addressId,
+    String? tableId,
+    String? offerCode,
+    String? notes,
   }) async {
     final user = await _signedInUser();
-    final order = await _remote.checkout(orderType: method.code,
-        addressId: addressId, tableId: tableId, offerId: offerId, notes: notes,
-        expectedUserId: user, payWithInstaPay: payWithInstaPay);
+    final order = await _remote.checkout(
+        orderType: method.code,
+        paymentMethod: paymentMethod.value,
+        addressId: addressId,
+        tableId: tableId,
+        offerCode: offerCode,
+        notes: notes,
+        expectedUserId: user);
     await _verifyOwner(user, [order]);
     return order;
   }

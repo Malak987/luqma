@@ -10,6 +10,7 @@ import '../../../core/di/service_locator.dart';
 import '../../../core/notifications/push_notifications_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../domain/customer_order.dart';
+import '../domain/payment_method.dart';
 import 'order_cubits.dart';
 import 'order_details_page.dart';
 import 'tracking_surface.dart';
@@ -195,6 +196,15 @@ class _OrderSummaryCard extends StatelessWidget {
             Expanded(child: Wrap(spacing: 6, runSpacing: 3, children: [
               Text(l.orders.methodCode(order.orderType),
                 style: theme.textTheme.bodySmall?.copyWith(color: colors.mutedText)),
+              if (order.paymentMethod case final method?)
+                Text(
+                  switch (method) {
+                    PaymentMethod.cash => l.orders.cashOnDelivery,
+                    PaymentMethod.instaPay => l.orders.instaPay,
+                  },
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: colors.mutedText),
+                ),
               if (quantities > 0) Text(l.cart.itemsInCart(quantities),
                 style: theme.textTheme.bodySmall?.copyWith(color: colors.mutedText)),
             ])),

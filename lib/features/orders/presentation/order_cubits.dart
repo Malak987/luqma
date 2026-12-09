@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/error/failures.dart';
 import '../../../core/payments/insta_pay_destination.dart';
+import '../domain/payment_method.dart';
 import '../../cart/domain/entities/cart.dart';
 import '../../cart/domain/entities/delivery_quote.dart';
 import '../../address/domain/entities/address.dart';
@@ -133,7 +134,8 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       String? notes,
       num? reviewedDeliveryFee,
       StoreOffer? offer,
-      InstaPayDestination? instaPay}) async {
+      PaymentMethod paymentMethod = PaymentMethod.cash,
+      InstaPayDestination? instaPayDestination}) async {
     if (state.busy ||
         state.order != null ||
         state.checkHistory ||
@@ -170,18 +172,21 @@ class CheckoutCubit extends Cubit<CheckoutState> {
           throw const FailureException(Failure(FailureCode.validation));
         }
         return _place(method,
+            paymentMethod: paymentMethod,
             addressId: addressId,
             storeId: storeId,
             table: table,
-            offerId: offer?.id,
+            offerCode: offer?.code,
             notes: notes,
-            instaPay: instaPay,
+            instaPayDestination: instaPayDestination,
             canSubmit: () =>
                 !isClosed && !cart.isClosed && cart.storeHint == storeId,
             onSending: () => sent = true);
       });
       if (!isClosed) {
-        emit(CheckoutState(order: receipt, usesInstaPay: instaPay != null));
+        emit(CheckoutState(
+            order: receipt,
+            usesInstaPay: paymentMethod == PaymentMethod.instaPay));
       }
     } catch (error) {
       if (isClosed) return;

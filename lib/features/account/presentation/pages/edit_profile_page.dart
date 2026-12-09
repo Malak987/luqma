@@ -330,6 +330,18 @@ class _ReadOnlyAccountFacts extends StatelessWidget {
                 ? copy.emailVerified
                 : copy.emailNotVerified,
           ),
+          if (profile.hasPhoneNumber) ...<Widget>[
+            const SizedBox(height: AppSpacing.sm),
+            _FactRow(
+              icon: profile.phoneNumberConfirmed
+                  ? Icons.verified_outlined
+                  : Icons.error_outline,
+              label: copy.phone,
+              value: profile.phoneNumberConfirmed
+                  ? copy.verified
+                  : copy.notVerified,
+            ),
+          ],
           if (profile.role.trim().isNotEmpty) ...<Widget>[
             const SizedBox(height: AppSpacing.sm),
             _FactRow(

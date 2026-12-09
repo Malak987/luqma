@@ -92,25 +92,55 @@ StoreOffer _readOffer(Object? value) {
     return field is String ? field.trim() : '';
   }
 
+  int? optionalInt(String key) {
+    final field = value[key];
+    if (field == null) return null;
+    if (field is int) return field;
+    if (field is num && field.isFinite && field == field.roundToDouble()) {
+      return field.toInt();
+    }
+    return null;
+  }
+
+  bool? optionalBool(String key) {
+    final field = value[key];
+    return field is bool ? field : null;
+  }
+
   final id = text('id');
   final store = text('storeId');
+  final code = text('code');
   final start = DateTime.tryParse(text('startDate'));
   final end = DateTime.tryParse(text('endDate'));
   final discount = value['discountPercentage'];
-  final remaining = value['remainingUsage'];
-  if (!isCatalogId(id) || !isCatalogId(store) || start == null || end == null ||
+  final remaining = optionalInt('remainingUsage');
+  final maxUsage = optionalInt('maxUsage');
+  final usedCount = optionalInt('usedCount');
+  final createdDateTime = DateTime.tryParse(text('createdDateTime'));
+  final isFreeDelivery = optionalBool('isFreeDelivery');
+  final isActive = optionalBool('isActive');
+  final isRunning = optionalBool('isRunning');
+
+  bool hasInvalidInt(String key) =>
+      value.containsKey(key) && value[key] != null && optionalInt(key) == null;
+
+  if (!isCatalogId(id) || !isCatalogId(store) || code.isEmpty ||
+      start == null || end == null ||
       !end.isAfter(start) || discount is! num || !discount.isFinite ||
-      discount < 0 || discount > 100 || (remaining != null && remaining is! int) ||
-      value['isFreeDelivery'] is! bool || value['isActive'] is! bool ||
-      value['isRunning'] is! bool) {
+      discount < 0 || discount > 100 ||
+      hasInvalidInt('remainingUsage') ||
+      hasInvalidInt('maxUsage') ||
+      hasInvalidInt('usedCount') ||
+      isFreeDelivery == null || isActive == null || isRunning == null) {
     throw const FormatException('Invalid offer fields');
   }
   return StoreOffer(
-    id: id, storeId: store, storeNameAr: text('storeNameAr'),
+    id: id, storeId: store, code: code, storeNameAr: text('storeNameAr'),
     storeNameEn: text('storeNameEn'), titleAr: text('titleAr'),
     titleEn: text('titleEn'), startsAt: start, endsAt: end,
-    discountPercentage: discount, isFreeDelivery: value['isFreeDelivery'] as bool,
-    remainingUsage: remaining as int?, isActive: value['isActive'] as bool,
-    isRunning: value['isRunning'] as bool,
+    discountPercentage: discount, isFreeDelivery: isFreeDelivery,
+    maxUsage: maxUsage, usedCount: usedCount, remainingUsage: remaining,
+    isActive: isActive, isRunning: isRunning,
+    createdDateTime: createdDateTime,
   );
 }

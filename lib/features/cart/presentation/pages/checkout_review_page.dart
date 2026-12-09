@@ -1,4 +1,5 @@
 import '../../../orders/domain/order_repository.dart';
+import '../../../orders/domain/payment_method.dart';
 import '../../../offers/domain/store_offer.dart';
 import '../../../orders/presentation/order_cubits.dart';
 import '../../../orders/presentation/order_details_page.dart';
@@ -271,7 +272,13 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
                                                     reviewedDeliveryFee:
                                                         quote?.estimatedFee,
                                                     offer: offer,
-                                                    instaPay: instaPay);
+                                                    paymentMethod: instaPay !=
+                                                            null
+                                                        ? PaymentMethod
+                                                            .instaPay
+                                                        : PaymentMethod.cash,
+                                                    instaPayDestination:
+                                                        instaPay);
                                               },
                                       ),
                                     )));
@@ -444,6 +451,16 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
                                   : () => setState(() {
                                         _availability =
                                             _checkStore(cubit, storeId);
+                                      }),
+                              child: Text(l.cart.retry),
+                            ),
+                          if (checkout.failure?.backendCode == 'offer_unavailable')
+                            TextButton(
+                              onPressed: checkout.busy || storeId == null
+                                  ? null
+                                  : () => setState(() {
+                                        _selectedOffer = null;
+                                        _offers = cubit.offersFor(storeId);
                                       }),
                               child: Text(l.cart.retry),
                             ),

@@ -7,11 +7,12 @@ import '../../domain/entities/user_profile.dart';
 /// ```json
 /// {"id": "...", "name": "...", "email": "...", "phoneNumber": "...",
 ///  "address": "...", "role": "User", "emailConfirmed": true,
+///  "phoneNumberConfirmed": false,
 ///  "isArchived": false, "createAt": "...", "updateAt": "0001-01-01T00:00:00"}
 /// ```
 ///
-/// Every field is a JSON string except `emailConfirmed` and `isArchived`,
-/// which are booleans. See
+/// Every field is a JSON string except `emailConfirmed`, `phoneNumberConfirmed`
+/// and `isArchived`, which are booleans. See
 /// `docs/ACCOUNT_PROFILE_BACKEND_CONTRACT.md` for the full record.
 final class ProfileModel {
   const ProfileModel({
@@ -22,6 +23,7 @@ final class ProfileModel {
     required this.address,
     required this.role,
     required this.emailConfirmed,
+    required this.phoneNumberConfirmed,
     required this.isArchived,
     this.createdAt,
     this.updatedAt,
@@ -34,6 +36,7 @@ final class ProfileModel {
   final String address;
   final String role;
   final bool emailConfirmed;
+  final bool phoneNumberConfirmed;
   final bool isArchived;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -41,11 +44,10 @@ final class ProfileModel {
   /// Builds a model from the envelope's `data`.
   ///
   /// Throws a [FormatException] when the payload is not a string-keyed object,
-  /// or when `emailConfirmed` / `isArchived` are present but not booleans:
+  /// or when a present confirmation flag / `isArchived` is not a boolean:
   /// silently guessing a security-relevant flag would be worse than failing.
   /// Missing *strings* default to `""` and missing *booleans* to `false`,
-  /// because no live response with an absent optional field has been observed
-  /// and the API is known to clear these fields to empty strings.
+  /// because a missing confirmation flag must never be shown as verified.
   factory ProfileModel.fromEnvelope({
     required Object? data,
     String description = 'Profile response',
@@ -65,6 +67,7 @@ final class ProfileModel {
       address: _string(map, 'address'),
       role: _string(map, 'role'),
       emailConfirmed: _flag(map, 'emailConfirmed'),
+      phoneNumberConfirmed: _flag(map, 'phoneNumberConfirmed'),
       isArchived: _flag(map, 'isArchived'),
       createdAt: _timestamp(map, 'createAt'),
       updatedAt: _timestamp(map, 'updateAt'),
@@ -80,6 +83,7 @@ final class ProfileModel {
       address: address,
       role: role,
       emailConfirmed: emailConfirmed,
+      phoneNumberConfirmed: phoneNumberConfirmed,
       isArchived: isArchived,
       createdAt: createdAt,
       updatedAt: updatedAt,

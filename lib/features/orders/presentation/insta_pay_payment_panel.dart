@@ -29,8 +29,7 @@ class InstaPayPaymentPanel extends StatefulWidget {
 class _InstaPayPaymentPanelState extends State<InstaPayPaymentPanel> {
   bool _opening = false;
 
-  bool get _pending =>
-      widget.canPay && widget.payment.status == InstaPayStatus.pending;
+  bool get _canAct => widget.canPay && !_opening;
 
   @override
   void initState() {
@@ -47,7 +46,7 @@ class _InstaPayPaymentPanelState extends State<InstaPayPaymentPanel> {
   }
 
   Future<void> _copy(String value, String success, String failure) async {
-    if (!_pending) return;
+    if (!widget.canPay) return;
     try {
       await Clipboard.setData(ClipboardData(text: value));
       _message(success);
@@ -59,7 +58,7 @@ class _InstaPayPaymentPanelState extends State<InstaPayPaymentPanel> {
   Future<void> _open({bool copyAmount = false}) async {
     final payment = widget.payment;
     final link = payment.destination.link;
-    if (_opening || !_pending || link == null || !_isCurrent) return;
+    if (_opening || !widget.canPay || link == null || !_isTrusted(link) || !_isCurrent) return;
     final copy = AppLocalizations.of(context).orders;
     setState(() => _opening = true);
     try {
@@ -69,12 +68,12 @@ class _InstaPayPaymentPanelState extends State<InstaPayPaymentPanel> {
         } catch (_) {
           _message(copy.instaPayCopyFailed);
         }
-        if (!mounted || !_pending || payment != widget.payment || !_isCurrent) {
+        if (!mounted || !widget.canPay || payment != widget.payment || !_isCurrent) {
           return;
         }
       }
       if (await _launch(link, LaunchMode.externalNonBrowserApplication)) return;
-      if (!mounted || !_pending || payment != widget.payment || !_isCurrent) {
+      if (!mounted || !widget.canPay || payment != widget.payment || !_isCurrent) {
         return;
       }
       if (!await _launch(link, LaunchMode.externalApplication)) {
@@ -92,6 +91,9 @@ class _InstaPayPaymentPanelState extends State<InstaPayPaymentPanel> {
       return false;
     }
   }
+
+  static bool _isTrusted(Uri uri) =>
+      uri.scheme == 'https' && uri.host.toLowerCase() == 'ipn.eg';
 
   bool get _isCurrent => ModalRoute.of(context)?.isCurrent != false;
 
@@ -112,12 +114,8 @@ class _InstaPayPaymentPanelState extends State<InstaPayPaymentPanel> {
           Text(copy.instaPayRecipient(destination.recipient)),
           Text(copy.instaPayAmount(payment.amountToCopy)),
           const SizedBox(height: 8),
-          Text(switch (payment.status) {
-            InstaPayStatus.pending => copy.instaPayPending,
-            InstaPayStatus.verified => copy.instaPayVerified,
-            InstaPayStatus.rejected => copy.instaPayRejected,
-          }),
-          if (_pending) ...[
+          if (widget.canPay) ...[
+            Text(copy.instaPayPending),
             const SizedBox(height: 8),
             if (destination.link == null) Text(copy.instaPayManualTransfer),
             Wrap(
@@ -144,7 +142,7 @@ class _InstaPayPaymentPanelState extends State<InstaPayPaymentPanel> {
                 else
                   FilledButton.icon(
                     key: const Key('instapay_open'),
-                    onPressed: _opening ? null : _open,
+                    onPressed: _canAct ? () => _open() : null,
                     icon: const Icon(Icons.open_in_new),
                     label: Text(copy.instaPayOpen),
                   ),
