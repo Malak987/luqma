@@ -120,7 +120,10 @@ class _StoreDiscoveryViewState extends State<StoreDiscoveryView> {
                     previous.openNowOnly != current.openNowOnly ||
                     previous.priceRange != current.priceRange,
                 listener: (_, __) => _resetScroll(),
-                child: CustomScrollView(
+                child: RefreshIndicator(
+                  onRefresh: () => context.read<StoreDiscoveryCubit>().load(),
+                  child: CustomScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
                   key: const PageStorageKey('store_discovery_scroll'),
                   controller: _scrollController,
                   slivers: [
@@ -165,6 +168,7 @@ class _StoreDiscoveryViewState extends State<StoreDiscoveryView> {
                       ]),
                     ),
                   ],
+                  ),
                 ),
               ),
             ),

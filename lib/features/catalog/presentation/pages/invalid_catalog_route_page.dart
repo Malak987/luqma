@@ -12,12 +12,26 @@ class InvalidCatalogRoutePage extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(),
         body: SafeArea(
-            child: Center(
-                child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: AppSectionFeedback(
-              icon: Icons.storefront_outlined,
-              message: AppLocalizations.of(context).catalog.invalidNavigation),
-        ))),
+          child: RefreshIndicator(
+            onRefresh: () async {},
+            child: LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: Center(
+                    child: AppSectionFeedback(
+                      icon: Icons.storefront_outlined,
+                      message: AppLocalizations.of(context)
+                          .catalog
+                          .invalidNavigation,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       );
 }

@@ -87,6 +87,22 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
     }
   }
 
+  Future<void> _refresh() async {
+    final cartCubit = context.read<CartCubit>();
+    await cartCubit.refresh(force: true);
+    if (!mounted) return;
+    final cubit = context.read<CheckoutCubit>();
+    final storeId = cartCubit.storeHint;
+    setState(() {
+      _availability = _checkStore(cubit, storeId);
+      if (storeId != null) {
+        _offers = cubit.offersFor(storeId);
+      }
+      _quoteTarget = null;
+      _quote = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -285,7 +301,10 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
                           }),
                   body: AppContentWidth(
                       child: SafeArea(
-                          child: ListView(
+                          child: RefreshIndicator(
+                              onRefresh: _refresh,
+                              child: ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
                               keyboardDismissBehavior:
                                   ScrollViewKeyboardDismissBehavior.onDrag,
                               padding: const EdgeInsets.all(AppSpacing.md),
@@ -476,7 +495,7 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
                                 onPressed: () => cartCubit.refresh(force: true),
                                 child: Text(l.cart.retry)),
                         ],
-                      ]))),
+                      ])))),
                 )),
           );
         });

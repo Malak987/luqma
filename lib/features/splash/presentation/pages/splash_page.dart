@@ -178,8 +178,11 @@ class _SplashPageState extends State<SplashPage>
           final logoHeight = logoWidth / aspectRatio;
 
           return Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
+            child: RefreshIndicator(
+              onRefresh: () async {},
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(16),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -255,6 +258,7 @@ class _SplashPageState extends State<SplashPage>
                     ],
                   ],
                 ),
+              ),
             ),
           );
         }),

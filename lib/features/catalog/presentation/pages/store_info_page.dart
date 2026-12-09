@@ -55,7 +55,12 @@ class StoreInfoPage extends StatelessWidget {
         (Icons.call_outlined, copy.phone, phone, () => _open(context, Uri(scheme: 'tel', path: phone), copy.phoneOpenFailed)),
     ];
     return Scaffold(appBar: AppBar(title: Text(arabic ? 'معلومات المتجر' : 'Store information')),
-      body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
+      body: SafeArea(child: RefreshIndicator(
+        onRefresh: () async {},
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
         ListTile(contentPadding: EdgeInsets.zero, title: Text(name),
           subtitle: description == null ? null : Text(description),
           leading: ClipRRect(borderRadius: BorderRadius.circular(12),
@@ -66,7 +71,8 @@ class StoreInfoPage extends StatelessWidget {
           ListTile(contentPadding: EdgeInsets.zero, leading: Icon(row.$1),
             title: Text(row.$2), subtitle: Text(row.$3), onTap: row.$4),
         ],
-      ])),
+      ]),
+      )),
     );
   }
 }

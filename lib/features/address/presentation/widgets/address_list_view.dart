@@ -46,6 +46,7 @@ class AddressListView extends StatelessWidget {
         theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
 
     return CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       key: const Key('address_populated_state'),
       slivers: [
         if (header != null)

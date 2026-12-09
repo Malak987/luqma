@@ -184,7 +184,12 @@ class _OrderDetailsPageState extends State<OrderDetailsPage>
             bottom: false,
             child: ColoredBox(
               color: colors.background,
-              child: AppContentWidth(child: ListView(padding: EdgeInsets.zero, children: [
+              child: AppContentWidth(child: RefreshIndicator(
+                onRefresh: () => _refresh(),
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  children: [
                 BrandHeaderSurface(child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 6, 16, 34),
                   child: Column(children: [
@@ -328,7 +333,7 @@ class _OrderDetailsPageState extends State<OrderDetailsPage>
                     ),
                   ),
                 ),
-              ])),
+              ]))),
             ),
           ),
         ),

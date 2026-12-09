@@ -63,23 +63,43 @@ class AddressSetupPage extends StatelessWidget {
     switch (state.status) {
       case AddressSetupStatus.initial:
       case AddressSetupStatus.loading:
-        return const Center(
-          key: Key('address_setup_loading'),
-          child: CircularProgressIndicator(),
+        return RefreshIndicator(
+          onRefresh: () => context.read<AddressSetupCubit>().load(),
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: const Center(
+                  key: Key('address_setup_loading'),
+                  child: CircularProgressIndicator(),
+                ),
+              ),
+            ),
+          ),
         );
       case AddressSetupStatus.error:
-        return AddressErrorView(
-          failure: state.failure,
-          onRetry: () => context.read<AddressSetupCubit>().retry(),
+        return RefreshIndicator(
+          onRefresh: () => context.read<AddressSetupCubit>().retry(),
+          child: AddressErrorView(
+            failure: state.failure,
+            onRetry: () => context.read<AddressSetupCubit>().retry(),
+          ),
         );
       case AddressSetupStatus.empty:
-        return AddressEmptyView(
-          onAddAddress: onAddAddress ?? () => _handleAddAddress(context),
+        return RefreshIndicator(
+          onRefresh: () => context.read<AddressSetupCubit>().refresh(),
+          child: AddressEmptyView(
+            onAddAddress: onAddAddress ?? () => _handleAddAddress(context),
+          ),
         );
       case AddressSetupStatus.populated:
-        return AddressListView(
-          addresses: state.addresses,
-          onAddAddress: onAddAddress ?? () => _handleAddAddress(context),
+        return RefreshIndicator(
+          onRefresh: () => context.read<AddressSetupCubit>().refresh(),
+          child: AddressListView(
+            addresses: state.addresses,
+            onAddAddress: onAddAddress ?? () => _handleAddAddress(context),
+          ),
         );
     }
   }
@@ -153,21 +173,49 @@ class AddressSetupContent extends StatelessWidget {
     switch (state.status) {
       case AddressSetupStatus.initial:
       case AddressSetupStatus.loading:
-        return const Center(
-          key: Key('address_setup_loading'),
-          child: CircularProgressIndicator(),
+        return RefreshIndicator(
+          onRefresh: () async {
+            onRetry?.call();
+          },
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: const Center(
+                  key: Key('address_setup_loading'),
+                  child: CircularProgressIndicator(),
+                ),
+              ),
+            ),
+          ),
         );
       case AddressSetupStatus.error:
-        return AddressErrorView(
-          failure: state.failure,
-          onRetry: onRetry,
+        return RefreshIndicator(
+          onRefresh: () async {
+            onRetry?.call();
+          },
+          child: AddressErrorView(
+            failure: state.failure,
+            onRetry: onRetry,
+          ),
         );
       case AddressSetupStatus.empty:
-        return AddressEmptyView(onAddAddress: onAddAddress);
+        return RefreshIndicator(
+          onRefresh: () async {
+            onRetry?.call();
+          },
+          child: AddressEmptyView(onAddAddress: onAddAddress),
+        );
       case AddressSetupStatus.populated:
-        return AddressListView(
-          addresses: state.addresses,
-          onAddAddress: onAddAddress,
+        return RefreshIndicator(
+          onRefresh: () async {
+            onRetry?.call();
+          },
+          child: AddressListView(
+            addresses: state.addresses,
+            onAddAddress: onAddAddress,
+          ),
         );
     }
   }

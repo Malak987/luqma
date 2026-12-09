@@ -162,15 +162,18 @@ class _AddressDetailsViewState extends State<_AddressDetailsView> {
         body: SafeArea(
           child: BlocBuilder<AddressFormCubit, AddressFormState>(
             builder: (context, state) {
-              return SingleChildScrollView(
-                key: const Key('address_details_scroll'),
-                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: EdgeInsets.symmetric(
-                  horizontal: MediaQuery.sizeOf(context).width < 360
-                      ? AppSpacing.md : AppSpacing.lg,
-                  vertical: AppSpacing.lg,
-                ),
-                child: Center(
+              return RefreshIndicator(
+                onRefresh: () async {},
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  key: const Key('address_details_scroll'),
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: MediaQuery.sizeOf(context).width < 360
+                        ? AppSpacing.md : AppSpacing.lg,
+                    vertical: AppSpacing.lg,
+                  ),
+                  child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 600),
                     child: Column(
@@ -323,7 +326,8 @@ class _AddressDetailsViewState extends State<_AddressDetailsView> {
                     ),
                   ),
                 ),
-              );
+              ),
+            );
             },
           ),
         ),

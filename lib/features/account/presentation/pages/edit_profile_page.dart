@@ -64,6 +64,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
   /// The profile the form was seeded from.
   UserProfile? _seeded;
 
+  /// Forces the next ready profile to reseed the form (used by pull-to-refresh).
+  bool _forceReseed = false;
+
   @override
   void initState() {
     super.initState();
@@ -131,38 +134,70 @@ class _EditProfilePageState extends State<EditProfilePage> {
               builder: (context, state) {
                 final copy = l10n.account;
                 if (state.hasLoadFailure) {
-                  return _CenteredFeedback(
-                    icon: Icons.cloud_off_outlined,
-                    message: copy.profileLoadFailed,
-                    action: AppButton(
-                      text: copy.retry,
-                      onPressed: context.read<ProfileCubit>().load,
+                  return RefreshIndicator(
+                    onRefresh: () => context.read<ProfileCubit>().load(),
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        SizedBox(
+                          height: MediaQuery.sizeOf(context).height * 0.6,
+                          child: _CenteredFeedback(
+                            icon: Icons.cloud_off_outlined,
+                            message: copy.profileLoadFailed,
+                            action: AppButton(
+                              text: copy.retry,
+                              onPressed: context.read<ProfileCubit>().load,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   );
                 }
 
                 final profile = state.profile;
                 if (profile == null) {
-                  return _CenteredFeedback(
-                    icon: Icons.person_outline,
-                    message: copy.profileLoading,
-                    loading: true,
+                  return RefreshIndicator(
+                    onRefresh: () => context.read<ProfileCubit>().load(),
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        SizedBox(
+                          height: MediaQuery.sizeOf(context).height * 0.6,
+                          child: _CenteredFeedback(
+                            icon: Icons.person_outline,
+                            message: copy.profileLoading,
+                            loading: true,
+                          ),
+                        ),
+                      ],
+                    ),
                   );
                 }
 
-                // Seed the form the first time a profile arrives.
-                if (_seeded?.id != profile.id) {
+                // Seed the form the first time a profile arrives, or after an
+                // explicit pull-to-refresh once the fresh profile is ready.
+                if (_seeded?.id != profile.id ||
+                    (_forceReseed && state.isReady)) {
+                  _forceReseed = false;
                   _seed(profile);
                 }
 
-                return SingleChildScrollView(
-                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
+                return RefreshIndicator(
+                  onRefresh: () async {
+                    _forceReseed = true;
+                    await context.read<ProfileCubit>().load();
+                  },
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
                         _ReadOnlyAccountFacts(profile: profile),
                         const SizedBox(height: AppSpacing.lg),
                         AppTextField(
@@ -237,7 +272,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       ],
                     ),
                   ),
-                );
+                ),
+              );
               },
             ),
           )

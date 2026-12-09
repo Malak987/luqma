@@ -136,7 +136,12 @@ class _AccountPageState extends State<AccountPage> {
     final colors =
         theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
 
-    return ListView(
+    return RefreshIndicator(
+      onRefresh: () async {
+        await _profileCubit?.load();
+      },
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.zero,
       children: <Widget>[
         _ProfileHero(
@@ -238,6 +243,7 @@ class _AccountPageState extends State<AccountPage> {
           ),
         ),
       ],
+      ),
     );
   }
 
