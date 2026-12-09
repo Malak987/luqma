@@ -96,9 +96,31 @@ class PlaceOrderUseCase {
         addressId: method == CheckoutMethod.delivery ? addressId : null,
         tableId: method == CheckoutMethod.dineIn ? table!.id : null,
         offerId: offerId,
-        notes: notes,
+        // Tells the restaurant not to collect cash before checking the transfer.
+        notes: instaPay == null
+            ? notes
+            : [
+                'الدفع بإنستاباي - راجع التحويل قبل تحصيل أي مبلغ',
+                if (notes != null && notes.trim().isNotEmpty) notes.trim(),
+              ].join('\n'),
         payWithInstaPay: instaPay != null);
     if (instaPay != null) {
+      // Interim: the API saved the order but sent no payment object.
+      final total = order.totalAmount;
+      if (order.instaPayPayment == null &&
+          storeId != null &&
+          order.storeId?.toLowerCase() == storeId.toLowerCase() &&
+          order.status == 0 &&
+          order.userId?.isNotEmpty == true &&
+          total != null &&
+          total > 0) {
+        final pending = order.withInstaPayPayment(InstaPayPayment(
+            storeId: storeId,
+            destination: instaPay,
+            amountMinor: (total * 100).round(),
+            status: InstaPayStatus.pending));
+        if (pending.validInstaPayPayment != null) return pending;
+      }
       final payment = order.validInstaPayPayment;
       if (storeId == null ||
           order.storeId?.toLowerCase() != storeId.toLowerCase() ||

@@ -446,7 +446,7 @@ void main() {
         } else {
           await tester.scrollUntilVisible(find.text(copy.cash), 220,
               scrollable: scroll);
-          expect(find.byKey(_instaPayChoice), findsNothing);
+          expect(tester.widget<ListTile>(find.byKey(_instaPayChoice)).enabled, isFalse);
         }
         expect(tester.takeException(), isNull);
       }, skip: !CheckoutMethod.pickup.isConfirmed);

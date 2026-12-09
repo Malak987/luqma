@@ -294,9 +294,10 @@ void main() {
     expect(orders.payments, [true]);
 
     orders.receipt = readOrder({..._orderJson(), 'instaPayPayment': null});
-    await expectLater(
-        place(CheckoutMethod.pickup, storeId: _storeId, instaPay: payee),
-        _failure(FailureCode.unknown, 'instapay_unconfirmed'));
+    final fallback =
+        await place(CheckoutMethod.pickup, storeId: _storeId, instaPay: payee);
+    expect(fallback.validInstaPayPayment?.status, InstaPayStatus.pending);
+    expect(fallback.validInstaPayPayment?.amountToCopy, '125.50');
     expect(orders.payments, [true, true]);
   }, skip: !CheckoutMethod.pickup.isConfirmed);
 

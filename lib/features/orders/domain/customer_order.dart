@@ -25,6 +25,18 @@ class CustomerOrder extends Equatable {
   final int? tableCapacity;
   final InstaPayPayment? instaPayPayment;
 
+  CustomerOrder withInstaPayPayment(InstaPayPayment payment) => CustomerOrder(
+    id: id, userId: userId, storeId: storeId, storeNameAr: storeNameAr,
+    storeNameEn: storeNameEn, orderType: orderType, status: status,
+    addressId: addressId, tableId: tableId, tableName: tableName,
+    subTotal: subTotal, deliveryFee: deliveryFee, totalAmount: totalAmount,
+    offerId: offerId, discountAmount: discountAmount, taxAmount: taxAmount,
+    commissionRate: commissionRate, commissionAmount: commissionAmount,
+    isCommissionCollected: isCommissionCollected, notes: notes,
+    createdDateTime: createdDateTime, driver: driver,
+    tableCapacity: tableCapacity, instaPayPayment: payment, items: items,
+  );
+
   InstaPayPayment? get validInstaPayPayment =>
       userId?.isNotEmpty == true &&
               instaPayPayment?.matchesOrder(storeId, totalAmount) == true

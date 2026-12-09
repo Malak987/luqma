@@ -27,6 +27,9 @@ class OrderTranslations {
       ? 'المحل لا يستقبل طلبات بأي طريقة حاليًا.'
       : 'This store is not accepting orders by any method right now.';
   String get instaPay => ar ? 'إنستاباي' : 'InstaPay';
+  String get instaPayNotOffered => ar
+      ? 'غير متاح في هذا المطعم'
+      : 'Not available at this restaurant';
   String get instaPayUnavailable => ar
       ? 'بيانات إنستاباي للمحل اتغيّرت. راجع طريقة الدفع قبل التأكيد.'
       : 'The store’s InstaPay details changed. Review the payment method before confirming.';

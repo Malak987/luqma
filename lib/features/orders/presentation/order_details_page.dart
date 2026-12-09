@@ -231,7 +231,10 @@ class _OrderDetailsPageState extends State<OrderDetailsPage>
                             final name = ar ? receipt.storeNameAr ?? receipt.storeNameEn :
                                 receipt.storeNameEn ?? receipt.storeNameAr;
                             return (
-                              sameStore ? receipt.validInstaPayPayment : null,
+                              sameStore
+                                  ? receipt.validInstaPayPayment ??
+                                      widget.order.validInstaPayPayment
+                                  : null,
                               status == 0,
                               name,
                               widget.openInstaPayOnArrival && state.refreshCount == 0,
