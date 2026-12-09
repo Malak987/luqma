@@ -17,7 +17,7 @@ class InstaPayPayment extends Equatable {
   final InstaPayDestination destination;
   final int amountMinor;
 
-  static final _decimalEgp = RegExp(r'^(\\d+)(?:\\.(\d{1,2}))?$');
+  static final _decimalEgp = RegExp(r'^(\d+)(?:\.(\d{1,2}))?$');
 
   String get amountToCopy =>
       '${amountMinor ~/ 100}.${(amountMinor % 100).toString().padLeft(2, '0')}';

@@ -79,6 +79,23 @@ class OrderTranslations {
   String get instaPayManualTransfer => ar
       ? 'افتح إنستاباي وانسخ بيانات التحويل. اتأكد من اسم المستلم جوّه إنستاباي قبل ما تدفع.'
       : 'Open InstaPay and use these transfer details. Verify the recipient in InstaPay before paying.';
+  String get instaPayVerifyTitle =>
+      ar ? 'أكّد بياناتك أولاً' : 'Confirm your details first';
+  String get instaPayVerifyBody => ar
+      ? 'الدفع بإنستاباي يتطلب تأكيد الإيميل ورقم الموبايل.'
+      : 'Paying with InstaPay requires a confirmed email and phone number.';
+  String get phoneVerifyBody => ar
+      ? 'لازم تأكّد رقم الموبايل قبل ما تطلب.'
+      : 'Confirm your phone number before placing an order.';
+  String get instaPayEmailNotConfirmed =>
+      ar ? 'الإيميل غير مؤكد' : 'Email is not confirmed';
+  String get instaPayPhoneNotConfirmed =>
+      ar ? 'رقم الموبايل غير مؤكد' : 'Phone number is not confirmed';
+  String get instaPayVerifyAction => ar ? 'فتح الحساب' : 'Open profile';
+  String get instaPayVerifyClose => ar ? 'إغلاق' : 'Close';
+  String get instaPayVerifyFailed => ar
+      ? 'تعذر التحقق من حسابك. حاول مرة أخرى.'
+      : 'Could not verify your account. Try again.';
   String get instaPayOpen => ar ? 'فتح إنستاباي' : 'Open InstaPay';
   String get instaPayOpenFailed => ar
       ? 'تعذر فتح رابط إنستاباي. تأكد إن التطبيق مثبت أو إن المتصفح متاح.'

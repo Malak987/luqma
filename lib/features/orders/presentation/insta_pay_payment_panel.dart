@@ -13,6 +13,7 @@ class InstaPayPaymentPanel extends StatefulWidget {
     required this.canPay,
     this.autoOpen = false,
     this.launch = launchUrl,
+    this.beforeOpen,
     super.key,
   });
 
@@ -21,6 +22,9 @@ class InstaPayPaymentPanel extends StatefulWidget {
   final bool canPay;
   final bool autoOpen;
   final Future<bool> Function(Uri, {LaunchMode mode}) launch;
+
+  /// Runs before InstaPay opens; returning false cancels the launch.
+  final Future<bool> Function()? beforeOpen;
 
   @override
   State<InstaPayPaymentPanel> createState() => _InstaPayPaymentPanelState();
@@ -36,13 +40,15 @@ class _InstaPayPaymentPanelState extends State<InstaPayPaymentPanel> {
     super.initState();
     if (!widget.autoOpen) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && widget.autoOpen) _open(copyAmount: true);
+      if (mounted && widget.autoOpen) _open(copyAmount: true, auto: true);
     });
   }
 
   void _message(String text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.clearSnackBars();
+    messenger.showSnackBar(SnackBar(content: Text(text)));
   }
 
   Future<void> _copy(String value, String success, String failure) async {
@@ -55,30 +61,44 @@ class _InstaPayPaymentPanelState extends State<InstaPayPaymentPanel> {
     }
   }
 
-  Future<void> _open({bool copyAmount = false}) async {
+  Future<void> _open({bool copyAmount = false, bool auto = false}) async {
     final payment = widget.payment;
     final link = payment.destination.link;
-    if (_opening || !widget.canPay || link == null || !_isTrusted(link) || !_isCurrent) return;
     final copy = AppLocalizations.of(context).orders;
+    if (_opening || !widget.canPay) return;
+    // An explicit tap must never fail silently.
+    if (link == null || !_isTrusted(link)) {
+      _message(copy.instaPayOpenFailed);
+      return;
+    }
+    if (auto && !_isCurrent) return;
     setState(() => _opening = true);
     try {
+      if (widget.beforeOpen != null &&
+          (!await widget.beforeOpen!() ||
+              !mounted ||
+              !widget.canPay ||
+              (auto && !_isCurrent))) {
+        return;
+      }
       if (copyAmount) {
         try {
           await Clipboard.setData(ClipboardData(text: payment.amountToCopy));
         } catch (_) {
           _message(copy.instaPayCopyFailed);
         }
-        if (!mounted || !widget.canPay || payment != widget.payment || !_isCurrent) {
+        if (!mounted || !widget.canPay || payment != widget.payment || (auto && !_isCurrent)) {
           return;
         }
       }
       if (await _launch(link, LaunchMode.externalNonBrowserApplication)) return;
-      if (!mounted || !widget.canPay || payment != widget.payment || !_isCurrent) {
-        return;
-      }
-      if (!await _launch(link, LaunchMode.externalApplication)) {
-        _message(copy.instaPayOpenFailed);
-      }
+      if (!mounted || !widget.canPay || payment != widget.payment) return;
+      if (await _launch(link, LaunchMode.externalApplication)) return;
+      if (await _launch(link, LaunchMode.platformDefault)) return;
+      try {
+        await Clipboard.setData(ClipboardData(text: link.toString()));
+      } catch (_) {}
+      _message(copy.instaPayOpenFailed);
     } finally {
       if (mounted) setState(() => _opening = false);
     }

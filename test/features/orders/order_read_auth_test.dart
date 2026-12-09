@@ -40,7 +40,7 @@ void main() {
           final future = switch (path) {
             ApiConstants.storeTables => source.tables('store'),
             ApiConstants.myOrders => source.myOrders(pageNumber: 1),
-            _ => source.checkout(orderType: 0),
+            _ => source.checkout(orderType: 0, paymentMethod: 0),
           };
           await expectLater(future, throwsA(isA<FailureException>().having(
             (e) => e.failure.code, 'code',

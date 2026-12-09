@@ -21,6 +21,8 @@ import 'package:luqma_app/features/orders/domain/customer_order.dart';
 import 'package:luqma_app/features/orders/domain/insta_pay_payment.dart';
 import 'package:luqma_app/features/orders/domain/order_repository.dart';
 import 'package:luqma_app/features/orders/domain/payment_method.dart';
+import 'package:luqma_app/features/account/domain/entities/user_profile.dart';
+import 'package:luqma_app/features/orders/presentation/insta_pay_eligibility.dart';
 import 'package:luqma_app/features/orders/presentation/insta_pay_payment_panel.dart';
 import 'package:luqma_app/features/orders/presentation/order_cubits.dart';
 import 'package:luqma_app/features/orders/presentation/order_details_page.dart';
@@ -77,6 +79,18 @@ class _Details extends Fake implements StoreDetailsRepository {
 }
 
 void main() {
+  setUp(() => profileLoaderForTest = () async => const UserProfile(
+      id: 'test-customer',
+      name: 'Test',
+      email: 'test@example.test',
+      phoneNumber: '01000000000',
+      address: '',
+      role: 'Customer',
+      emailConfirmed: true,
+      phoneNumberConfirmed: true,
+      isArchived: false));
+  tearDown(() => profileLoaderForTest = null);
+
   for (final locale in [const Locale('ar'), const Locale('en')]) {
     final copy = AppLocalizations(locale).orders;
     final handle =
@@ -196,7 +210,7 @@ void main() {
             status: orderStatus,
             paymentMethod: PaymentMethod.instaPay,
             totalAmount: 125.50,
-            instaPayNumber: 'test_diner@instapay',
+            instaPayNumber: '$handle@instapay',
             instaPayName: 'Test recipient',
             instaPayPaymentLink: payee.link.toString(),
             items: const [],
@@ -208,7 +222,7 @@ void main() {
       await tester.pumpWidget(_localizedApp(
         locale: locale,
         scale: 1,
-        home: OrderDetailsPage(order(orderStatus: 0)),
+        home: OrderDetailsPage(order(orderStatus: 0), openInstaPayOnArrival: false),
       ));
       await tester.pumpAndSettle();
       expect(find.text(copy.instaPayPending), findsOneWidget);
@@ -289,6 +303,10 @@ void main() {
         'failed launch is retryable without changing payment status $locale',
         (tester) async {
       var attempts = 0;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
+      addTearDown(() =>
+          messenger.setMockMethodCallHandler(SystemChannels.platform, null));
       await tester.pumpWidget(_localizedApp(
         locale: locale,
         scale: 1,
@@ -316,7 +334,7 @@ void main() {
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
       }
-      expect(attempts, 4);
+      expect(attempts, 6);
     });
 
     testWidgets('manual payment copies the recipient without a link in $locale',
