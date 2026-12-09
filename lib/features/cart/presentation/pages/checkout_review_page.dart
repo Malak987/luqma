@@ -1,4 +1,5 @@
 import '../../../orders/domain/order_repository.dart';
+import '../../../orders/domain/payment_method.dart';
 import '../../../offers/domain/store_offer.dart';
 import '../../../orders/presentation/order_cubits.dart';
 import '../../../orders/presentation/order_details_page.dart';
@@ -84,6 +85,22 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
     } finally {
       _confirming = false;
     }
+  }
+
+  Future<void> _refresh() async {
+    final cartCubit = context.read<CartCubit>();
+    await cartCubit.refresh(force: true);
+    if (!mounted) return;
+    final cubit = context.read<CheckoutCubit>();
+    final storeId = cartCubit.storeHint;
+    setState(() {
+      _availability = _checkStore(cubit, storeId);
+      if (storeId != null) {
+        _offers = cubit.offersFor(storeId);
+      }
+      _quoteTarget = null;
+      _quote = null;
+    });
   }
 
   @override
@@ -271,14 +288,23 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
                                                     reviewedDeliveryFee:
                                                         quote?.estimatedFee,
                                                     offer: offer,
-                                                    instaPay: instaPay);
+                                                    paymentMethod: instaPay !=
+                                                            null
+                                                        ? PaymentMethod
+                                                            .instaPay
+                                                        : PaymentMethod.cash,
+                                                    instaPayDestination:
+                                                        instaPay);
                                               },
                                       ),
                                     )));
                           }),
                   body: AppContentWidth(
                       child: SafeArea(
-                          child: ListView(
+                          child: RefreshIndicator(
+                              onRefresh: _refresh,
+                              child: ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
                               keyboardDismissBehavior:
                                   ScrollViewKeyboardDismissBehavior.onDrag,
                               padding: const EdgeInsets.all(AppSpacing.md),
@@ -447,6 +473,16 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
                                       }),
                               child: Text(l.cart.retry),
                             ),
+                          if (checkout.failure?.backendCode == 'offer_unavailable')
+                            TextButton(
+                              onPressed: checkout.busy || storeId == null
+                                  ? null
+                                  : () => setState(() {
+                                        _selectedOffer = null;
+                                        _offers = cubit.offersFor(storeId);
+                                      }),
+                              child: Text(l.cart.retry),
+                            ),
                           if (delivery && target != null && !checkout.busy)
                             TextButton(
                                 onPressed: () => setState(() {
@@ -459,7 +495,7 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
                                 onPressed: () => cartCubit.refresh(force: true),
                                 child: Text(l.cart.retry)),
                         ],
-                      ]))),
+                      ])))),
                 )),
           );
         });

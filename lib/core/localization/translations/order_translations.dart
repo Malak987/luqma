@@ -20,6 +20,11 @@ class OrderTranslations {
       ? 'تفاصيل الطلب اتغيّرت. راجعها قبل ما تأكّد الإرسال.'
       : 'The order details changed. Review them before confirming.';
   String get cash => ar ? 'الدفع نقدًا' : 'Pay in cash';
+  String get paymentMethod => ar ? 'طريقة الدفع' : 'Payment method';
+  String get cashOnDelivery =>
+      ar ? 'نقدًا عند الاستلام' : 'Cash on delivery';
+  String get unknownPaymentMethod =>
+      ar ? 'طريقة دفع غير معروفة' : 'Unknown payment method';
   String get fulfillmentUnavailable => ar
       ? 'طريقة الطلب دي مش متاحة دلوقتي للمحل.'
       : 'This order method is not currently offered by the store.';

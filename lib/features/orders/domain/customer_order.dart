@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 import 'insta_pay_payment.dart';
+import 'payment_method.dart';
 
 class CustomerOrder extends Equatable {
   const CustomerOrder({
@@ -10,7 +11,9 @@ class CustomerOrder extends Equatable {
     this.totalAmount, this.offerId, this.discountAmount, this.taxAmount,
     this.commissionRate, this.commissionAmount,
     this.isCommissionCollected, this.notes, this.createdDateTime,
-    this.driver, this.tableCapacity, this.instaPayPayment, required this.items,
+    this.driver, this.tableCapacity, this.paymentMethod,
+    this.instaPayNumber, this.instaPayName, this.instaPayPaymentLink,
+    required this.items,
   });
   final String id;
   final String? userId, storeId, storeNameAr, storeNameEn, addressId, tableId,
@@ -23,22 +26,24 @@ class CustomerOrder extends Equatable {
   final List<OrderLine> items;
   final OrderDriver? driver;
   final int? tableCapacity;
-  final InstaPayPayment? instaPayPayment;
+  final PaymentMethod? paymentMethod;
+  final String? instaPayNumber, instaPayName, instaPayPaymentLink;
 
-  CustomerOrder withInstaPayPayment(InstaPayPayment payment) => CustomerOrder(
-    id: id, userId: userId, storeId: storeId, storeNameAr: storeNameAr,
-    storeNameEn: storeNameEn, orderType: orderType, status: status,
-    addressId: addressId, tableId: tableId, tableName: tableName,
-    subTotal: subTotal, deliveryFee: deliveryFee, totalAmount: totalAmount,
-    offerId: offerId, discountAmount: discountAmount, taxAmount: taxAmount,
-    commissionRate: commissionRate, commissionAmount: commissionAmount,
-    isCommissionCollected: isCommissionCollected, notes: notes,
-    createdDateTime: createdDateTime, driver: driver,
-    tableCapacity: tableCapacity, instaPayPayment: payment, items: items,
-  );
+  /// Parsed InstaPay destination/amount from backend order fields.
+  /// Null when the order does not carry usable InstaPay details.
+  InstaPayPayment? get instaPayPayment => InstaPayPayment.fromOrder(
+        storeId: storeId,
+        instaPayNumber: instaPayNumber,
+        instaPayName: instaPayName,
+        instaPayPaymentLink: instaPayPaymentLink,
+        totalAmount: totalAmount,
+      );
 
+  /// InstaPay details only when the backend selected InstaPay for this order.
+  /// Historical cash orders may still carry InstaPay fields; those are ignored.
   InstaPayPayment? get validInstaPayPayment =>
-      userId?.isNotEmpty == true &&
+      paymentMethod == PaymentMethod.instaPay &&
+              userId?.isNotEmpty == true &&
               instaPayPayment?.matchesOrder(storeId, totalAmount) == true
           ? instaPayPayment
           : null;
@@ -48,7 +53,8 @@ class CustomerOrder extends Equatable {
     id, userId, storeId, storeNameAr, storeNameEn, orderType, status, addressId,
     tableId, tableName, subTotal, deliveryFee, totalAmount, commissionRate,
     commissionAmount, isCommissionCollected, notes, createdDateTime, driver,
-    tableCapacity, offerId, discountAmount, taxAmount, instaPayPayment, items,
+    tableCapacity, offerId, discountAmount, taxAmount, paymentMethod,
+    instaPayNumber, instaPayName, instaPayPaymentLink, items,
   ];
 }
 

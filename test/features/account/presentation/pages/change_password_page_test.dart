@@ -28,6 +28,7 @@ UserProfile _profile({String? email = _email}) => UserProfile(
       address: '1 Probe Street',
       role: 'User',
       emailConfirmed: true,
+      phoneNumberConfirmed: false,
       isArchived: false,
       createdAt: DateTime.utc(2026, 11, 28),
     );

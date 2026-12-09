@@ -12,9 +12,17 @@ import 'auth_background.dart';
 /// content is centred vertically when it fits, scrolls when it does not, and
 /// is capped to a readable column on tablets and the web.
 class AuthScaffold extends StatelessWidget {
-  const AuthScaffold({required this.child, super.key});
+  const AuthScaffold({
+    required this.child,
+    this.onRefresh,
+    super.key,
+  });
 
   final Widget child;
+
+  /// Optional pull-to-refresh action. When omitted, a no-op refresh is used so
+  /// the pull gesture still works consistently across auth screens.
+  final Future<void> Function()? onRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -41,21 +49,25 @@ class AuthScaffold extends StatelessWidget {
               builder: (context, constraints) {
                 final padding = _paddingFor(constraints);
 
-                return SingleChildScrollView(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: constraints.maxHeight,
-                    ),
-                    child: Padding(
-                      padding: padding,
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            maxWidth: AppSizes.authContentMaxWidth,
+                return RefreshIndicator(
+                  onRefresh: onRefresh ?? () async {},
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: constraints.maxHeight,
+                      ),
+                      child: Padding(
+                        padding: padding,
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              maxWidth: AppSizes.authContentMaxWidth,
+                            ),
+                            child: child,
                           ),
-                          child: child,
                         ),
                       ),
                     ),

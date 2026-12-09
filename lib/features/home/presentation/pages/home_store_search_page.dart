@@ -140,18 +140,40 @@ class _HomeStoreSearchPageState extends State<HomeStoreSearchPage> {
               ]),
             Expanded(
               child: visible.isEmpty
-                  ? Center(child: Text(copy.noSearchResults))
-                  : ListView.separated(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: visible.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 12),
-                      itemBuilder: (context, index) {
-                        final store = visible[index];
-                        return StoreCard(store: store, onTap: () {
-                          AppRouter.pushNamed<void>(context, AppRoutes.storeDetails,
-                              arguments: StoreDetailsArguments(store: store));
-                        });
+                  ? RefreshIndicator(
+                      onRefresh: () async {
+                        setState(() => _search(_query));
                       },
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
+                          const SizedBox(height: 120),
+                          Center(child: Text(copy.noSearchResults)),
+                        ],
+                      ),
+                    )
+                  : RefreshIndicator(
+                      onRefresh: () async {
+                        setState(() => _search(_query));
+                      },
+                      child: ListView.separated(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.all(16),
+                        itemCount: visible.length,
+                        separatorBuilder: (_, __) =>
+                            const SizedBox(height: 12),
+                        itemBuilder: (context, index) {
+                          final store = visible[index];
+                          return StoreCard(
+                              store: store,
+                              onTap: () {
+                                AppRouter.pushNamed<void>(
+                                    context, AppRoutes.storeDetails,
+                                    arguments:
+                                        StoreDetailsArguments(store: store));
+                              });
+                        },
+                      ),
                     ),
             ),
           ]);

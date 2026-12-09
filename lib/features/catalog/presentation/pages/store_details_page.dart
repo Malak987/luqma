@@ -350,6 +350,15 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
     );
   }
 
+  Future<void> _refresh() async {
+    final details = context.read<StoreDetailsCubit?>();
+    final tasks = <Future<void>>[context.read<StoreMenuCubit>().load()];
+    if (details != null) {
+      tasks.add(details.load(force: true));
+    }
+    await Future.wait<void>(tasks);
+  }
+
   Widget _buildBody() {
     return Builder(builder: (context) {
       return Stack(children: [
@@ -364,7 +373,10 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
                   !identical(before.products.items, after.products.items) ||
                   before.products.pageNumber != after.products.pageNumber,
               listener: (_, __) => _scheduleNextPageCheck(),
-              child: CustomScrollView(
+              child: RefreshIndicator(
+                onRefresh: _refresh,
+                child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
                 key: const PageStorageKey('store_details_scroll'),
                 controller: _scrollController,
                 cacheExtent: 1200,
@@ -409,6 +421,7 @@ class _StoreDetailsPageState extends State<StoreDetailsPage> {
                   const MenuItemPaginationSliver(),
                   const SliverToBoxAdapter(child: SizedBox(height: 104)),
                 ],
+                ),
               ),
             ),
           ),

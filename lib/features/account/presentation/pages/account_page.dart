@@ -136,7 +136,12 @@ class _AccountPageState extends State<AccountPage> {
     final colors =
         theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
 
-    return ListView(
+    return RefreshIndicator(
+      onRefresh: () async {
+        await _profileCubit?.load();
+      },
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.zero,
       children: <Widget>[
         _ProfileHero(
@@ -238,6 +243,7 @@ class _AccountPageState extends State<AccountPage> {
           ),
         ),
       ],
+      ),
     );
   }
 
@@ -418,16 +424,22 @@ class _OverviewSection extends StatelessWidget {
           title: copy.email,
           value: profile.hasEmail ? profile.email : copy.unavailable,
           badge: profile.hasEmail
-              ? _EmailStatusBadge(
+              ? _VerificationBadge(
                   verified: profile.emailConfirmed,
-                  verifiedLabel: copy.emailVerified,
-                  unverifiedLabel: copy.emailNotVerified)
+                  verifiedLabel: copy.verified,
+                  unverifiedLabel: copy.notVerified)
               : null),
       _OverviewCard(
           icon: Icons.phone_outlined,
           title: copy.phone,
           value:
-              profile.hasPhoneNumber ? profile.phoneNumber : copy.unavailable),
+              profile.hasPhoneNumber ? profile.phoneNumber : copy.unavailable,
+          badge: profile.hasPhoneNumber
+              ? _VerificationBadge(
+                  verified: profile.phoneNumberConfirmed,
+                  verifiedLabel: copy.verified,
+                  unverifiedLabel: copy.notVerified)
+              : null),
       _OverviewCard(
           icon: Icons.home_outlined,
           title: copy.address,
@@ -473,8 +485,8 @@ class _RetryButton extends StatelessWidget {
   }
 }
 
-class _EmailStatusBadge extends StatelessWidget {
-  const _EmailStatusBadge({
+class _VerificationBadge extends StatelessWidget {
+  const _VerificationBadge({
     required this.verified,
     required this.verifiedLabel,
     required this.unverifiedLabel,
@@ -502,11 +514,9 @@ class _EmailStatusBadge extends StatelessWidget {
             color: tint,
           ),
           const SizedBox(width: AppSpacing.xxs),
-          Flexible(
-            child: Text(
-              verified ? verifiedLabel : unverifiedLabel,
-              style: theme.textTheme.labelSmall?.copyWith(color: tint),
-            ),
+          Text(
+            verified ? verifiedLabel : unverifiedLabel,
+            style: theme.textTheme.labelSmall?.copyWith(color: tint),
           ),
         ],
       ),
@@ -602,6 +612,8 @@ class _ProfileHeroState extends State<_ProfileHero> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(displayName,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
                                       style: theme.textTheme.titleLarge
                                           ?.copyWith(
                                               color: colors.onPrimary,
@@ -610,6 +622,8 @@ class _ProfileHeroState extends State<_ProfileHero> {
                                       displayEmail.isNotEmpty) ...<Widget>[
                                     const SizedBox(height: AppSpacing.xxs),
                                     Text(displayEmail,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
                                         style: theme.textTheme.bodySmall
                                             ?.copyWith(
                                                 color: colors.onPrimary
@@ -655,10 +669,19 @@ class _OverviewCard extends StatelessWidget {
     return ListTile(
       leading: Icon(icon, color: colors.link),
       title: Text(title, style: Theme.of(context).textTheme.labelMedium),
-      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(value, style: Theme.of(context).textTheme.bodyLarge),
-        if (badge != null) badge!,
-      ]),
+      subtitle: badge == null
+          ? Text(value, style: Theme.of(context).textTheme.bodyLarge)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value,
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+                const SizedBox(height: 2),
+                badge!,
+              ],
+            ),
       trailing:
           onTap == null ? null : const Icon(Icons.arrow_forward_ios, size: 16),
       onTap: onTap,

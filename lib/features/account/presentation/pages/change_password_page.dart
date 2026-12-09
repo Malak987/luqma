@@ -147,13 +147,24 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                   final email = profileState.email;
 
                   if (profileState.hasLoadFailure) {
-                    return _CenteredFeedback(
-                      icon: Icons.cloud_off_outlined,
-                      message: copy.profileLoadFailed,
-                      action: AppButton(
-                        key: const Key('change-password-retry-profile'),
-                        text: copy.retry,
-                        onPressed: context.read<ProfileCubit>().load,
+                    return RefreshIndicator(
+                      onRefresh: () => context.read<ProfileCubit>().load(),
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
+                          SizedBox(
+                            height: MediaQuery.sizeOf(context).height * 0.6,
+                            child: _CenteredFeedback(
+                              icon: Icons.cloud_off_outlined,
+                              message: copy.profileLoadFailed,
+                              action: AppButton(
+                                key: const Key('change-password-retry-profile'),
+                                text: copy.retry,
+                                onPressed: context.read<ProfileCubit>().load,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     );
                   }
@@ -161,38 +172,52 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                   if (email == null) {
                     // No address on file: never substitute one, and offer a way
                     // forward instead of a dead end.
-                    return _CenteredFeedback(
-                      icon: Icons.alternate_email,
-                      message: profileState.profile == null
-                          ? copy.profileLoading
-                          : copy.profileEmailMissing,
-                      loading: profileState.profile == null,
-                      action: profileState.profile == null
-                          ? null
-                          : Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: <Widget>[
-                                AppButton(
-                                  key: const Key('change-password-retry-email'),
-                                  text: copy.retry,
-                                  onPressed: context.read<ProfileCubit>().load,
-                                ),
-                                const SizedBox(height: AppSpacing.sm),
-                                TextButton(
-                                  key: const Key(
-                                      'change-password-sign-in-recovery'),
-                                  onPressed: _openSignInRecovery,
-                                  child: Text(copy.useSignInRecovery),
-                                ),
-                                const SizedBox(height: AppSpacing.sm),
-                                Text(
-                                  copy.profileEmailMissingHelp,
-                                  textAlign: TextAlign.center,
-                                  style: theme.textTheme.bodySmall
-                                      ?.copyWith(color: colors.mutedText),
-                                ),
-                              ],
+                    return RefreshIndicator(
+                      onRefresh: () => context.read<ProfileCubit>().load(),
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
+                          SizedBox(
+                            height: MediaQuery.sizeOf(context).height * 0.6,
+                            child: _CenteredFeedback(
+                              icon: Icons.alternate_email,
+                              message: profileState.profile == null
+                                  ? copy.profileLoading
+                                  : copy.profileEmailMissing,
+                              loading: profileState.profile == null,
+                              action: profileState.profile == null
+                                  ? null
+                                  : Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: <Widget>[
+                                        AppButton(
+                                          key: const Key(
+                                              'change-password-retry-email'),
+                                          text: copy.retry,
+                                          onPressed:
+                                              context.read<ProfileCubit>().load,
+                                        ),
+                                        const SizedBox(height: AppSpacing.sm),
+                                        TextButton(
+                                          key: const Key(
+                                              'change-password-sign-in-recovery'),
+                                          onPressed: _openSignInRecovery,
+                                          child: Text(copy.useSignInRecovery),
+                                        ),
+                                        const SizedBox(height: AppSpacing.sm),
+                                        Text(
+                                          copy.profileEmailMissingHelp,
+                                          textAlign: TextAlign.center,
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                                  color: colors.mutedText),
+                                        ),
+                                      ],
+                                    ),
                             ),
+                          ),
+                        ],
+                      ),
                     );
                   }
 
@@ -212,12 +237,15 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
     String email,
   ) {
     final copy = l10n.account;
-    return SingleChildScrollView(
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Form(
-        key: _formKey,
-        child: Column(
+    return RefreshIndicator(
+      onRefresh: () => context.read<ProfileCubit>().load(),
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Form(
+          key: _formKey,
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             _PasswordIntro(text: copy.changePasswordIntro),
@@ -315,6 +343,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
             SizedBox(height: MediaQuery.paddingOf(context).bottom),
           ],
         ),
+      ),
       ),
     );
   }

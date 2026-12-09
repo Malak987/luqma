@@ -24,7 +24,8 @@ class AddressErrorView extends StatelessWidget {
 
     return Center(
       key: const Key('address_error_state'),
-      child: Padding(
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,

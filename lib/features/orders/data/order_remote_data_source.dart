@@ -12,17 +12,22 @@ class OrderRemoteDataSource {
   final DioClient client;
 
   Future<CustomerOrder> checkout({
-    required int orderType, String? addressId, String? tableId, String? offerId, String? notes,
+    required int orderType,
+    required int paymentMethod,
+    String? addressId,
+    String? tableId,
+    String? offerCode,
+    String? notes,
     String? expectedUserId,
-    bool payWithInstaPay = false,
   }) => _request(
     () => client.dio.post<Object?>(ApiConstants.checkout,
       data: {
         'orderType': orderType,
-        if (payWithInstaPay) 'paymentMethod': 'instaPay',
+        'paymentMethod': paymentMethod,
         if (addressId != null) 'addressId': addressId,
         if (tableId != null) 'tableId': tableId,
-        if (offerId != null) 'offerId': offerId,
+        if (offerCode != null && offerCode.trim().isNotEmpty)
+          'offerCode': offerCode.trim(),
         if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
       },
       options: Options(extra: {

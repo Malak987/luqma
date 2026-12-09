@@ -14,6 +14,7 @@ UserProfile _profile() => const UserProfile(
       address: '1 Probe Street',
       role: 'User',
       emailConfirmed: true,
+      phoneNumberConfirmed: false,
       isArchived: false,
     );
 

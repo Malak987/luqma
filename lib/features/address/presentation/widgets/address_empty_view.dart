@@ -21,6 +21,7 @@ class AddressEmptyView extends StatelessWidget {
     return Center(
       key: const Key('address_empty_state'),
       child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,

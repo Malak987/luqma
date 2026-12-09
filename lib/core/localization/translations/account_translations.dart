@@ -46,6 +46,8 @@ class AccountTranslations {
   String get emailVerified => _isArabic ? 'البريد موثّق' : 'Email verified';
   String get emailNotVerified =>
       _isArabic ? 'البريد غير موثّق' : 'Email not verified';
+  String get verified => _isArabic ? 'مؤكد' : 'Verified';
+  String get notVerified => _isArabic ? 'غير مؤكد' : 'Not verified';
 
   // ------------------------------------------------------------
   // Actions

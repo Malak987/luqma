@@ -2,6 +2,7 @@ class StoreOffer {
   const StoreOffer({
     required this.id,
     required this.storeId,
+    required this.code,
     required this.storeNameAr,
     required this.storeNameEn,
     required this.titleAr,
@@ -12,17 +13,24 @@ class StoreOffer {
     required this.isFreeDelivery,
     required this.isActive,
     required this.isRunning,
+    this.maxUsage,
+    this.usedCount,
     this.remainingUsage,
+    this.createdDateTime,
   });
 
-  final String id, storeId, storeNameAr, storeNameEn, titleAr, titleEn;
+  final String id, storeId, code, storeNameAr, storeNameEn, titleAr, titleEn;
   final DateTime startsAt, endsAt;
   final num discountPercentage;
   final bool isFreeDelivery, isActive, isRunning;
-  final int? remainingUsage;
+  final int? maxUsage, usedCount, remainingUsage;
+  final DateTime? createdDateTime;
+
+  bool get hasUsableCode => code.trim().isNotEmpty;
 
   bool isAvailableAt(DateTime now) =>
       isActive && isRunning &&
+      hasUsableCode &&
       !now.isBefore(startsAt) && now.isBefore(endsAt) &&
       (remainingUsage == null || remainingUsage! > 0) &&
       (discountPercentage > 0 || isFreeDelivery);

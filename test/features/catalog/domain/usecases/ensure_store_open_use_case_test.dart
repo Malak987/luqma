@@ -6,6 +6,7 @@ import 'package:luqma_app/features/catalog/domain/usecases/ensure_store_open_use
 import 'package:luqma_app/features/catalog/domain/usecases/get_store_details_use_case.dart';
 import 'package:luqma_app/features/orders/domain/customer_order.dart';
 import 'package:luqma_app/features/orders/domain/order_repository.dart';
+import 'package:luqma_app/features/orders/domain/payment_method.dart';
 
 class _Details implements StoreDetailsRepository {
   bool? open = true;
@@ -43,11 +44,11 @@ class _Orders extends Fake implements OrderRepository {
   @override
   Future<CustomerOrder> checkout({
     required CheckoutMethod method,
+    required PaymentMethod paymentMethod,
     String? addressId,
     String? tableId,
-    String? offerId,
+    String? offerCode,
     String? notes,
-    bool payWithInstaPay = false,
   }) async {
     submissions++;
     return const CustomerOrder(id: 'receipt', items: []);
@@ -84,7 +85,7 @@ void main() {
     await place.verifyAvailability('store');
     details.open = false;
     await expectLater(
-        place(CheckoutMethod.pickup, storeId: 'store'),
+        place(CheckoutMethod.pickup, paymentMethod: PaymentMethod.cash, storeId: 'store'),
         throwsA(isA<FailureException>().having(
             (error) => error.failure.backendCode,
             'reason',

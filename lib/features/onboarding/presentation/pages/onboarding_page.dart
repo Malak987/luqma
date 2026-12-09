@@ -337,7 +337,15 @@ class _OnboardingPageState extends State<OnboardingPage>
             ),
           ],
         );
-        return scroll ? SingleChildScrollView(child: content) : content;
+        return scroll
+            ? RefreshIndicator(
+                onRefresh: () async {},
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  child: content,
+                ),
+              )
+            : content;
       },
     );
   }

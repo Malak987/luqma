@@ -241,19 +241,26 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  Future<void> _refresh() async {
+    await context.read<HomeCubit>().load();
+  }
+
   Widget _buildContent(BuildContext context, HomeState state) {
     final home = AppLocalizations.of(context).home;
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        return SingleChildScrollView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: homeContentMaxWidth),
-              child: Padding(
-                padding: _paddingFor(constraints),
-                child: Column(
+        return RefreshIndicator(
+          onRefresh: _refresh,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: homeContentMaxWidth),
+                child: Padding(
+                  padding: _paddingFor(constraints),
+                  child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     HomePromoBanner(
@@ -319,6 +326,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
             ),
+          ),
           ),
         );
       },

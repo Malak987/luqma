@@ -15,6 +15,7 @@ class UserProfile extends Equatable {
     required this.address,
     required this.role,
     required this.emailConfirmed,
+    required this.phoneNumberConfirmed,
     required this.isArchived,
     this.createdAt,
     this.updatedAt,
@@ -30,6 +31,10 @@ class UserProfile extends Equatable {
   /// The backend's own email-confirmation flag. It is only ever *read*: the
   /// app never sets it, and `UpdateProfile` does not change it.
   final bool emailConfirmed;
+
+  /// The backend's own phone-number confirmation flag. Read-only; no phone OTP
+  /// flow exists in the app.
+  final bool phoneNumberConfirmed;
   final bool isArchived;
 
   /// `null` while the account has never been updated — the API answers
@@ -61,6 +66,7 @@ class UserProfile extends Equatable {
         address,
         role,
         emailConfirmed,
+        phoneNumberConfirmed,
         isArchived,
         createdAt,
         updatedAt,

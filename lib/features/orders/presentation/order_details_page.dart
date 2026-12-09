@@ -22,6 +22,7 @@ import '../../../core/di/service_locator.dart';
 import '../../../core/notifications/push_notifications_service.dart';
 import '../domain/order_repository.dart';
 import '../domain/insta_pay_payment.dart';
+import '../domain/payment_method.dart';
 import 'insta_pay_payment_panel.dart';
 import 'order_tracking.dart';
 import 'restaurant_review.dart';
@@ -131,7 +132,9 @@ class _OrderDetailsPageState extends State<OrderDetailsPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed &&
-        order.validInstaPayPayment?.status == InstaPayStatus.pending) {
+        order.paymentMethod == PaymentMethod.instaPay &&
+        order.status != 5 &&
+        order.status != 6) {
       _refreshIfVisible();
     }
   }
@@ -181,7 +184,12 @@ class _OrderDetailsPageState extends State<OrderDetailsPage>
             bottom: false,
             child: ColoredBox(
               color: colors.background,
-              child: AppContentWidth(child: ListView(padding: EdgeInsets.zero, children: [
+              child: AppContentWidth(child: RefreshIndicator(
+                onRefresh: () => _refresh(),
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  children: [
                 BrandHeaderSurface(child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 6, 16, 34),
                   child: Column(children: [
@@ -222,28 +230,44 @@ class _OrderDetailsPageState extends State<OrderDetailsPage>
                         _StoreBanner(order: widget.order, store: _store),
                         const SizedBox(height: 10),
                         BlocSelector<OrderTrackingCubit, OrderTrackingSnapshot,
-                            (InstaPayPayment?, bool, String?, bool)>(
+                            (PaymentMethod?, InstaPayPayment?, bool, String?, bool)>(
                           selector: (state) {
                             final receipt = state.order;
                             final status = receipt.status;
                             final sameStore = receipt.storeId?.toLowerCase() ==
                                 widget.order.storeId?.toLowerCase();
-                            final name = ar ? receipt.storeNameAr ?? receipt.storeNameEn :
-                                receipt.storeNameEn ?? receipt.storeNameAr;
+                            final name = ar
+                                ? receipt.storeNameAr ?? receipt.storeNameEn
+                                : receipt.storeNameEn ?? receipt.storeNameAr;
+                            final method = receipt.paymentMethod ?? widget.order.paymentMethod;
+                            final isInstaPay = method == PaymentMethod.instaPay;
+                            final payment = isInstaPay && sameStore
+                                ? receipt.validInstaPayPayment ??
+                                    widget.order.validInstaPayPayment
+                                : null;
                             return (
-                              sameStore
-                                  ? receipt.validInstaPayPayment ??
-                                      widget.order.validInstaPayPayment
-                                  : null,
+                              method,
+                              payment,
                               status == 0,
                               name,
                               widget.openInstaPayOnArrival && state.refreshCount == 0,
                             );
                           },
                           builder: (context, value) {
-                            final (payment, canPay, name, autoOpen) = value;
-                            if (payment == null) {
+                            final (method, payment, canPay, name, autoOpen) = value;
+                            if (method != PaymentMethod.instaPay) {
                               return const SizedBox.shrink();
+                            }
+                            if (payment == null) {
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: TrackingSurface(
+                                  child: Text(
+                                    AppLocalizations.of(context).orders.instaPayUnavailable,
+                                    style: Theme.of(context).textTheme.bodyMedium,
+                                  ),
+                                ),
+                              );
                             }
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 10),
@@ -309,7 +333,7 @@ class _OrderDetailsPageState extends State<OrderDetailsPage>
                     ),
                   ),
                 ),
-              ])),
+              ]))),
             ),
           ),
         ),
@@ -452,6 +476,14 @@ class _OrderReceipt extends StatelessWidget {
                 _ReceiptText(label: l.orders.methodCode(order.orderType), value: order.tableName!),
               if (order.notes?.isNotEmpty == true)
                 _ReceiptText(label: l.cart.additionalDetails, value: order.notes!),
+              _ReceiptText(
+                label: l.orders.paymentMethod,
+                value: switch (order.paymentMethod) {
+                  PaymentMethod.cash => l.orders.cashOnDelivery,
+                  PaymentMethod.instaPay => l.orders.instaPay,
+                  null => l.orders.unknownPaymentMethod,
+                },
+              ),
               for (final item in order.items)
                 ValueListenableBuilder<Map<String, String>>(
                   valueListenable: images,

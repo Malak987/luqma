@@ -16,6 +16,7 @@ Map<String, dynamic> _profileJson() => <String, dynamic>{
       'address': '1 Probe Street',
       'role': 'User',
       'emailConfirmed': true,
+      'phoneNumberConfirmed': false,
       'isArchived': false,
       'createAt': '2026-11-28T15:56:05.416757Z',
       'updateAt': '0001-01-01T00:00:00',

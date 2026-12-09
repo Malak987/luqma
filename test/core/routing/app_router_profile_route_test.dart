@@ -275,6 +275,7 @@ class _OfflineProfileCubit extends Cubit<ProfileState>
     address: '1 Probe Street',
     role: 'User',
     emailConfirmed: true,
+    phoneNumberConfirmed: false,
     isArchived: false,
     createdAt: null,
   );
