@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 import '../../../../core/error/failures.dart';
+import '../../../../core/utils/search_text.dart';
 import '../../domain/entities/cuisine.dart';
 import '../../domain/entities/store.dart';
 import '../../domain/queries/store_filters.dart';
@@ -133,14 +134,14 @@ class StoreDiscoveryState extends Equatable {
   /// The listing already reflects the selected price range. Apply local name
   /// search and sorting here, reusing the list when neither is active.
   List<Store> get visibleStores {
-    final query = searchQuery.toLowerCase();
+    final query = searchQuery.trim();
     if (query.isEmpty && sort == StoreSort.recommended) {
       return stores.items;
     }
     var result = stores.items.where((store) {
-      return query.isEmpty ||
-          store.nameAr.toLowerCase().contains(query) ||
-          store.nameEn.toLowerCase().contains(query);
+      if (query.isEmpty) return true;
+      final name = '${store.nameAr} ${store.nameEn}';
+      return matchesSearchWords(name, query);
     }).toList(growable: false);
     if (sort == StoreSort.recommended) return result;
 

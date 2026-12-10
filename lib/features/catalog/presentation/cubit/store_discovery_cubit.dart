@@ -205,7 +205,7 @@ class StoreDiscoveryCubit extends Cubit<StoreDiscoveryState> {
       items: state.cuisines.items,
     )));
     try {
-      final cuisines = await _getActiveCuisines();
+      final cuisines = await _getActiveCuisines(mainCategoryId: mainCategoryId);
       if (isClosed) return;
       final reset = state.selectedCuisineId != null &&
           !cuisines

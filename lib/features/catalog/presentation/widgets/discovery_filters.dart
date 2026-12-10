@@ -222,7 +222,7 @@ class _DiscoveryFilterSheetState extends State<DiscoveryFilterSheet> {
                     (StoreSort.popular, Icons.star_border_rounded,
                         copy.sortPopular),
                     (StoreSort.highestRated, Icons.star_rounded,
-                        AppLocalizations.of(context).orders.ar ? 'الأعلى تقييمًا' : 'Highest rated'),
+                        copy.sortHighestRated),
                     (StoreSort.nearest, Icons.location_on_outlined,
                         copy.sortNearest),
                   ])

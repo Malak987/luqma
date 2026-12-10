@@ -208,13 +208,15 @@ CatalogPage<Store> storePage(
 class FakeDiscoveryRepository implements StoreDiscoveryRepository {
   List<Cuisine> cuisines = [];
   int cuisineCalls = 0;
+  final List<String?> cuisineMainCategoryIds = [];
   final List<StoreQuery> queries = [];
   Future<List<Cuisine>> Function()? onCuisines;
   Future<CatalogPage<Store>> Function(StoreQuery)? onStores;
 
   @override
-  Future<List<Cuisine>> getActiveCuisines() async {
+  Future<List<Cuisine>> getActiveCuisines({String? mainCategoryId}) async {
     cuisineCalls++;
+    cuisineMainCategoryIds.add(mainCategoryId);
     return onCuisines == null ? cuisines : await onCuisines!();
   }
 

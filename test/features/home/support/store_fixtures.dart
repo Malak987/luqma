@@ -42,7 +42,8 @@ class FakeStoreDiscoveryRepository implements StoreDiscoveryRepository {
   }
 
   @override
-  Future<List<Cuisine>> getActiveCuisines() async => const <Cuisine>[];
+  Future<List<Cuisine>> getActiveCuisines({String? mainCategoryId}) async =>
+      const <Cuisine>[];
 }
 
 GetStoresUseCase testGetStoresUseCase() =>

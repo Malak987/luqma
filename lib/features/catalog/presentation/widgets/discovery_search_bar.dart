@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -21,16 +23,30 @@ class DiscoverySearchBar extends StatefulWidget {
 
 class _DiscoverySearchBarState extends State<DiscoverySearchBar> {
   final TextEditingController _controller = TextEditingController();
+  Timer? _debounce;
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _controller.dispose();
     super.dispose();
   }
 
   void _clear() {
+    _debounce?.cancel();
     _controller.clear();
     context.read<StoreDiscoveryCubit>().setSearchQuery('');
+  }
+
+  void _onChanged(String value) {
+    context.read<StoreDiscoveryCubit>().setSearchQuery(value);
+    _debounce?.cancel();
+    final query = value.trim();
+    if (query.isEmpty) return;
+    _debounce = Timer(const Duration(milliseconds: 400), () {
+      if (!mounted) return;
+      context.read<StoreDiscoveryCubit>().searchRemainingPages();
+    });
   }
 
   @override
@@ -58,8 +74,11 @@ class _DiscoverySearchBarState extends State<DiscoverySearchBar> {
           key: const Key('discovery_search'),
           controller: _controller,
           textInputAction: TextInputAction.search,
-          onSubmitted: (_) => context.read<StoreDiscoveryCubit>().searchRemainingPages(),
-          onChanged: context.read<StoreDiscoveryCubit>().setSearchQuery,
+          onSubmitted: (_) {
+            _debounce?.cancel();
+            context.read<StoreDiscoveryCubit>().searchRemainingPages();
+          },
+          onChanged: _onChanged,
           decoration: InputDecoration(
             hintText: widget.hintText,
             filled: true,
