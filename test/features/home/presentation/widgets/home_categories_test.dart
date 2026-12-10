@@ -246,6 +246,32 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('prefers the API iconUrl over bundled asset for known categories',
+      (tester) async {
+    await pumpCategories(
+      tester,
+      HomeCategories(
+        categories: [
+          homeCategory(
+            nameAr: 'مطاعم',
+            nameEn: 'Restaurants',
+            iconUrl:
+                'https://luqma-api.runasp.net/icons/categories/restaurants.png',
+          ),
+        ],
+      ),
+    );
+
+    final image = tester.widget<Image>(find.byType(Image).first);
+    expect(image.image, isA<NetworkImage>());
+    expect(
+      (image.image as NetworkImage).url,
+      'https://luqma-api.runasp.net/icons/categories/restaurants.png',
+    );
+    expect(image.fit, BoxFit.contain);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('category items use a rounded themed artwork surface',
       (tester) async {
     for (final theme in <ThemeData>[AppTheme.light, AppTheme.dark]) {
