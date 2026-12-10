@@ -189,6 +189,12 @@ void main() {
     expect(cubit.state.openNowOnly, isFalse);
   });
 
+  test('loads cuisines scoped to the selected main category', () async {
+    await cubit.load();
+
+    expect(repository.cuisineMainCategoryIds, [categoryId]);
+  });
+
   test('loads both sections concurrently and coalesces duplicate initial calls',
       () async {
     final cuisines = Completer<List<Cuisine>>();

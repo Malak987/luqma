@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/error/failures.dart';
+import '../../../../core/utils/search_text.dart';
 import '../../../catalog/domain/entities/store.dart';
 import '../../../catalog/domain/repositories/category_snapshot_cache.dart';
 import '../../../catalog/domain/queries/catalog_paging.dart';
@@ -83,7 +84,8 @@ class HomeCubit extends Cubit<HomeState> {
   Future<List<Store>> searchStores(String text, bool Function() isCurrent) async {
     final origin = _origin;
     if (_requireOrigin && origin == null) return const [];
-    final words = text.toLowerCase().trim().split(RegExp(r'\s+'));
+    final query = text.trim();
+    if (query.isEmpty) return const [];
     final categories = state.categoriesStatus == HomeCategoriesStatus.success
         ? state.categories
         : await _getAllMainCategoriesUseCase();
@@ -98,8 +100,10 @@ class HomeCubit extends Cubit<HomeState> {
           pageSize: _catalogPaging.pageSize,
         ));
         for (final store in page.items) {
-          final names = '${store.nameAr} ${store.nameEn}'.toLowerCase();
-          if (words.every(names.contains)) results[store.id.toLowerCase()] = store;
+          final names = '${store.nameAr} ${store.nameEn}';
+          if (matchesSearchWords(names, query)) {
+            results[store.id.toLowerCase()] = store;
+          }
         }
         if (!page.hasNextPage) break;
         pageNumber++;

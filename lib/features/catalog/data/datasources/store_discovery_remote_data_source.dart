@@ -10,7 +10,7 @@ import '../models/cuisine_response_model.dart';
 import '../models/store_page_model.dart';
 
 abstract interface class StoreDiscoveryRemoteDataSource {
-  Future<List<CuisineModel>> getActiveCuisines();
+  Future<List<CuisineModel>> getActiveCuisines({String? mainCategoryId});
   Future<StorePageModel> getStores(StoreQuery query);
 }
 
@@ -20,9 +20,13 @@ class StoreDiscoveryRemoteDataSourceImpl
   final DioClient _client;
 
   @override
-  Future<List<CuisineModel>> getActiveCuisines() => _get(
+  Future<List<CuisineModel>> getActiveCuisines({String? mainCategoryId}) => _get(
         ApiConstants.getAllCuisines,
-        const {'onlyActive': true},
+        <String, Object>{
+          'onlyActive': true,
+          if (mainCategoryId != null && mainCategoryId.trim().isNotEmpty)
+            'mainCategoryId': mainCategoryId.trim(),
+        },
         (data) => CuisineResponseModel.fromJson(data).items,
       );
 

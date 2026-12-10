@@ -20,6 +20,18 @@ void main() {
     harness.expectPublic();
   });
 
+  test('Cuisine GetAll scopes to mainCategoryId when provided', () async {
+    final harness = _Harness(body: catalogEnvelope(data: [cuisineJson()]));
+    await harness.source.getActiveCuisines(mainCategoryId: categoryId);
+    expect(harness.request?.method, 'GET');
+    expect(harness.request?.path, '/api/Cuisine/GetAll');
+    expect(harness.request?.queryParameters, {
+      'onlyActive': true,
+      'mainCategoryId': categoryId,
+    });
+    harness.expectPublic();
+  });
+
   test(
       'Store always scopes active stores; All and Open Now OFF omit optional keys',
       () async {

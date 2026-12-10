@@ -14,9 +14,10 @@ class StoreDiscoveryRepositoryImpl implements StoreDiscoveryRepository {
   final StoreFulfillmentCache? _fulfillment;
 
   @override
-  Future<List<Cuisine>> getActiveCuisines() => _mapFailure(() async =>
-      List<Cuisine>.unmodifiable((await _remote.getActiveCuisines())
-          .map((model) => model.toDomain())));
+  Future<List<Cuisine>> getActiveCuisines({String? mainCategoryId}) =>
+      _mapFailure(() async => List<Cuisine>.unmodifiable(
+          (await _remote.getActiveCuisines(mainCategoryId: mainCategoryId))
+              .map((model) => model.toDomain())));
 
   @override
   Future<CatalogPage<Store>> getStores(StoreQuery query) =>

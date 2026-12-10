@@ -192,6 +192,7 @@ class CatalogTranslations {
   String get sortBy => _ar ? 'ترتيب حسب' : 'Sort by';
   String get sortRecommended => _ar ? 'الأكثر ترشيحًا' : 'Most recommended';
   String get sortPopular => _ar ? 'الأكثر شهرة' : 'Most popular';
+  String get sortHighestRated => _ar ? 'الأعلى تقييمًا' : 'Highest rated';
   String get sortNearest => _ar ? 'الأقرب إليك' : 'Nearest';
   String get applyFilters => _ar ? 'تطبيق التصفية' : 'Apply filters';
   String get clearAll => _ar ? 'مسح الكل' : 'Clear all';

@@ -30,6 +30,15 @@ void main() {
     expect(() => cuisines.clear(), throwsUnsupportedError);
   });
 
+  test('forwards mainCategoryId to cuisine data source', () async {
+    final source = _Source();
+    final repository = StoreDiscoveryRepositoryImpl(source);
+
+    await repository.getActiveCuisines(mainCategoryId: categoryId);
+
+    expect(source.cuisineMainCategoryId, categoryId);
+  });
+
   for (final code in FailureCode.values) {
     test(
         'maps RemoteException $code consistently in both repository operations',
@@ -37,7 +46,7 @@ void main() {
       final repository = StoreDiscoveryRepositoryImpl(_Source()
         ..error = RemoteException(code: code, message: 'Synthetic diagnostic'));
       for (final action in <Future<Object?> Function()>[
-        repository.getActiveCuisines,
+        () => repository.getActiveCuisines(),
         () => repository.getStores(_query),
       ]) {
         await expectLater(
@@ -67,8 +76,10 @@ void main() {
 class _Source implements StoreDiscoveryRemoteDataSource {
   Object? error;
   StoreQuery? query;
+  String? cuisineMainCategoryId;
   @override
-  Future<List<CuisineModel>> getActiveCuisines() async {
+  Future<List<CuisineModel>> getActiveCuisines({String? mainCategoryId}) async {
+    cuisineMainCategoryId = mainCategoryId;
     if (error != null) throw error!;
     return [CuisineModel.fromJson(cuisineJson())];
   }
