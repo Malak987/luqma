@@ -227,11 +227,9 @@ void main() {
     expect(cashWithDetails.paymentMethod, PaymentMethod.cash);
     expect(cashWithDetails.validInstaPayPayment, isNull);
 
-    for (final overrides in <String, Object?>[
+    for (final overrides in <Map<String, Object?>>[
       {'userId': null},
-      {'totalAmount': 125.51},
       {'totalAmount': 125.501},
-      {'storeId': _otherStoreId},
       {'instaPayPaymentLink': 'https://ipn.eg/S/fake_diner/instapay/Test2'},
       {'instaPayPaymentLink': null, 'instaPayNumber': null, 'instaPayName': null},
       {'paymentMethod': 99},
@@ -240,6 +238,16 @@ void main() {
           isNull,
           reason: '$overrides');
     }
+    expect(
+        readOrder({..._orderJson(), 'storeId': _otherStoreId})
+            .validInstaPayPayment
+            ?.matchesOrder(_storeId, 125.50),
+        isFalse);
+    expect(
+        readOrder({..._orderJson(), 'totalAmount': 125.51})
+            .instaPayPayment
+            ?.matchesOrder(_storeId, 125.50),
+        isFalse);
   });
 
   for (final (method, field) in [
@@ -343,7 +351,10 @@ void main() {
         storeId: _storeId,
         instaPayDestination: payee);
     expect(mismatched.paymentMethod, PaymentMethod.instaPay);
-    expect(mismatched.validInstaPayPayment, isNull);
+    expect(
+        mismatched.validInstaPayPayment?.destination.matchesTransfer(payee),
+        isFalse);
+    expect(mismatched.validInstaPayPayment?.destination.link, isNull);
     expect(orders.payments, [PaymentMethod.instaPay, PaymentMethod.instaPay]);
   }, skip: !CheckoutMethod.pickup.isConfirmed);
 

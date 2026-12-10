@@ -23,6 +23,7 @@ import '../../../core/notifications/push_notifications_service.dart';
 import '../domain/order_repository.dart';
 import '../domain/insta_pay_payment.dart';
 import '../domain/payment_method.dart';
+import 'insta_pay_eligibility.dart';
 import 'insta_pay_payment_panel.dart';
 import 'order_tracking.dart';
 import 'restaurant_review.dart';
@@ -272,6 +273,7 @@ class _OrderDetailsPageState extends State<OrderDetailsPage>
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 10),
                               child: InstaPayPaymentPanel(
+                                beforeOpen: () => ensureOrderEligible(context, instaPay: true),
                                 storeName: name,
                                 payment: payment,
                                 canPay: canPay,

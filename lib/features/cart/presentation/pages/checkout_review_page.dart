@@ -4,6 +4,7 @@ import '../../../offers/domain/store_offer.dart';
 import '../../../orders/presentation/order_cubits.dart';
 import '../../../orders/presentation/order_details_page.dart';
 import '../../../../core/routing/app_routes.dart';
+import '../../../orders/presentation/insta_pay_eligibility.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -239,6 +240,11 @@ class _CheckoutReviewPageState extends State<CheckoutReviewPage> {
                                                     dineIn ? _table : null;
                                                 final notes = _notes.text;
                                                 final quoted = _quote;
+                                                if (!await ensureOrderEligible(
+                                                    context,
+                                                    instaPay:
+                                                        instaPay != null)) return;
+                                                if (!mounted) return;
                                                 if (!await _confirmSend(
                                                         instaPay) ||
                                                     !mounted ||
