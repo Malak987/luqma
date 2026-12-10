@@ -324,8 +324,8 @@ class _CategoryItem extends StatelessWidget {
 /// Resolves category artwork.
 ///
 /// Priority:
-/// 1. Bundled 3D artwork for the four main categories.
-/// 2. API image for other categories.
+/// 1. API-uploaded image (`iconUrl`) when provided by the backend.
+/// 2. Bundled 3D artwork for the four main categories (fallback).
 /// 3. Bundled SVG line art.
 /// 4. A semantic fallback icon.
 class _CategoryArtwork extends StatelessWidget {
@@ -404,31 +404,37 @@ class _CategoryArtwork extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final image = _imageForCategory();
+    final localImage = _imageForCategory();
+    final localLineArt = _padded(_lineArt(context));
 
-    if (image != null) {
-      return Semantics(
-        image: true,
-        excludeSemantics: true,
-        child: Image.asset(
-          image,
-          key: ValueKey<String>(image),
-          width: double.infinity,
-          height: double.infinity,
-          fit: BoxFit.contain,
-          alignment: Alignment.center,
-          filterQuality: FilterQuality.high,
-          cacheWidth: (size * 3).round(),
-          errorBuilder: (_, __, ___) => _padded(_lineArt(context)),
-        ),
+    final Widget localFallback = localImage != null
+        ? Semantics(
+            image: true,
+            excludeSemantics: true,
+            child: Image.asset(
+              localImage,
+              key: ValueKey<String>(localImage),
+              width: double.infinity,
+              height: double.infinity,
+              fit: BoxFit.contain,
+              alignment: Alignment.center,
+              filterQuality: FilterQuality.high,
+              cacheWidth: (size * 3).round(),
+              errorBuilder: (_, __, ___) => localLineArt,
+            ),
+          )
+        : localLineArt;
+
+    final iconUrl = category.iconUrl?.trim();
+    if (iconUrl != null && iconUrl.isNotEmpty) {
+      return AppNetworkImage(
+        url: iconUrl,
+        fit: BoxFit.contain,
+        placeholder: localFallback,
       );
     }
 
-    return AppNetworkImage(
-      url: category.iconUrl,
-      fit: BoxFit.contain,
-      placeholder: _padded(_lineArt(context)),
-    );
+    return localFallback;
   }
 
   Widget _padded(Widget child) {
