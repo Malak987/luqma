@@ -88,28 +88,15 @@ class HomeCategories extends StatelessWidget {
           );
         }
 
-        final ordered = _ordered(categories);
+        final ordered = inDisplayOrder(categories);
 
         return LayoutBuilder(
           key: const Key('home_categories_grid'),
           builder: (context, constraints) {
-            const visibleCount = 3;
-            const peek = 0.35;
+            final overflowing = ordered.length > 3;
+            final tileWidth = HomeCategories.tileWidth(
+                constraints.maxWidth, ordered.length);
             const gap = AppSpacing.sm;
-
-            final overflowing = ordered.length > visibleCount;
-
-            // Three cards are visible instead of four.
-            // This makes every card and its artwork noticeably larger.
-            final shownCount = overflowing
-                ? visibleCount + peek
-                : ordered.length.toDouble();
-
-            final gapsCount = shownCount.ceil() - 1;
-
-            final tileWidth = (constraints.maxWidth -
-                gap * gapsCount) /
-                shownCount;
 
             // A slightly taller card gives the illustration more vertical
             // room without scaling or cropping the original artwork.
@@ -165,7 +152,13 @@ class HomeCategories extends StatelessWidget {
     );
   }
 
-  static List<HomeCategory> _ordered(List<HomeCategory> input) {
+  static double tileWidth(double width, int count) {
+    // Three visible cards and a glimpse of the next category when scrolling.
+    final shown = count > 3 ? 3.35 : count.toDouble();
+    return (width - AppSpacing.sm * (shown.ceil() - 1)) / shown;
+  }
+
+  static List<HomeCategory> inDisplayOrder(List<HomeCategory> input) {
     final indexed = input.indexed.toList()
       ..sort((a, b) {
         final order = a.$2.displayOrder.compareTo(b.$2.displayOrder);

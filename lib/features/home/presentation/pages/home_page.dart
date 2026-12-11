@@ -46,6 +46,8 @@ class HomePage extends StatefulWidget {
     this.favoritesCount = 0,
     this.ads = const <HomeAdBanner>[],
     this.getOffers,
+    this.preparedOffers,
+    this.alreadyPrepared = false,
     super.key,
   });
 
@@ -69,6 +71,9 @@ class HomePage extends StatefulWidget {
   /// Active promotional banners. Empty keeps the built-in default banner.
   final List<HomeAdBanner> ads;
   final GetStoreOffersUseCase? getOffers;
+  final bool alreadyPrepared;
+  final ({List<StoreOffer>? value, Future<List<StoreOffer>>? request})
+      Function()? preparedOffers;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -80,7 +85,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    context.read<HomeCubit>().load();
+    if (!widget.alreadyPrepared) unawaited(context.read<HomeCubit>().load());
     _categoryRefreshTimer = Timer.periodic(const Duration(minutes: 3), (_) {
       if (!mounted ||
           (WidgetsBinding.instance.lifecycleState != null &&
@@ -318,6 +323,7 @@ class _HomePageState extends State<HomePage> {
                         padding: const EdgeInsets.only(top: AppSpacing.xl),
                         child: HomeOfferTickets(
                           getOffers: getOffers,
+                          preparedOffers: widget.preparedOffers,
                           onOfferTap: (offer) => unawaited(_openOffer(offer)),
                         ),
                       ),

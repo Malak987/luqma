@@ -36,17 +36,58 @@ class PublicImageCache {
   final _pending = <String, Future<CacheEntry?>>{};
   final _waiting = <Completer<void>>[];
   int _downloads = 0;
+  final _prepared = <Uri, (CacheEntry, DateTime)>{};
+  int _preparedBytes = 0;
+  static const _startupByteLimit = 8 * 1024 * 1024;
+
+  CacheEntry? _preparedEntry(Uri uri) {
+    final item = _prepared[uri];
+    if (item == null) return null;
+    if (DateTime.now().isBefore(item.$2)) return item.$1;
+    _forgetPrepared(uri);
+    return null;
+  }
+
+  Uint8List? preparedBytes(Uri uri) => _preparedEntry(uri)?.bytes;
+
+  /// Keeps a short-lived, bounded handoff to the first widgets. Reuse the
+  /// same byte object so Flutter can reuse the decoded image provider key.
+  Future<Uint8List?> prepare(Uri uri) async {
+    final entry = _preparedEntry(uri) ??
+        await _disk.read(uri.toString()) ??
+        await _sharedRefresh(uri, null);
+    if (entry == null) return null;
+    if (entry.persist && entry.bytes.length <= _startupByteLimit) {
+      _forgetPrepared(uri);
+      while (_prepared.isNotEmpty &&
+          (_prepared.length >= 10 ||
+              _preparedBytes + entry.bytes.length > _startupByteLimit)) {
+        _forgetPrepared(_prepared.keys.first);
+      }
+      _prepared[uri] = (entry, DateTime.now().add(const Duration(seconds: 20)));
+      _preparedBytes += entry.bytes.length;
+    }
+    return entry.bytes;
+  }
+
+  void _forgetPrepared(Uri uri) {
+    _preparedBytes -= _prepared.remove(uri)?.$1.bytes.length ?? 0;
+  }
+
+  Future<CacheEntry?> _sharedRefresh(Uri uri, CacheEntry? old) {
+    final key = uri.toString();
+    return _pending[key] ??= _refresh(uri, old).whenComplete(() {
+      _pending.remove(key);
+    });
+  }
 
   Stream<Uint8List> watch(Uri uri, Duration freshness) async* {
-    final key = uri.toString();
-    final old = await _disk.read(key);
+    final old = _preparedEntry(uri) ?? await _disk.read(uri.toString());
     if (old != null) {
       yield old.bytes;
       if (old.isFresh(freshness)) return;
     }
-    final update = await (_pending[key] ??= _refresh(uri, old).whenComplete(() {
-      _pending.remove(key);
-    }));
+    final update = await _sharedRefresh(uri, old);
     if (update != null && !identical(update.bytes, old?.bytes))
       yield update.bytes;
   }
@@ -66,6 +107,7 @@ class PublicImageCache {
           !await _validImage(entry.bytes).timeout(const Duration(seconds: 4))) {
         return null;
       }
+      _forgetPrepared(uri);
       if (entry.persist) {
         await _disk.write(uri.toString(), entry);
       } else {
@@ -99,5 +141,8 @@ class PublicImageCache {
     }
   }
 
-  Future<void> invalidate(Uri uri) => _disk.remove(uri.toString());
+  Future<void> invalidate(Uri uri) {
+    _forgetPrepared(uri);
+    return _disk.remove(uri.toString());
+  }
 }

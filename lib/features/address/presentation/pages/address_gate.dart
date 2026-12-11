@@ -12,19 +12,29 @@ import 'address_setup_page.dart';
 /// While loading, Home is NOT shown. Errors are surfaced with retry; failures
 /// are never treated as empty. Duplicate loads are prevented by the cubit.
 class AuthenticatedAddressGate extends StatelessWidget {
-  const AuthenticatedAddressGate({super.key});
+  const AuthenticatedAddressGate({this.preparedAddress, this.shell, super.key});
+
+  final AddressSetupCubit? preparedAddress;
+  final Widget? shell;
 
   @override
   Widget build(BuildContext context) {
+    final gate = _GateView(shell: shell ?? const MainShellPage());
+    if (preparedAddress case final prepared?) {
+      return BlocProvider<AddressSetupCubit>.value(
+          value: prepared, child: gate);
+    }
     return BlocProvider<AddressSetupCubit>(
       create: (_) => sl<AddressSetupCubit>()..load(),
-      child: const _GateView(),
+      child: gate,
     );
   }
 }
 
 class _GateView extends StatelessWidget {
-  const _GateView();
+  const _GateView({required this.shell});
+
+  final Widget shell;
 
   @override
   Widget build(BuildContext context) {
@@ -36,16 +46,14 @@ class _GateView extends StatelessWidget {
           case AddressSetupStatus.loading:
             // A refresh with a known address must not dismantle the nested
             // navigators and their active dialogs/sheets while it is in flight.
-            return state.addresses.isNotEmpty
-                ? const _AuthenticatedHome()
-                : const _GateLoading();
+            return state.addresses.isNotEmpty ? shell : const _GateLoading();
           case AddressSetupStatus.error:
             // Show the same AddressSetupPage error UI but gate-owned retry.
             return const AddressSetupPage();
           case AddressSetupStatus.empty:
             return const AddressSetupPage();
           case AddressSetupStatus.populated:
-            return const _AuthenticatedHome();
+            return shell;
         }
       },
     );
@@ -67,13 +75,4 @@ class _GateLoading extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Once an address exists the user lands in the app shell, which owns the
-/// bottom navigation bar and provides the cubits of its tabs.
-class _AuthenticatedHome extends StatelessWidget {
-  const _AuthenticatedHome();
-
-  @override
-  Widget build(BuildContext context) => const MainShellPage();
 }

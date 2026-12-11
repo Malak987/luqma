@@ -11,11 +11,14 @@ import '../../../offers/presentation/store_offer_ticket.dart';
 class HomeOfferTickets extends StatefulWidget {
   const HomeOfferTickets({
     required this.getOffers,
+    this.preparedOffers,
     required this.onOfferTap,
     super.key,
   });
 
   final GetStoreOffersUseCase getOffers;
+  final ({List<StoreOffer>? value, Future<List<StoreOffer>>? request})
+      Function()? preparedOffers;
   final ValueChanged<StoreOffer> onOfferTap;
 
   @override
@@ -34,12 +37,20 @@ class _HomeOfferTicketsState extends State<HomeOfferTickets>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    unawaited(_reload());
+    final prepared = widget.preparedOffers?.call();
+    if (prepared?.value case final value?) {
+      _offers =
+          value.where((offer) => offer.isAvailableAt(DateTime.now())).toList();
+      _scheduleExpiry();
+    } else {
+      unawaited(_reload(prepared?.request));
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
+    if (state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused) {
       _wasBackgrounded = true;
     } else if (state == AppLifecycleState.resumed && _wasBackgrounded) {
       _wasBackgrounded = false;
@@ -48,10 +59,10 @@ class _HomeOfferTicketsState extends State<HomeOfferTickets>
     }
   }
 
-  Future<void> _reload() async {
+  Future<void> _reload([Future<List<StoreOffer>>? pending]) async {
     final request = ++_request;
     try {
-      final offers = await widget.getOffers();
+      final offers = await (pending ?? widget.getOffers());
       if (!mounted || request != _request) return;
       final now = DateTime.now();
       setState(() {
@@ -75,7 +86,8 @@ class _HomeOfferTicketsState extends State<HomeOfferTickets>
   void _scheduleExpiry() {
     _expiry?.cancel();
     if (_offers.isEmpty) return;
-    final deadline = _offers.map((offer) => offer.endsAt)
+    final deadline = _offers
+        .map((offer) => offer.endsAt)
         .reduce((a, b) => a.isBefore(b) ? a : b);
     _expiry = Timer(deadline.difference(DateTime.now()), _removeExpired);
   }
@@ -109,7 +121,8 @@ class _HomeOfferTicketsState extends State<HomeOfferTickets>
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.sm),
             child: StoreOfferTicket(
-              key: ValueKey(offer.id), offer: offer,
+              key: ValueKey(offer.id),
+              offer: offer,
               onTap: () => widget.onOfferTap(offer),
             ),
           ),

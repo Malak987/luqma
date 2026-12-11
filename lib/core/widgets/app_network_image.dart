@@ -5,6 +5,14 @@ import 'package:flutter/material.dart';
 
 import '../cache/public_image_cache.dart';
 
+ImageProvider<Object> appMemoryArtwork(
+    Uint8List bytes, double width, double devicePixelRatio) {
+  final decodeWidth = width.isFinite && width > 0
+      ? (width * devicePixelRatio).round().clamp(1, 1024).toInt()
+      : 1024;
+  return ResizeImage.resizeIfNeeded(decodeWidth, null, MemoryImage(bytes));
+}
+
 class AppNetworkImage extends StatefulWidget {
   const AppNetworkImage({
     required this.url,
@@ -75,6 +83,7 @@ class _AppNetworkImageState extends State<AppNetworkImage> {
     return StreamBuilder<Uint8List>(
       key: ValueKey(uri),
       stream: _bytes,
+      initialData: publicImages.preparedBytes(uri),
       builder: (context, snapshot) {
         final bytes = snapshot.data;
         if (bytes == null) {
@@ -83,14 +92,9 @@ class _AppNetworkImageState extends State<AppNetworkImage> {
               : widget.placeholder;
         }
         return LayoutBuilder(builder: (context, constraints) {
-          final displayWidth = constraints.maxWidth;
-          final dpr = MediaQuery.devicePixelRatioOf(context);
-          final cacheWidth = displayWidth.isFinite && displayWidth > 0
-              ? (displayWidth * dpr).round().clamp(1, 1024).toInt()
-              : 1024;
-          return Image.memory(
-            bytes,
-            cacheWidth: cacheWidth,
+          return Image(
+            image: appMemoryArtwork(bytes, constraints.maxWidth,
+                MediaQuery.devicePixelRatioOf(context)),
             fit: widget.fit,
             gaplessPlayback: true,
             excludeFromSemantics: true,

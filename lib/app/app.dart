@@ -17,12 +17,19 @@ import '../features/onboarding/presentation/cubit/onboarding_cubit.dart';
 import '../features/onboarding/presentation/cubit/onboarding_state.dart';
 import '../features/onboarding/presentation/pages/onboarding_page.dart';
 import '../features/splash/presentation/pages/splash_page.dart';
+import '../features/shell/presentation/pages/main_shell_page.dart';
 import '../core/di/service_locator.dart';
+import 'startup_home_preparation.dart';
 
 class LuqmaApp extends StatefulWidget {
-  const LuqmaApp({this.startupSplashComplete = false, super.key});
+  const LuqmaApp({
+    this.startupSplashComplete = false,
+    this.sessionRestorationStarted = false,
+    super.key,
+  });
 
   final bool startupSplashComplete;
+  final bool sessionRestorationStarted;
 
   @override
   State<LuqmaApp> createState() => _LuqmaAppState();
@@ -42,7 +49,7 @@ class _LuqmaAppState extends State<LuqmaApp> with WidgetsBindingObserver {
       }
 
       _session = context.read<AuthSessionCubit>();
-      _session?.checkSession();
+      if (!widget.sessionRestorationStarted) _session?.checkSession();
     });
   }
 
@@ -168,7 +175,11 @@ class _AuthenticatedHomeScreen extends StatelessWidget {
     // Preserve AuthSessionCubit: it only decides authenticated vs unauthenticated.
     // The address gate must not duplicate auth logic and must not expose Home
     // before the address check finishes.
-    return const AuthenticatedAddressGate();
+    final prepared = context.read<StartupHomePreparation?>()?.activeSession;
+    return AuthenticatedAddressGate(
+      preparedAddress: prepared?.addresses,
+      shell: prepared == null ? null : MainShellPage(preparedHome: prepared),
+    );
   }
 }
 

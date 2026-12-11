@@ -1,6 +1,6 @@
 # Local setup on Fedora
 
-This archive is the complete Flutter source based on `3ccd21485a68176069b01a2b5aa94bbd2ada7350` on `security/final-hardening`, with the changes described in [the final readiness report](docs/FINAL_PRODUCTION_READINESS.md). It contains no Git history, generated build output, or release signing materials.
+This archive contains the complete Luqma Flutter source based on `708306b`, with the startup-only changes described in the [fast startup verification report](docs/FAST_STARTUP_VERIFICATION.md). It contains no Git history, generated build output, or release signing materials.
 
 Do not change the application id, Firebase files, API contracts, branding, UI, checkout field names, or payment codes while setting this up.
 
@@ -24,9 +24,9 @@ Do not install a release keystore inside the extracted project. Keep it outside 
 ## 2. Extract and install dependencies
 
 ```bash
-unzip -t Luqma_Final_Optimized_Source.zip
-unzip Luqma_Final_Optimized_Source.zip -d "$HOME/src"
-cd "$HOME/src/Luqma_Final_Optimized_Source"
+unzip -t Luqma_Final_Fast_Startup.zip
+unzip Luqma_Final_Fast_Startup.zip -d "$HOME/src"
+cd "$HOME/src/Luqma_Final_Fast_Startup"
 flutter --version
 flutter pub get
 ```

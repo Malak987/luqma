@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'app/app.dart';
+import 'app/startup_home_preparation.dart';
 import 'core/di/service_locator.dart';
 import 'core/localization/app_localizations.dart';
 import 'core/services/app_readiness_service.dart';
@@ -38,6 +39,9 @@ class LuqmaStartup extends StatefulWidget {
 
 class _LuqmaStartupState extends State<LuqmaStartup> {
   bool _ready = false;
+  OnboardingCubit? _onboarding;
+  AuthSessionCubit? _startupAuth;
+  StartupHomePreparation? _homePreparation;
   final _startup = Stopwatch()..start();
 
   bool _timedFirstFrame = false;
@@ -59,6 +63,27 @@ class _LuqmaStartupState extends State<LuqmaStartup> {
         .catchError((Object _) =>
             logDiagnostic(() => 'Startup asset preload unavailable')));
     unawaited(sl<PushNotificationsService>().start());
+    if (_onboarding != null) return;
+    final onboarding = _onboarding = sl<OnboardingCubit>();
+    final session = _startupAuth = sl<AuthSessionCubit>();
+    if (onboarding.state.isCompleted) {
+      _homePreparation = StartupHomePreparation(
+        auth: session,
+        splashContext: context,
+        elapsed: _startup,
+      );
+    }
+    unawaited(session.checkSession().catchError((Object _) {
+      logDiagnostic(() => 'Startup session restoration unavailable');
+    }));
+  }
+
+  @override
+  void dispose() {
+    _homePreparation?.dispose();
+    if (!_ready) _startupAuth?.cancelSessionCheck();
+    unawaited(_onboarding?.close());
+    super.dispose();
   }
 
   @override
@@ -72,7 +97,12 @@ class _LuqmaStartupState extends State<LuqmaStartup> {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         home: SplashPage(
           readinessTask: _prepare,
-          onSplashCompleted: () => setState(() => _ready = true),
+          onSplashCompleted: () {
+            _homePreparation?.finishSplash();
+            logDiagnostic(() =>
+                'Startup splash completed in ${_startup.elapsedMilliseconds} ms');
+            setState(() => _ready = true);
+          },
         ),
       );
     }
@@ -80,9 +110,15 @@ class _LuqmaStartupState extends State<LuqmaStartup> {
       providers: <BlocProvider<dynamic>>[
         BlocProvider<AppSettingsCubit>.value(value: sl<AppSettingsCubit>()),
         BlocProvider<AuthSessionCubit>.value(value: sl<AuthSessionCubit>()),
-        BlocProvider<OnboardingCubit>(create: (_) => sl<OnboardingCubit>()),
+        BlocProvider<OnboardingCubit>.value(value: _onboarding!),
       ],
-      child: const LuqmaApp(startupSplashComplete: true),
+      child: RepositoryProvider<StartupHomePreparation?>.value(
+        value: _homePreparation,
+        child: const LuqmaApp(
+          startupSplashComplete: true,
+          sessionRestorationStarted: true,
+        ),
+      ),
     );
   }
 }

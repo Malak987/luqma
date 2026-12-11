@@ -37,6 +37,7 @@ final class AdvertisementDataSource implements HomeAdsDataSource {
       return cache.read(
         key: catalogReadKey(path, query),
         freshness: const Duration(minutes: 1),
+        refreshInBackground: true,
         parse: _parse,
         fetch: (cached) => _client.dio.get<Object?>(path,
             queryParameters: query, options: PublicCatalogCache.validators(cached)),

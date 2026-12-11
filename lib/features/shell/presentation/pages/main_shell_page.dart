@@ -1,4 +1,5 @@
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../../app/startup_home_preparation.dart';
 import '../../../offers/domain/store_offers_repository.dart';
 import '../../../../core/storage/secure_storage_service.dart';
 import '../../../cart/presentation/cubit/cart_bookmarks_cubit.dart';
@@ -43,44 +44,58 @@ import '../widgets/app_bottom_nav_bar.dart';
 /// position and loaded data. Tapping the selected tab again returns to its
 /// root page.
 class MainShellPage extends StatelessWidget {
-  const MainShellPage({super.key});
+  const MainShellPage({this.preparedHome, super.key});
+
+  final StartupHomeSession? preparedHome;
 
   @override
   Widget build(BuildContext context) {
+    final prepared = preparedHome;
     return MultiBlocProvider(
       providers: <BlocProvider<dynamic>>[
         BlocProvider<MainShellCubit>(create: (_) => sl<MainShellCubit>()),
-        BlocProvider<HomeCubit>(create: (context) {
-          final home = sl<HomeCubit>();
-          final addresses = context.read<AddressSetupCubit?>();
-          if (addresses != null) {
-            home.setDeliveryOrigin(addresses.state.selectedAddress.storeOrigin);
-          }
-          return home;
-        }),
-        BlocProvider<HomeAdsCubit>(create: (_) => sl<HomeAdsCubit>()..load()),
+        if (prepared != null)
+          BlocProvider<HomeCubit>.value(value: prepared.home)
+        else
+          BlocProvider<HomeCubit>(create: (context) {
+            final home = sl<HomeCubit>();
+            final addresses = context.read<AddressSetupCubit?>();
+            if (addresses != null) {
+              home.setDeliveryOrigin(addresses.state.selectedAddress.storeOrigin);
+            }
+            return home;
+          }),
+        if (prepared != null)
+          BlocProvider<HomeAdsCubit>.value(value: prepared.ads)
+        else
+          BlocProvider<HomeAdsCubit>(create: (_) => sl<HomeAdsCubit>()..load()),
         BlocProvider<CartBookmarksCubit>(create: (_) => CartBookmarksCubit(
             sl<SharedPreferences>(), sl<SecureStorageService>().getUserId)..load()),
-        BlocProvider<CartCubit>(create: (_) => sl<CartCubit>()..load()),
+        if (prepared?.cart case final cart?)
+          BlocProvider<CartCubit>.value(value: cart)
+        else
+          BlocProvider<CartCubit>(create: (_) => sl<CartCubit>()..load()),
         BlocProvider<FavoritesCubit>(
           create: (_) => sl<FavoritesCubit>()..load(),
         ),
       ],
       child: context.read<AddressSetupCubit?>() == null
-          ? const _MainShellView()
+          ? _MainShellView(preparedHome: prepared)
           : BlocListener<AddressSetupCubit, AddressSetupState>(
               listenWhen: (before, after) =>
                   before.selectedAddress.storeOrigin != after.selectedAddress.storeOrigin,
               listener: (context, state) => context.read<HomeCubit>()
                   .setDeliveryOrigin(state.selectedAddress.storeOrigin),
-              child: const _MainShellView(),
+              child: _MainShellView(preparedHome: prepared),
             ),
     );
   }
 }
 
 class _MainShellView extends StatefulWidget {
-  const _MainShellView();
+  const _MainShellView({this.preparedHome});
+
+  final StartupHomeSession? preparedHome;
 
   @override
   State<_MainShellView> createState() => _MainShellViewState();
@@ -185,6 +200,7 @@ class _MainShellViewState extends State<_MainShellView> {
                 _TabNavigator(
                   navigatorKey: _navigatorKeys[MainShellTab.home]!,
                   root: _HomeTabRoot(
+                    preparedHome: widget.preparedHome,
                     onBrowseRestaurants: () =>
                         cubit.selectTab(MainShellTab.restaurants),
                     onOpenFavorites: () =>
@@ -267,10 +283,12 @@ class _MainShellViewState extends State<_MainShellView> {
 /// view: no cubit lookups, no navigation knowledge.
 class _HomeTabRoot extends StatelessWidget {
   const _HomeTabRoot({
+    this.preparedHome,
     required this.onBrowseRestaurants,
     required this.onOpenFavorites,
   });
 
+  final StartupHomeSession? preparedHome;
   final VoidCallback onBrowseRestaurants;
   final VoidCallback onOpenFavorites;
 
@@ -296,6 +314,8 @@ class _HomeTabRoot extends StatelessWidget {
                   onOpenFavorites: onOpenFavorites,
                   favoritesCount: favoritesCount,
                   ads: ads,
+                  alreadyPrepared: preparedHome != null,
+                  preparedOffers: preparedHome?.takeOffers,
                   getOffers: sl.isRegistered<GetStoreOffersUseCase>()
                       ? sl<GetStoreOffersUseCase>() : null,
                   deliveryAddress: address == null

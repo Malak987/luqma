@@ -22,6 +22,27 @@ void main() {
   });
   tearDown(() => folder.delete(recursive: true));
 
+  test('startup hands cached bytes to the widget without another download',
+      () async {
+    await disk.write(uri.toString(), CacheEntry(first, DateTime.now()));
+    var calls = 0;
+    final cache = PublicImageCache(
+        disk: disk,
+        download: (_, __) async {
+          calls++;
+          throw StateError('offline');
+        });
+    final prepared = await cache.prepare(uri);
+    expect(prepared, first);
+    expect(cache.preparedBytes(uri), same(prepared));
+    expect(
+        await cache.watch(uri, const Duration(days: 7)).single, same(prepared));
+    expect(calls, 0);
+    expect(await cache.prepare(changed), isNull);
+    expect(cache.preparedBytes(changed), isNull);
+    expect(calls, 1);
+  });
+
   test('coalesces concurrent downloads and persists by exact image URL',
       () async {
     int calls = 0;
