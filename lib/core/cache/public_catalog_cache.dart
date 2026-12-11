@@ -36,22 +36,24 @@ class PublicCatalogCache {
       }
     }
     final previous = cached;
-    final usable =
-        value != null && previous?.isFresh(const Duration(days: 7)) == true;
-    if (!force && value != null && previous?.isFresh(freshness) == true) {
-      return value;
+    final cachedValue = value;
+    final withinStaleLimit = previous?.isFresh(const Duration(days: 7)) == true;
+    if (!force && cachedValue != null && previous?.isFresh(freshness) == true) {
+      return cachedValue;
     }
     final refresh = _requests.share<T>(force ? 'live:$key' : key, () async {
       try {
         final response =
             await fetch(previous).timeout(const Duration(seconds: 20));
         final now = DateTime.now().toUtc();
-        if (response.statusCode == 304 && previous != null && value != null) {
+        if (response.statusCode == 304 &&
+            previous != null &&
+            cachedValue != null) {
           await _disk.write(
               key,
               CacheEntry(previous.bytes, now,
                   etag: previous.etag, lastModified: previous.lastModified));
-          return value;
+          return cachedValue;
         }
         final parsed = parse(response.data);
         if (response.headers.value('cache-control')?.contains('no-store') ==
@@ -71,14 +73,19 @@ class PublicCatalogCache {
         }
         return parsed;
       } catch (_) {
-        if (!force && usable && value != null) return value;
+        if (!force && withinStaleLimit && cachedValue != null) {
+          return cachedValue;
+        }
         rethrow;
       }
     });
-    if (!force && refreshInBackground && usable) {
+    if (!force &&
+        refreshInBackground &&
+        withinStaleLimit &&
+        cachedValue != null) {
       unawaited(
           refresh.then<void>((_) {}, onError: (Object _, StackTrace __) {}));
-      return value;
+      return cachedValue;
     }
     return refresh;
   }
