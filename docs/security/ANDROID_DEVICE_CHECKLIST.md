@@ -1,0 +1,33 @@
+# Android release APK checklist
+
+Use this on a physical Android device after `docs/recovery/FEDORA_RELEASE_COMMANDS.md` has produced a signed, obfuscated release APK. The Linux suite of 1,435 tests does not check any row here.
+
+Do not mark a row passed because the code exists. Mark it only after the action on the device.
+
+| Check | Do this | Pass only if |
+| --- | --- | --- |
+| Auth | Register or log in with a staging account, then log out. | The session ends on logout. A wrong password does not show a token. |
+| Token persistence | Log in, force-stop the app, open it again. | The session is still valid without typing the password again. Uninstall clears it. |
+| Firebase notifications | Send one staging notification to this install. | It arrives in the foreground and in the background. A production project is not required for this row. |
+| Notification deep link | Tap that notification. | The app opens the intended order or screen, not a blank route. |
+| Maps | Open a restaurant that has a location. | The map renders and the marker matches the restaurant. |
+| Search | Search for a known staging dish in Arabic and in English. | Results match the query. An empty query does not crash. |
+| Restaurants and menus | Open home, a category, a restaurant, and a menu item. | Prices and names match staging. Product details come from the menu list. There is no separate product-details request to invent. |
+| Cart | Add an item, change quantity, leave the app, return. | The line and quantity match what was added. Quantity cannot be driven past the existing limit. |
+| Checkout | Place one cash order with a staging address. | One order is created. The app does not send a client price. Repeating the tap does not create a second order from a retry. |
+| InstaPay | Start the InstaPay path with a staging payment. | The app shows the pending payment and does not mark it paid by itself. |
+| Network failure | Turn the network off during cart and during checkout, then turn it on. | Cart shows a recoverable error. Checkout does not silently retry into a duplicate order. |
+| Restart | Reboot the phone and open the app. | The session and the last staging language are still there. |
+| Arabic | Switch to Arabic. | Layout is RTL. Existing labels, buttons, and the visual identity are unchanged. |
+| English | Switch to English. | Layout is LTR. The same visual identity remains. |
+
+## Do not change while checking
+
+- Application id `com.example.luqma_app`
+- Firebase client configuration
+- Colors, logos, animations, and other visual identity
+- Checkout field names and payment method codes
+
+## What a completed checklist still does not prove
+
+A passed device row is not a backend security test and not a capacity test. Staging load for 1,000 API actions per minute, 1,000 newly started journeys per minute, and 1,000 concurrent customers is still **NOT TESTED**.

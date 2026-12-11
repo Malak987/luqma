@@ -174,6 +174,11 @@ class OrderTranslations {
     }
     if (failure.backendCode == 'review_cart') return reviewCart;
     if (failure.backendCode == 'unknown_store') return unknownStore;
+    if (failure.backendCode == 'rate_limited') {
+      return ar
+          ? 'الطلبات كثيرة الآن. انتظر قليلاً ثم حاول مرة أخرى.'
+          : 'Too many requests. Wait a moment, then try again.';
+    }
     if (failure.backendCode == 'invalid_table') {
       return ar
           ? 'الطاولة لم تعد متاحة لهذا المطعم. حدّث قائمة الطاولات.'

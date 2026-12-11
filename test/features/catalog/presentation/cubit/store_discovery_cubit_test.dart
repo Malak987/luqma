@@ -578,6 +578,21 @@ void main() {
     expect(() => cubit.state.cuisines.items.clear(), throwsUnsupportedError);
     expect(() => cubit.state.stores.items.clear(), throwsUnsupportedError);
   });
+
+  test('automatic search prefetch stops after the requested page budget', () async {
+    repository.onStores = (query) async => storePage(
+          items: [store()],
+          number: query.pageNumber,
+          pages: 9,
+          next: true,
+        );
+    await cubit.load();
+    final before = repository.queries.length;
+    cubit.setSearchQuery('kitchen');
+    await cubit.searchRemainingPages(maxPages: 2);
+    expect(repository.queries.length - before, 2);
+    expect(repository.queries.last.pageNumber, 3);
+  });
 }
 
 

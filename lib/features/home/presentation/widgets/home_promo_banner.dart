@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/utils/untrusted_resource.dart';
+
 import '../../../../core/constants/app_assets.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -384,10 +386,8 @@ class _AdCarouselState extends State<_AdCarousel> {
       custom(ad);
       return;
     }
-    final uri = Uri.tryParse(ad.targetUrl?.trim() ?? '');
-    if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https')) {
-      return;
-    }
+    final uri = UntrustedResource.httpsLaunchUri(ad.targetUrl);
+    if (uri == null) return;
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 

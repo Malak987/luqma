@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/network/api_constants.dart';
 import '../../../../core/network/dio_client.dart';
+import '../../../../core/network/inflight_request_gate.dart';
 import '../models/main_category_model.dart';
 import '../models/main_category_response_envelope_model.dart';
 
@@ -11,12 +12,15 @@ abstract interface class MainCategoryRemoteDataSource {
 }
 
 class MainCategoryRemoteDataSourceImpl implements MainCategoryRemoteDataSource {
-  const MainCategoryRemoteDataSourceImpl(this._dioClient);
+  MainCategoryRemoteDataSourceImpl(this._dioClient, {InFlightRequestGate? reads})
+      : _reads = reads ?? publicCatalogReads;
 
   final DioClient _dioClient;
+  final InFlightRequestGate _reads;
 
   @override
-  Future<List<MainCategoryModel>> getAllMainCategories() async {
+  Future<List<MainCategoryModel>> getAllMainCategories() {
+    return _reads.share(ApiConstants.getAllMainCategories, () async {
     try {
       final response = await _dioClient.dio.get<Object?>(
         ApiConstants.getAllMainCategories,
@@ -49,6 +53,7 @@ class MainCategoryRemoteDataSourceImpl implements MainCategoryRemoteDataSource {
         message: 'Invalid MainCategory GetAll response',
       );
     }
+    });
   }
 
   RemoteException _mapDioException(DioException error) {

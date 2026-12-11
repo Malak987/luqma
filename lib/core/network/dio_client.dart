@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:luqma_app/core/network/api_constants.dart';
+import 'package:luqma_app/core/network/api_url_policy.dart';
+import 'package:luqma_app/core/network/https_only_interceptor.dart';
 import 'package:luqma_app/core/network/retry_interceptor.dart';
 import 'package:luqma_app/core/storage/secure_storage_service.dart';
 
@@ -16,12 +18,17 @@ class DioClient {
                 connectTimeout: const Duration(seconds: 15),
                 receiveTimeout: const Duration(seconds: 45),
                 sendTimeout: const Duration(seconds: 20),
+                // Sampled customer routes answered without a redirect. Do not
+                // follow one: a redirect could carry the bearer token off-host.
+                followRedirects: false,
+                maxRedirects: 0,
                 headers: const {
                   'Accept': 'application/json',
                   'Content-Type': 'application/json',
                 },
               ),
             ) {
+    ApiUrlPolicy.enforceHttpsBaseUrl(ApiConstants.baseUrl);
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: _onRequest,
@@ -32,6 +39,9 @@ class DioClient {
     // Only for the real client: an injected Dio (tests, fakes) keeps exactly
     // the behaviour its caller configured.
     if (dio == null) {
+      _dio.interceptors.add(
+        HttpsOnlyInterceptor(ApiUrlPolicy.hostOf(ApiConstants.baseUrl)),
+      );
       _dio.interceptors.add(RetryInterceptor(dio: _dio));
     }
   }

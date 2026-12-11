@@ -11,6 +11,7 @@ import '../notifications/notification_tap_router.dart';
 import '../notifications/notification_destination_resolver.dart';
 import '../notifications/push_notifications_service.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -168,6 +169,13 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
           resetOnError: false,
           migrateOnAlgorithmChange: true,
           migrateWithBackup: false,
+        ),
+        // Available after the first unlock, including while the screen is
+        // locked, so a background notification sync can read the session.
+        // Not synchronized to other devices.
+        iOptions: IOSOptions(
+          accessibility: KeychainAccessibility.first_unlock_this_device,
+          synchronizable: false,
         ),
       ),
     );
@@ -413,6 +421,12 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
               sl<PasswordResetCubit>().clearCachedEmail();
             }
             await sl<AddressSnapshotCache>().clear();
+            // Menu and order photos are not credentials, but they are still
+            // the previous customer's session. Drop the in-memory image cache.
+            try {
+              PaintingBinding.instance.imageCache.clear();
+              PaintingBinding.instance.imageCache.clearLiveImages();
+            } catch (_) {}
           },
         );
         client.onSessionRejected(session.logout);
@@ -749,11 +763,13 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
   if (!sl.isRegistered<GetStoresUseCase>()) {
     const routesUrl = String.fromEnvironment('LUQMA_ROUTES_URL');
     if (routesUrl.isNotEmpty && !sl.isRegistered<GoogleStoreRouteDistance>()) {
-      sl.registerLazySingleton(() => GoogleStoreRouteDistance(
+          sl.registerLazySingleton(() => GoogleStoreRouteDistance(
             Dio(BaseOptions(
               connectTimeout: const Duration(seconds: 8),
               receiveTimeout: const Duration(seconds: 20),
               sendTimeout: const Duration(seconds: 8),
+              followRedirects: false,
+              maxRedirects: 0,
             )),
             endpoint: routesUrl,
             getToken: sl<SecureStorageService>().getToken,

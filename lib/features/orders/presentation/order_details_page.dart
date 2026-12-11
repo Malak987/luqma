@@ -6,6 +6,7 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 import '../../../core/map/maplibre_config.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/network/api_constants.dart';
+import '../../../core/utils/untrusted_resource.dart';
 import '../../../core/widgets/app_network_image.dart';
 import '../../../core/widgets/brand_header_surface.dart';
 import '../../cart/domain/entities/cart.dart';
@@ -721,9 +722,10 @@ class _OrderPhoto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final parsed = Uri.tryParse(url ?? '');
-    final resolved = parsed == null || parsed.path.isEmpty
-        ? null : Uri.parse(ApiConstants.baseUrl).resolveUri(parsed).toString();
+    final resolved = UntrustedResource.imageUrl(
+      url,
+      apiBase: Uri.parse(ApiConstants.baseUrl),
+    );
     return ClipRRect(
     borderRadius: BorderRadius.circular(12),
     child: SizedBox.square(dimension: 48, child: AppNetworkImage(
@@ -759,7 +761,11 @@ class _DriverCard extends StatelessWidget {
         tooltip: ar ? 'الاتصال بالمندوب' : 'Call driver',
         onPressed: () async {
           var opened = false;
-          try { opened = await launchUrl(Uri(scheme: 'tel', path: phone)); } catch (_) {}
+          final tel = UntrustedResource.dialUri(phone);
+          try {
+            opened = tel != null &&
+                await launchUrl(tel, mode: LaunchMode.externalApplication);
+          } catch (_) {}
           if (!opened && context.mounted) ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(content: Text(ar ? 'تعذّر فتح الاتصال' : 'Could not open the dialer')));
         },

@@ -45,7 +45,8 @@ class _DiscoverySearchBarState extends State<DiscoverySearchBar> {
     if (query.isEmpty) return;
     _debounce = Timer(const Duration(milliseconds: 400), () {
       if (!mounted) return;
-      context.read<StoreDiscoveryCubit>().searchRemainingPages();
+      // Two pages while typing. Submitting the field still walks the rest.
+      context.read<StoreDiscoveryCubit>().searchRemainingPages(maxPages: 2);
     });
   }
 

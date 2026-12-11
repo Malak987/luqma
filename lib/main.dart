@@ -17,6 +17,11 @@ import 'features/onboarding/presentation/cubit/onboarding_cubit.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Debug builds keep diagnostics. Profile and release do not, including
+  // plugin logs that call debugPrint directly.
+  if (!kDebugMode) {
+    debugPrint = (String? message, {int? wrapWidth}) {};
+  }
 
   await configureDependencies();
 

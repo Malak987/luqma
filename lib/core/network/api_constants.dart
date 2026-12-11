@@ -47,10 +47,10 @@ abstract final class ApiConstants {
   static const String getFavoritesCount = '$favorite/GetCount';
 
   static String removeFromFavorites(String menuItemId) =>
-      '$favorite/Remove/$menuItemId';
+      '$favorite/Remove/${Uri.encodeComponent(menuItemId)}';
 
   static String isFavorite(String menuItemId) =>
-      '$favorite/IsFavorite/$menuItemId';
+      '$favorite/IsFavorite/${Uri.encodeComponent(menuItemId)}';
 
   // Authentication
   static const String register = '$account/Register';
@@ -73,19 +73,4 @@ abstract final class ApiConstants {
   // Profile
   static const String getProfile = '$account/GetProfile';
   static const String updateProfile = '$account/UpdateProfile';
-
-  // Admin
-  static const String getAllUsers = '$account/GetAllUsers';
-
-  static String getUserById(String id) {
-    return '$account/GetUserById/$id';
-  }
-
-  static String archiveUser(String id) {
-    return '$account/ArchiveUser/$id';
-  }
-
-  static String unarchiveUser(String id) {
-    return '$account/UnarchiveUser/$id';
-  }
 }

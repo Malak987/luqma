@@ -27,7 +27,10 @@ void main() {
       'ftp://example.test/a.png',
       'https:///missing.png',
       'https://example.test/bad image.png',
-      'https://[bad'
+      'https://[bad',
+      'http://example.test/cleartext.png',
+      'https://user:secret@example.test/a.png',
+      'https://example.test:8443/a.png',
     ]) {
       await pumpImage(tester, url);
       expect(find.byKey(const Key('image_fallback')), findsOneWidget);

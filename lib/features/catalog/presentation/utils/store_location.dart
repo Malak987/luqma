@@ -60,5 +60,11 @@ abstract final class StoreLocation {
 
 /// Opens the generated URL outside the app. A false result is intentionally
 /// returned to the card so it can provide localized, non-crashing feedback.
-Future<bool> launchStoreLocation(Uri uri) =>
-    launchUrl(uri, mode: LaunchMode.externalApplication);
+Future<bool> launchStoreLocation(Uri uri) {
+  if (uri.scheme != 'https' ||
+      uri.host != 'www.google.com' ||
+      uri.userInfo.isNotEmpty) {
+    return Future<bool>.value(false);
+  }
+  return launchUrl(uri, mode: LaunchMode.externalApplication);
+}

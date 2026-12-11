@@ -1,0 +1,6 @@
+# Copy to android/key.properties and fill in locally. Never commit the copy.
+# storeFile is resolved from android/app/.
+storePassword=
+keyPassword=
+keyAlias=upload
+storeFile=../upload-keystore.jks

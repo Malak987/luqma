@@ -54,4 +54,39 @@ void main() {
     expect(cubit.state.order, _preparing);
     expect(cubit.state.refreshCount, 0);
   });
+
+  test('does not reread the whole history after the order is located', () async {
+    final orders = _PagedOrders();
+    final cubit = OrderTrackingCubit(
+      () => GetMyOrdersUseCase(orders),
+      const CustomerOrder(id: 'tracked', status: 2, items: []),
+    );
+    addTearDown(cubit.close);
+
+    expect(await cubit.refresh(), isFalse);
+    expect(orders.pages, [1, 2, 3]);
+    orders.placeOnPage = 4;
+    expect(await cubit.refresh(), isTrue);
+    expect(orders.pages, [1, 2, 3, 4]);
+    orders.pages.clear();
+    orders.placeOnPage = 5;
+    expect(await cubit.refresh(), isTrue);
+    expect(orders.pages, [4, 5]);
+  });
+}
+
+class _PagedOrders extends Fake implements OrderRepository {
+  final pages = <int>[];
+  int? placeOnPage;
+
+  @override
+  Future<OrdersPage> myOrders({required int pageNumber, int? status}) async {
+    pages.add(pageNumber);
+    final found = placeOnPage == pageNumber;
+    return OrdersPage(
+      found ? const [CustomerOrder(id: 'tracked', status: 3, items: [])] : const [],
+      pageNumber,
+      pageNumber < 8,
+    );
+  }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/localization/app_localizations.dart';
+import '../../../../core/utils/diagnostic_log.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../location/domain/entities/location_coordinates.dart';
@@ -125,11 +126,12 @@ class AddressSetupPage extends StatelessWidget {
         // Refresh through existing repository/use case; gate reacts to new state.
         context.read<AddressSetupCubit>().load();
       }
-    } catch (error, stack) {
+    } catch (error) {
       if (!context.mounted) return;
-      // Log diagnostic for developers, show localized friendly message to user.
-      // ignore: avoid_print
-      debugPrint('[AddressSetup] navigation failed: $error\n$stack');
+      // Diagnostic for debug builds only. The user sees the localized message.
+      logDiagnostic(
+        () => '[AddressSetup] navigation failed: ${error.runtimeType}',
+      );
       final l10n = AppLocalizations.of(context);
       final friendly = l10n.address.navigationFailed;
       ScaffoldMessenger.of(context)

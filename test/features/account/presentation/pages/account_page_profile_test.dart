@@ -310,6 +310,9 @@ void main() {
         AppLocalizations(locale).account.overview,
       );
       await tester.ensureVisible(overview);
+      // Duration.zero scroll does not layout until the next frame. Tapping
+      // immediately misses a tile that started below a short surface.
+      await _settle(tester);
       await tester.tap(overview);
       await _settle(tester);
 
@@ -325,6 +328,7 @@ Future<void> _openOverview(WidgetTester tester) async {
     AppLocalizations(const Locale('en')).account.overview,
   );
   await tester.ensureVisible(overview);
+  await _settle(tester);
   await tester.tap(overview);
   await _settle(tester);
 }

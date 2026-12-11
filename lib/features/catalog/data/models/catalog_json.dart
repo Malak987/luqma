@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import '../../../../core/utils/diagnostic_log.dart';
 
 import '../../domain/queries/catalog_identifiers.dart';
 
@@ -74,8 +74,8 @@ List<T> catalogLenientList<T>(
   for (var i = 0; i < raw.length; i++) {
     try {
       result.add(parse(raw[i]));
-    } on FormatException catch (e) {
-      debugPrint('[catalog] skipped malformed $label #$i: ${e.message}');
+    } on FormatException {
+      logDiagnostic(() => '[catalog] skipped malformed $label #$i');
     }
   }
   return List<T>.unmodifiable(result);

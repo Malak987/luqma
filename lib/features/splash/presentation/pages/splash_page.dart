@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:lottie/lottie.dart';
 
 import '../../../../core/constants/app_assets.dart';
+import '../../../../core/utils/diagnostic_log.dart';
 import '../../../../core/services/app_readiness_service.dart';
 import '../../../../core/theme/app_colors.dart';
 
@@ -89,8 +90,8 @@ class _SplashPageState extends State<SplashPage>
         _isAppReady = true;
         _checkAndTransition();
       }
-    } catch (e, stackTrace) {
-      debugPrint('SplashPage readiness error: $e\n$stackTrace');
+    } catch (e) {
+      logDiagnostic(() => 'SplashPage readiness error: ${e.runtimeType}');
       if (mounted && requestId == _readinessRequestId) {
         setState(() {
           _hasCriticalError = true;

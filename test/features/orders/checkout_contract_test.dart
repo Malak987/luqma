@@ -130,6 +130,23 @@ void main() {
       expect(checkout.state.checkHistory, isFalse);
       expect(orders.calls, isEmpty);
     });
+    test('empty cart and a rate limit are not submitted twice', () async {
+      await checkout.submit(basket, cart(items: const []), CheckoutMethod.pickup);
+      expect(orders.calls, isEmpty);
+      expect(checkout.state.order, isNull);
+      orders.respond = () async => throw const FailureException(
+            Failure(FailureCode.network, backendCode: 'rate_limited'),
+          );
+      await pickup();
+      expect(checkout.state.checkHistory, isTrue);
+      expect(checkout.state.failure?.backendCode, 'rate_limited');
+      expect(
+        OrderTranslations(const Locale('en')).failure(checkout.state.failure!),
+        'Too many requests. Wait a moment, then try again.',
+      );
+      await pickup();
+      expect(orders.calls, hasLength(1));
+    });
     test('network failure before sending stays retryable', () async {
       cartRepository.error = _network;
       await pickup();

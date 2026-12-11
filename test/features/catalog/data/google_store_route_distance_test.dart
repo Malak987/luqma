@@ -15,6 +15,8 @@ void main() {
     };
     dio.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
       payloads.add(options.data);
+      expect(options.followRedirects, isFalse);
+      expect(options.maxRedirects, 0);
       handler.resolve(Response<Object?>(requestOptions: options, data: response));
     }));
     final routes = GoogleStoreRouteDistance(dio,

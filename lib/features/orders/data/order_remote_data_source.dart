@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import '../../../core/error/failures.dart';
 import '../../../core/network/api_constants.dart';
 import '../../../core/network/dio_client.dart';
+import '../../../core/network/retry_after.dart';
 import '../../../core/network/retry_interceptor.dart';
 import '../domain/customer_order.dart';
 import 'order_mapper.dart';
@@ -86,6 +87,15 @@ class OrderRemoteDataSource {
       }
       if (status == 400 || status == 409 || status == 422) {
         throw _rejection(error.response?.data);
+      }
+      if (status == 429) {
+        throw FailureException(Failure(
+          FailureCode.network,
+          backendCode: 'rate_limited',
+          retryAfter: retryAfterDelay(
+            error.response?.headers.value('retry-after'),
+          ),
+        ));
       }
       throw const FailureException(Failure(FailureCode.network));
     } on FormatException {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/localization/app_localizations.dart';
+import '../../../../core/utils/untrusted_resource.dart';
 import '../../../../core/widgets/app_network_image.dart';
 import '../../domain/entities/store.dart';
 import '../utils/store_location.dart';
@@ -12,6 +13,19 @@ class StoreInfoPage extends StatelessWidget {
   final Store store;
 
   Future<void> _open(BuildContext context, Uri uri, String failureMessage) async {
+    final allowed = uri.scheme == 'tel'
+        ? UntrustedResource.dialUri(uri.path) != null
+        : uri.scheme == 'https' &&
+            uri.host == 'www.google.com' &&
+            uri.userInfo.isEmpty;
+    if (!allowed) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(failureMessage),
+        ));
+      }
+      return;
+    }
     try {
       if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
     } catch (_) {
@@ -52,7 +66,16 @@ class StoreInfoPage extends StatelessWidget {
       if (store.deliveryFee case final fee? when fee >= 0)
         (Icons.delivery_dining, l.cart.deliveryShipping, copy.deliveryFee(fee), null),
       if (phone != null && phone.isNotEmpty)
-        (Icons.call_outlined, copy.phone, phone, () => _open(context, Uri(scheme: 'tel', path: phone), copy.phoneOpenFailed)),
+        (Icons.call_outlined, copy.phone, phone, () {
+          final tel = UntrustedResource.dialUri(phone);
+          if (tel == null) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(copy.phoneOpenFailed)),
+            );
+            return;
+          }
+          _open(context, tel, copy.phoneOpenFailed);
+        }),
     ];
     return Scaffold(appBar: AppBar(title: Text(arabic ? 'معلومات المتجر' : 'Store information')),
       body: SafeArea(child: RefreshIndicator(

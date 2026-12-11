@@ -81,7 +81,9 @@ class GoogleStoreRouteDistance implements StoreRouteTiming {
         'stores': batch.map(_coordinates).toList(growable: false),
       },
       options: Options(
+        // Set before Dio opens the socket. A 3xx must not carry the bearer.
         followRedirects: false,
+        maxRedirects: 0,
         headers: {'Authorization': 'Bearer $token'},
       ),
     );

@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../../../../core/error/failures.dart';
 import '../../../../core/network/api_constants.dart';
+import '../../../../core/network/retry_after.dart';
 import '../../../../core/network/dio_client.dart';
 import '../models/cart_count_model.dart';
 import '../models/cart_line_model.dart';
@@ -179,11 +180,17 @@ class CartRemoteDataSourceImpl implements CartRemoteDataSource {
           message: 'Cart network request failed',
         );
       case DioExceptionType.badResponse:
+        final status = error.response?.statusCode;
         return RemoteException(
-          code: _failureCodeForStatus(error.response?.statusCode),
+          code: _failureCodeForStatus(status),
           message:
               _responseMessage(error.response?.data) ?? 'Cart request failed',
-          backendCode: _responseErrorCode(error.response?.data),
+          backendCode: status == 429
+              ? 'rate_limited'
+              : _responseErrorCode(error.response?.data),
+          retryAfter: status == 429
+              ? retryAfterDelay(error.response?.headers.value('retry-after'))
+              : null,
         );
       case DioExceptionType.cancel:
       case DioExceptionType.unknown:

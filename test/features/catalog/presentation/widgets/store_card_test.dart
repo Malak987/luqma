@@ -206,4 +206,20 @@ void main() {
     expect(find.text('We could not open this restaurant location.'),
         findsOneWidget);
   });
+
+  testWidgets('long Arabic and English names stay on the card without overflow',
+      (tester) async {
+    final store = Store(
+      id: completeStore.id,
+      nameAr: 'مطعم ${'النيل ' * 40}',
+      nameEn: 'Nile Kitchen ${'and more ' * 40}',
+      mainCategoryId: completeStore.mainCategoryId,
+      isActive: true,
+      descriptionAr: 'وصف ${'طويل ' * 80}',
+      descriptionEn: 'Description ${'long ' * 80}',
+    );
+    await pumpCard(tester, store);
+    await pumpCard(tester, store, locale: const Locale('ar'));
+    expect(tester.takeException(), isNull);
+  });
 }

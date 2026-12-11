@@ -19,9 +19,13 @@ class AppNetworkImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final value = url?.trim() ?? '';
     final uri = Uri.tryParse(value);
+    // Cleartext and credentialed URLs are not loaded. Android already blocks
+    // cleartext; this also covers other platforms and userinfo tricks.
     if (uri == null ||
-        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.scheme != 'https' ||
         uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        (uri.hasPort && uri.port != 443) ||
         _imageWhitespace.hasMatch(value)) return placeholder;
     return Image.network(
       value,

@@ -221,6 +221,7 @@ class MyOrdersCubit extends Cubit<MyOrdersState> {
   final GetMyOrdersUseCase _getOrders;
   int _generation = 0;
   bool _refreshing = false;
+  int _silentCursor = 2;
 
   Future<void> reload(int? status) {
     _generation++;
@@ -234,28 +235,44 @@ class MyOrdersCubit extends Cubit<MyOrdersState> {
     final generation = _generation;
     _refreshing = true;
     try {
-      final items = <String, CustomerOrder>{};
-      var hasNext = true;
-      var pageNumber = 0;
-      while (hasNext && pageNumber < current.page) {
-        final page = await _getOrders(++pageNumber, current.status);
-        if (isClosed || generation != _generation || !identical(state, current))
-          return;
-        for (final order in page.items) {
-          items[order.id] = order;
-        }
-        hasNext = page.hasNextPage;
+      // Page 1 carries new orders and the statuses customers watch. One older
+      // loaded page is refreshed per tick so a long history is not reread
+      // in full every 10 seconds.
+      final pages = <int>[1];
+      if (current.page > 1) {
+        final older = _silentCursor.clamp(2, current.page);
+        pages.add(older);
+        _silentCursor = older >= current.page ? 2 : older + 1;
       }
-      final refreshed = items.values.toList(growable: false);
-      if (current.page == pageNumber &&
-          current.hasNext == hasNext &&
-          current.failure == null &&
-          listEquals(current.items, refreshed)) return;
+      final updates = <String, CustomerOrder>{};
+      OrdersPage? first;
+      for (final pageNumber in pages) {
+        final page = await _getOrders(pageNumber, current.status);
+        if (isClosed || generation != _generation || !identical(state, current)) {
+          return;
+        }
+        if (pageNumber == 1) first = page;
+        for (final order in page.items) {
+          updates[order.id] = order;
+        }
+      }
+      final merged = <CustomerOrder>[];
+      final seen = <String>{};
+      for (final order in first?.items ?? const <CustomerOrder>[]) {
+        if (current.items.every((item) => item.id != order.id) &&
+            seen.add(order.id)) {
+          merged.add(order);
+        }
+      }
+      for (final order in current.items) {
+        if (seen.add(order.id)) merged.add(updates[order.id] ?? order);
+      }
+      if (listEquals(current.items, merged)) return;
       emit(MyOrdersState(
-          items: List.unmodifiable(refreshed),
+          items: List.unmodifiable(merged),
           status: current.status,
-          page: pageNumber,
-          hasNext: hasNext));
+          page: current.page,
+          hasNext: current.hasNext));
     } catch (_) {
       // Keep the existing list on a transient background refresh failure.
     } finally {

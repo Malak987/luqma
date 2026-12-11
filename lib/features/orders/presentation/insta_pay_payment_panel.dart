@@ -113,7 +113,10 @@ class _InstaPayPaymentPanelState extends State<InstaPayPaymentPanel> {
   }
 
   static bool _isTrusted(Uri uri) =>
-      uri.scheme == 'https' && uri.host.toLowerCase() == 'ipn.eg';
+      uri.scheme == 'https' &&
+      uri.host.toLowerCase() == 'ipn.eg' &&
+      uri.userInfo.isEmpty &&
+      (!uri.hasPort || uri.port == 443);
 
   bool get _isCurrent => ModalRoute.of(context)?.isCurrent != false;
 

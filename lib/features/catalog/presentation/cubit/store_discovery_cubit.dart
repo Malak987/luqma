@@ -138,9 +138,12 @@ class StoreDiscoveryCubit extends Cubit<StoreDiscoveryState> {
     await _reloadStores(stateOverride: clearedState);
   }
 
-  /// Explicit search walks the existing paginated API; typing only filters
-  /// the pages already on screen. Stop when the customer changes scope.
-  Future<void> searchRemainingPages() => _loadRemainingPages();
+  /// Explicit search walks the existing paginated API. Typing filters the
+  /// pages already on screen and may prefetch a few more. Stop when the
+  /// customer changes scope. [maxPages] bounds an automatic prefetch so a
+  /// keystroke cannot walk a 10,000-store catalog.
+  Future<void> searchRemainingPages({int? maxPages}) =>
+      _loadRemainingPages(maxPages: maxPages);
 
   /// Largest published price on the loaded pages. Opening the budget picker
   /// never fetches the remaining listing or waits on menu requests.
@@ -154,11 +157,13 @@ class StoreDiscoveryCubit extends Cubit<StoreDiscoveryState> {
     return ceiling;
   }
 
-  Future<void> _loadRemainingPages() async {
+  Future<void> _loadRemainingPages({int? maxPages}) async {
     final generation = _generation;
     final query = state.searchQuery;
     if (query.isEmpty) return;
+    var loaded = 0;
     while (!isClosed && generation == _generation && query == state.searchQuery) {
+      if (maxPages != null && loaded >= maxPages) return;
       final listing = state.stores;
       if (listing.status == CatalogStatus.loading || listing.isLoadingMore) {
         await stream.firstWhere((next) => next.stores != listing ||
@@ -168,6 +173,7 @@ class StoreDiscoveryCubit extends Cubit<StoreDiscoveryState> {
       if (listing.status != CatalogStatus.success || !listing.hasNextPage ||
           listing.nextPageFailure != null || listing.pageNumber == null) return;
       await loadNextPage();
+      loaded++;
       if (listing.pageNumber == state.stores.pageNumber) return;
     }
   }

@@ -46,7 +46,9 @@ class CartRepositoryImpl implements CartRepository {
       return await action();
     } on RemoteException catch (error) {
       throw FailureException(Failure(error.code,
-          debugMessage: error.message, backendCode: error.backendCode));
+          debugMessage: error.message,
+          backendCode: error.backendCode,
+          retryAfter: error.retryAfter));
     } on FailureException {
       rethrow;
     } catch (_) {

@@ -1,9 +1,11 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
+
+import '../../../../core/utils/diagnostic_log.dart';
 
 import '../../../../core/error/failures.dart';
 import '../../../../core/network/api_constants.dart';
 import '../../../../core/network/dio_client.dart';
+import '../../../../core/network/inflight_request_gate.dart';
 import '../../domain/queries/menu_item_query.dart';
 import '../models/menu_category_model.dart';
 import '../models/menu_category_response_model.dart';
@@ -15,8 +17,10 @@ abstract interface class StoreMenuRemoteDataSource {
 }
 
 class StoreMenuRemoteDataSourceImpl implements StoreMenuRemoteDataSource {
-  const StoreMenuRemoteDataSourceImpl(this._client);
+  StoreMenuRemoteDataSourceImpl(this._client, {InFlightRequestGate? reads})
+      : _reads = reads ?? publicCatalogReads;
   final DioClient _client;
+  final InFlightRequestGate _reads;
 
   @override
   Future<List<MenuCategoryModel>> getActiveCategories(String storeId) => _get(
@@ -46,24 +50,28 @@ class StoreMenuRemoteDataSourceImpl implements StoreMenuRemoteDataSource {
   }
 
   Future<T> _get<T>(
-      String path, Map<String, Object> query, T Function(Object?) parse) async {
+      String path, Map<String, Object> query, T Function(Object?) parse) {
+    return _reads.share(catalogReadKey(path, query), () async {
     try {
       // Public browsing: no auth extra, token read, manual bearer or signout.
       final response =
           await _client.dio.get<Object?>(path, queryParameters: query);
       return parse(response.data);
     } on DioException catch (error) {
-      debugPrint('[catalog] GET $path -> ${error.type} '
-          'status=${error.response?.statusCode}');
+      logDiagnostic(
+        () => '[catalog] GET $path -> ${error.type} '
+            'status=${error.response?.statusCode}',
+      );
       throw _mapError(error);
     } on RemoteException {
       rethrow;
     } on FormatException catch (error) {
-      debugPrint('[catalog] parse error on $path: ${error.message}');
+      logDiagnostic(() => '[catalog] parse error on $path');
       throw RemoteException(
           code: FailureCode.unknown,
           message: 'Invalid menu response: ${error.message}');
     }
+    });
   }
 
   RemoteException _mapError(DioException error) {
