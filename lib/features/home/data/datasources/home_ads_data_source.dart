@@ -1,4 +1,6 @@
+import '../../../../core/cache/public_catalog_cache.dart';
 import '../../../../core/network/dio_client.dart';
+import '../../../../core/network/inflight_request_gate.dart';
 import '../../domain/entities/home_ad_banner.dart';
 
 /// Transport-level source of promotional banners.
@@ -21,16 +23,29 @@ final class NoAdsDataSource implements HomeAdsDataSource {
 
 /// Reads the advertisement collection using the shared API client.
 final class AdvertisementDataSource implements HomeAdsDataSource {
-  const AdvertisementDataSource(this._client);
+  const AdvertisementDataSource(this._client, {PublicCatalogCache? cache})
+      : _cache = cache;
   final DioClient _client;
+  final PublicCatalogCache? _cache;
 
   @override
   Future<List<HomeAdBanner>> fetchActiveAds() async {
-    final response = await _client.dio.get<Object?>(
-      '/api/Advertisement/GetAll',
-      queryParameters: const {'pageNumber': 1, 'pageSize': 20},
-    );
-    final body = response.data;
+    const path = '/api/Advertisement/GetAll';
+    const query = <String, Object>{'pageNumber': 1, 'pageSize': 20};
+    final cache = _cache;
+    if (cache != null) {
+      return cache.read(
+        key: catalogReadKey(path, query),
+        freshness: const Duration(minutes: 1),
+        parse: _parse,
+        fetch: (cached) => _client.dio.get<Object?>(path,
+            queryParameters: query, options: PublicCatalogCache.validators(cached)),
+      );
+    }
+    return _parse((await _client.dio.get<Object?>(path, queryParameters: query)).data);
+  }
+
+  List<HomeAdBanner> _parse(Object? body) {
     if (body is! Map || body['isSucceeded'] == false) {
       throw const FormatException('Invalid advertisement response');
     }

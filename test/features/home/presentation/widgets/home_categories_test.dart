@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:luqma_app/core/constants/app_assets.dart';
+import 'package:luqma_app/core/widgets/app_network_image.dart';
 import 'package:luqma_app/core/localization/app_localizations.dart';
 import 'package:luqma_app/core/theme/app_colors.dart';
 import 'package:luqma_app/core/theme/app_theme.dart';
@@ -135,7 +134,6 @@ void main() {
       '',
       '   ',
       'not a URL',
-      '/icons/category.png',
       'ftp://example.test/category.png',
       'javascript:alert(1)',
       'https:///category.png',
@@ -161,7 +159,7 @@ void main() {
   });
 
   testWidgets(
-      'maps supported Arabic and English category names to bundled assets',
+      'uses the same neutral placeholder for known and newly created categories',
       (tester) async {
     const categories = <HomeCategory>[
       HomeCategory(
@@ -206,20 +204,11 @@ void main() {
       ),
     ];
 
-    const assets = <String>[
-      AppAssets.categoryPharmacy,
-      AppAssets.categoryDrinks,
-      'assets/category_icons/vegetables.svg',
-      AppAssets.categoryDesserts,
-      AppAssets.categoryFastFood,
-    ];
-    for (final (index, category) in categories.indexed) {
+
+    for (final category in categories) {
       await pumpCategories(tester, HomeCategories(categories: [category]));
-      final asset = assets[index];
-      expect(find.byKey(ValueKey<String>(asset)), findsOneWidget);
-      expect(asset.endsWith('.svg') ? find.byType(SvgPicture) : find.byType(Image),
-          findsOneWidget);
-      expect(find.byIcon(Icons.restaurant_menu_rounded), findsNothing);
+      expect(find.byIcon(Icons.restaurant_menu_rounded), findsOneWidget);
+      expect(find.byType(Image), findsNothing);
       expect(tester.takeException(), isNull);
     }
   });
@@ -233,16 +222,16 @@ void main() {
           homeCategory(
             nameAr: 'مقبلات',
             nameEn: 'Starters',
-            iconUrl: 'https://luqma-api.runasp.net/icons/categories/restaurants.png',
+            iconUrl: '/icons/categories/restaurants.png',
           ),
         ],
       ),
     );
 
-    final image = tester.widget<Image>(find.byType(Image).first);
-    expect(image.image, isA<NetworkImage>());
+    final image = tester.widget<AppNetworkImage>(find.byType(AppNetworkImage));
+    expect(image.allowRelative, isTrue);
+    expect(image.url, '/icons/categories/restaurants.png');
     expect(image.fit, BoxFit.contain);
-    expect(image.excludeFromSemantics, isTrue);
     expect(tester.takeException(), isNull);
   });
 
@@ -262,10 +251,10 @@ void main() {
       ),
     );
 
-    final image = tester.widget<Image>(find.byType(Image).first);
-    expect(image.image, isA<NetworkImage>());
+    final image = tester.widget<AppNetworkImage>(find.byType(AppNetworkImage));
+    expect(image.allowRelative, isTrue);
     expect(
-      (image.image as NetworkImage).url,
+      image.url,
       'https://luqma-api.runasp.net/icons/categories/restaurants.png',
     );
     expect(image.fit, BoxFit.contain);
@@ -297,9 +286,7 @@ void main() {
       expect(tile.color, colors.iconSurface);
       expect(tile.borderRadius, BorderRadius.circular(24));
 
-      // Dark mode tints the fixed-palette line art so it keeps its contrast.
-      expect(find.byType(ColorFiltered),
-          theme.brightness == Brightness.dark ? findsOneWidget : findsNothing);
+      expect(find.byIcon(Icons.restaurant_menu_rounded), findsOneWidget);
       expect(tester.takeException(), isNull);
     }
   });

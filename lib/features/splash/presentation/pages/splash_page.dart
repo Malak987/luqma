@@ -49,9 +49,6 @@ class _SplashPageState extends State<SplashPage>
     super.initState();
     _controller = AnimationController(vsync: this);
 
-    // Safety timeout to flag stuck initialization without bypassing readiness
-    _safetyTimeoutTimer = Timer(widget.safetyTimeout, _onSafetyTimeout);
-
     // Start background app readiness task
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -62,6 +59,7 @@ class _SplashPageState extends State<SplashPage>
 
   void _onSafetyTimeout() {
     if (mounted && !_isAppReady && !_hasTransitioned) {
+      _readinessRequestId++;
       setState(() {
         _hasCriticalError = true;
         _errorMessage = 'استغرق تحضير التطبيق وقتًا أطول من المتوقع.';
@@ -73,6 +71,8 @@ class _SplashPageState extends State<SplashPage>
     if (_hasTransitioned) return;
 
     final requestId = ++_readinessRequestId;
+    _safetyTimeoutTimer?.cancel();
+    _safetyTimeoutTimer = Timer(widget.safetyTimeout, _onSafetyTimeout);
 
     setState(() {
       _hasCriticalError = false;
@@ -87,12 +87,14 @@ class _SplashPageState extends State<SplashPage>
       }
 
       if (mounted && requestId == _readinessRequestId) {
+        _safetyTimeoutTimer?.cancel();
         _isAppReady = true;
         _checkAndTransition();
       }
     } catch (e) {
       logDiagnostic(() => 'SplashPage readiness error: ${e.runtimeType}');
       if (mounted && requestId == _readinessRequestId) {
+        _safetyTimeoutTimer?.cancel();
         setState(() {
           _hasCriticalError = true;
           _errorMessage = 'تعذر تحضير بيانات التطبيق الرئيسية.';

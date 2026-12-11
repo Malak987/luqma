@@ -22,13 +22,14 @@ class MyOrdersPage extends StatefulWidget {
   State<MyOrdersPage> createState() => _MyOrdersPageState();
 }
 
-class _MyOrdersPageState extends State<MyOrdersPage> {
+class _MyOrdersPageState extends State<MyOrdersPage> with WidgetsBindingObserver {
   Timer? _refreshTimer;
   StreamSubscription<void>? _pushUpdates;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _refreshTimer = Timer.periodic(const Duration(seconds: 10), (_) => _refreshIfVisible());
     if (sl.isRegistered<PushNotificationsService>()) {
       _pushUpdates = sl<PushNotificationsService>().foregroundUpdates.listen(
@@ -44,7 +45,13 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshIfVisible();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _refreshTimer?.cancel();
     unawaited(_pushUpdates?.cancel());
     super.dispose();

@@ -145,8 +145,8 @@ void main() {
         }))
         .map((widget) => (widget.key! as ValueKey<String>).value);
     expect(keys, <String>[
-      'category_card_second',
       'category_card_first',
+      'category_card_second',
       'category_card_third',
     ]);
     expect(requests, 1);

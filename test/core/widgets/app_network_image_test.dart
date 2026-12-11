@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:luqma_app/core/cache/public_image_cache.dart';
 import 'package:luqma_app/core/widgets/app_network_image.dart';
 
 void main() {
@@ -39,18 +40,22 @@ void main() {
     }
   });
 
-  testWidgets(
-      'network artwork uses Flutter cache and handles test HTTP failure',
+  testWidgets('HTTPS artwork uses a bounded placeholder until bytes arrive',
       (tester) async {
-    // TestWidgetsFlutterBinding rejects network images locally; no external IO.
     await pumpImage(tester, '  https://example.test/store.png  ');
-    final image = tester.widget<Image>(find.byType(Image));
-    expect(image.image, isA<NetworkImage>());
-    expect((image.image as NetworkImage).url, 'https://example.test/store.png');
+    final image = tester.widget<AppNetworkImage>(find.byType(AppNetworkImage));
     expect(image.fit, BoxFit.cover);
-    expect(image.excludeFromSemantics, isTrue);
     expect(find.byKey(const Key('image_fallback')), findsOneWidget);
-    expect(find.byKey(const Key('app_network_image_error')), findsOneWidget);
+    expect(tester.getSize(find.byType(AppNetworkImage)), const Size(100, 100));
     expect(tester.takeException(), isNull);
+  });
+
+  test('public image resolution limits relative URLs to the API origin', () {
+    expect(publicImageUri('/uploads/photo.jpg', allowRelative: true)?.path,
+        '/uploads/photo.jpg');
+    expect(publicImageUri('//example.test/uploads/photo.jpg', allowRelative: true),
+        isNull);
+    expect(publicImageUri('https://example.test/photo.jpg#old')?.toString(),
+        'https://example.test/photo.jpg');
   });
 }

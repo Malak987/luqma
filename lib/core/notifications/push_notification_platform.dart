@@ -61,15 +61,17 @@ class PushNotificationPlatform {
   Future<String?> getToken() => FirebaseMessaging.instance.getToken();
   Future<void> deleteToken() => FirebaseMessaging.instance.deleteToken();
 
-  Future<void> show(int id, RemoteNotification notice, String payload) =>
+  Future<void> show(int id, RemoteNotification notice, String payload,
+          {DateTime? eventTime}) =>
       _local.show(
         id: id,
         title: notice.title,
         body: notice.body,
-        notificationDetails: const NotificationDetails(
+        notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(channelId, 'Luqma',
-            icon: _icon, importance: Importance.high, priority: Priority.high),
-          iOS: DarwinNotificationDetails(),
+            icon: _icon, importance: Importance.high, priority: Priority.high,
+            showWhen: true, when: eventTime?.millisecondsSinceEpoch),
+          iOS: const DarwinNotificationDetails(),
         ),
         payload: payload,
       );

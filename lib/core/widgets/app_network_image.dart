@@ -1,42 +1,106 @@
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-final RegExp _imageWhitespace = RegExp(r'\s');
+import '../cache/public_image_cache.dart';
 
-/// The existing Image.network/ImageCache convention, shared without adding an
-/// HTTP client, disk cache, asset dependency or preloading the entire catalog.
-class AppNetworkImage extends StatelessWidget {
-  const AppNetworkImage(
-      {required this.url,
-      required this.placeholder,
-      this.fit = BoxFit.cover,
-      super.key});
+class AppNetworkImage extends StatefulWidget {
+  const AppNetworkImage({
+    required this.url,
+    required this.placeholder,
+    this.fit = BoxFit.cover,
+    this.freshness = const Duration(days: 7),
+    this.allowRelative = false,
+    super.key,
+  });
 
   final String? url;
   final Widget placeholder;
   final BoxFit fit;
+  final Duration freshness;
+  final bool allowRelative;
+
+  @override
+  State<AppNetworkImage> createState() => _AppNetworkImageState();
+}
+
+class _AppNetworkImageState extends State<AppNetworkImage> {
+  Uri? _uri;
+  Stream<Uint8List>? _bytes;
+
+  @override
+  void initState() {
+    super.initState();
+    _updateImage();
+  }
+
+  @override
+  void didUpdateWidget(AppNetworkImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.url != oldWidget.url ||
+        widget.allowRelative != oldWidget.allowRelative ||
+        widget.freshness != oldWidget.freshness) {
+      _updateImage();
+    }
+  }
+
+  void _updateImage() {
+    final uri = publicImageUri(widget.url, allowRelative: widget.allowRelative);
+    _uri = uri;
+    _bytes = uri == null || kIsWeb
+        ? null
+        : publicImages.watch(uri, widget.freshness);
+  }
+
+  Widget _fallback() => KeyedSubtree(
+        key: const ValueKey<String>('app_network_image_error'),
+        child: widget.placeholder,
+      );
 
   @override
   Widget build(BuildContext context) {
-    final value = url?.trim() ?? '';
-    final uri = Uri.tryParse(value);
-    // Cleartext and credentialed URLs are not loaded. Android already blocks
-    // cleartext; this also covers other platforms and userinfo tricks.
-    if (uri == null ||
-        uri.scheme != 'https' ||
-        uri.host.isEmpty ||
-        uri.userInfo.isNotEmpty ||
-        (uri.hasPort && uri.port != 443) ||
-        _imageWhitespace.hasMatch(value)) return placeholder;
-    return Image.network(
-      value,
-      fit: fit,
-      excludeFromSemantics: true,
-      frameBuilder: (context, child, frame, synchronous) =>
-          synchronous || frame != null ? child : placeholder,
-      errorBuilder: (context, error, stackTrace) => KeyedSubtree(
-        key: const ValueKey<String>('app_network_image_error'),
-        child: placeholder,
-      ),
+    final uri = _uri;
+    if (uri == null) return widget.placeholder;
+    if (kIsWeb) {
+      return Image.network(
+        uri.toString(),
+        fit: widget.fit,
+        excludeFromSemantics: true,
+        frameBuilder: (_, child, frame, synchronous) =>
+            synchronous || frame != null ? child : widget.placeholder,
+        errorBuilder: (_, __, ___) => _fallback(),
+      );
+    }
+    return StreamBuilder<Uint8List>(
+      key: ValueKey(uri),
+      stream: _bytes,
+      builder: (context, snapshot) {
+        final bytes = snapshot.data;
+        if (bytes == null) {
+          return snapshot.connectionState == ConnectionState.done
+              ? _fallback()
+              : widget.placeholder;
+        }
+        return LayoutBuilder(builder: (context, constraints) {
+          final displayWidth = constraints.maxWidth;
+          final dpr = MediaQuery.devicePixelRatioOf(context);
+          final cacheWidth = displayWidth.isFinite && displayWidth > 0
+              ? (displayWidth * dpr).round().clamp(1, 1024).toInt()
+              : 1024;
+          return Image.memory(
+            bytes,
+            cacheWidth: cacheWidth,
+            fit: widget.fit,
+            gaplessPlayback: true,
+            excludeFromSemantics: true,
+            errorBuilder: (_, __, ___) {
+              publicImages.invalidate(uri);
+              return _fallback();
+            },
+          );
+        });
+      },
     );
   }
 }

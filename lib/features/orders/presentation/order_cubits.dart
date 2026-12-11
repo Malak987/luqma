@@ -82,7 +82,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     final getStore = _getStore;
     final getStores = _getStores;
     if (getStore == null || getStores == null) return null;
-    final store = (await getStore(storeId)).store;
+    final store = (await getStore(storeId, force: !includeTiming)).store;
     if (store.isDelivery == false) return null;
     final destination =
         (latitude: address.latitude, longitude: address.longitude);

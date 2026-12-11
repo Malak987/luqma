@@ -18,6 +18,7 @@ import 'notification_tap_router.dart';
 import 'notification_error_log.dart';
 import 'notification_destination_resolver.dart';
 import 'push_notification_platform.dart';
+import 'notification_time.dart';
 
 /// Notification messages are displayed by the OS in the background. Data-only
 /// messages need a verified payload/audience contract before they are displayed.
@@ -102,7 +103,7 @@ class PushNotificationsService with WidgetsBindingObserver {
     final bootOwner = _preferences.getString(_ownerKey);
     final bootEpoch = _accountEpoch;
     try {
-      final project = await _platform.initializeFirebase();
+      final project = await _platform.initializeFirebase().timeout(const Duration(seconds: 12));
       if (_disposed) return;
       if (project.projectId != 'luqma-c3766' ||
           project.messagingSenderId != '587240620921') {
@@ -494,7 +495,12 @@ class PushNotificationsService with WidgetsBindingObserver {
       final payload = jsonEncode(
         {'owner': binding.user, 'data': message.data, 'id': message.messageId},
       );
-      await _platform.show(id, notice, payload);
+      await _platform.show(id, notice, payload,
+          eventTime: notificationEventTime(
+            createdAt: message.data['createdAt'],
+            sentTime: message.sentTime,
+            receivedAt: DateTime.now(),
+          ));
       if (_android
           ? !_isCurrent(epoch) || _rotating || _androidForegroundBinding != binding
           : _synced?.user != binding.user || _ending) {

@@ -14,6 +14,20 @@ import '../support/menu_fixtures.dart';
 const _query = MenuItemQuery(storeId: storeId, pageNumber: 1, pageSize: 20);
 
 void main() {
+  test('invalid menu category store IDs never reach the HTTP client', () async {
+    final harness = _Harness(body: catalogEnvelope(data: [menuCategoryJson()]));
+    for (final id in ['', ' ', 'not-an-id', '$storeId&onlyActive=false']) {
+      await expectLater(harness.source.getActiveCategories(id),
+          throwsA(isA<RemoteException>().having(
+              (e) => e.code, 'code', FailureCode.validation)));
+      expect(harness.request, isNull);
+    }
+    expect((await harness.source.getActiveCategories(' $storeId ')).single.id,
+        menuCategoryId);
+    expect(harness.request?.queryParameters,
+        {'storeId': storeId, 'onlyActive': true});
+  });
+
   test('MenuCategory anonymous GET has only real storeId and onlyActive=true',
       () async {
     final harness = _Harness(body: catalogEnvelope(data: [menuCategoryJson()]));

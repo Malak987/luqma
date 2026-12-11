@@ -14,11 +14,14 @@ class CategorySnapshotCacheImpl implements CategorySnapshotCache {
   Future<void> _mainWrite = Future<void>.value();
   static const _mainKey = 'catalog_categories_v1_main';
   static const _menuPrefix = 'catalog_categories_v1_menu_';
+  static const _maxSnapshotBytes = 16 * 1024;
+  static const _maxMenuSnapshots = 24;
+  Future<void> _menuWrite = Future<void>.value();
 
   List<T>? _read<T>(String key, T Function(Object?) parse) {
     try {
       final raw = _preferences.getString(key);
-      if (raw == null) return null;
+      if (raw == null || utf8.encode(raw).length > _maxSnapshotBytes) return null;
       final decoded = jsonDecode(raw);
       if (decoded is! List) return null;
       return List<T>.unmodifiable(decoded.map(parse));
@@ -50,7 +53,10 @@ class CategorySnapshotCacheImpl implements CategorySnapshotCache {
               'isActive': x.isActive,
             })
         .toList();
-    await _preferences.setString(_mainKey, jsonEncode(values));
+    final payload = jsonEncode(values);
+    if (utf8.encode(payload).length <= _maxSnapshotBytes) {
+      await _preferences.setString(_mainKey, payload);
+    }
   }
 
   @override
@@ -82,7 +88,22 @@ class CategorySnapshotCacheImpl implements CategorySnapshotCache {
               'itemsCount': x.itemsCount,
             })
         .toList();
-    await _preferences.setString(
-        '$_menuPrefix${storeId.toLowerCase()}', jsonEncode(values));
+    final key = '$_menuPrefix${storeId.toLowerCase()}';
+    final payload = jsonEncode(values);
+    if (utf8.encode(payload).length > _maxSnapshotBytes) return;
+    final write = _menuWrite.then((_) async {
+      await _preferences.setString(key, payload);
+      final others = _preferences.getKeys()
+          .where((other) => other != key && other.startsWith(_menuPrefix))
+          .toList();
+      final excess = others.length - _maxMenuSnapshots + 1;
+      if (excess > 0) {
+        for (final entry in others.take(excess)) {
+          await _preferences.remove(entry);
+        }
+      }
+    });
+    _menuWrite = write.catchError((Object _) {});
+    await write;
   }
 }

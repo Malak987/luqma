@@ -1,5 +1,7 @@
 # Production readiness
 
+See the [final hardening report](FINAL_PRODUCTION_READINESS.md) for the source based on `3ccd214`. The findings below refer to the earlier audit snapshot.
+
 Date: 2026-12-10. This is an evidence record, not a launch approval.
 
 ## Scores

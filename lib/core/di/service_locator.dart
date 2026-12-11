@@ -1,3 +1,4 @@
+import '../cache/public_catalog_cache.dart';
 import '../../features/authentication/shared/domain/verification_resend_limiter.dart';
 import '../../features/catalog/domain/usecases/ensure_store_open_use_case.dart';
 import '../../features/account/data/repositories/account_deletion_repository_impl.dart';
@@ -139,7 +140,8 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
     if (preferences != null) {
       sl.registerSingleton<SharedPreferences>(preferences);
     } else {
-      final sharedPreferences = await SharedPreferences.getInstance();
+      final sharedPreferences = await SharedPreferences.getInstance()
+          .timeout(const Duration(seconds: 8));
       sl.registerSingleton<SharedPreferences>(sharedPreferences);
     }
   }
@@ -738,9 +740,13 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
     );
   }
 
+  if (!sl.isRegistered<PublicCatalogCache>()) {
+    sl.registerLazySingleton(PublicCatalogCache.new);
+  }
+
   if (!sl.isRegistered<StoreDiscoveryRemoteDataSource>()) {
     sl.registerLazySingleton<StoreDiscoveryRemoteDataSource>(
-      () => StoreDiscoveryRemoteDataSourceImpl(sl<DioClient>()),
+      () => StoreDiscoveryRemoteDataSourceImpl(sl<DioClient>(), cache: sl<PublicCatalogCache>()),
     );
   }
 
@@ -799,7 +805,7 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
 
   if (!sl.isRegistered<StoreMenuRemoteDataSource>()) {
     sl.registerLazySingleton<StoreMenuRemoteDataSource>(
-      () => StoreMenuRemoteDataSourceImpl(sl<DioClient>()),
+      () => StoreMenuRemoteDataSourceImpl(sl<DioClient>(), cache: sl<PublicCatalogCache>()),
     );
   }
 
@@ -845,7 +851,8 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
   if (!sl.isRegistered<StoreDetailsRepository>()) {
     sl.registerLazySingleton<StoreDetailsRepository>(
         () => StoreDetailsRepositoryImpl(sl<DioClient>(),
-            fulfillment: sl<StoreFulfillmentCache>()));
+            ttl: const Duration(seconds: 30),
+            fulfillment: sl<StoreFulfillmentCache>(), disk: sl<PublicCatalogCache>()));
   }
   if (!sl.isRegistered<GetStoreDetailsUseCase>()) {
     sl.registerLazySingleton<GetStoreDetailsUseCase>(
@@ -872,7 +879,7 @@ Future<void> configureDependencies({SharedPreferences? preferences}) async {
   // real endpoint without touching the UI.
   if (!sl.isRegistered<HomeAdsDataSource>()) {
     sl.registerLazySingleton<HomeAdsDataSource>(
-      () => AdvertisementDataSource(sl<DioClient>()),
+      () => AdvertisementDataSource(sl<DioClient>(), cache: sl<PublicCatalogCache>()),
     );
   }
 

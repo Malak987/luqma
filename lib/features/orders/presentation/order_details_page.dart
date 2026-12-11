@@ -134,7 +134,6 @@ class _OrderDetailsPageState extends State<OrderDetailsPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed &&
-        order.paymentMethod == PaymentMethod.instaPay &&
         order.status != 5 &&
         order.status != 6) {
       _refreshIfVisible();

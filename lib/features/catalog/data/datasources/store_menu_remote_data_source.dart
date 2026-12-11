@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 
 import '../../../../core/utils/diagnostic_log.dart';
 
 import '../../../../core/error/failures.dart';
+import '../../../../core/cache/public_catalog_cache.dart';
 import '../../../../core/network/api_constants.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../../core/network/inflight_request_gate.dart';
 import '../../domain/queries/menu_item_query.dart';
+import '../../domain/queries/catalog_identifiers.dart';
 import '../models/menu_category_model.dart';
 import '../models/menu_category_response_model.dart';
 import '../models/menu_item_page_model.dart';
@@ -17,16 +21,26 @@ abstract interface class StoreMenuRemoteDataSource {
 }
 
 class StoreMenuRemoteDataSourceImpl implements StoreMenuRemoteDataSource {
-  StoreMenuRemoteDataSourceImpl(this._client, {InFlightRequestGate? reads})
-      : _reads = reads ?? publicCatalogReads;
+  StoreMenuRemoteDataSourceImpl(this._client,
+      {InFlightRequestGate? reads, PublicCatalogCache? cache})
+      : _reads = reads ?? publicCatalogReads, _cache = cache;
   final DioClient _client;
   final InFlightRequestGate _reads;
+  final PublicCatalogCache? _cache;
 
   @override
-  Future<List<MenuCategoryModel>> getActiveCategories(String storeId) => _get(
+  Future<List<MenuCategoryModel>> getActiveCategories(String storeId) async {
+    final id = storeId.trim().toLowerCase();
+    if (!isCatalogId(id)) {
+      throw const RemoteException(
+          code: FailureCode.validation, message: 'A valid store ID is required');
+    }
+    return _get(
       ApiConstants.getAllMenuCategories,
-      {if (storeId.isNotEmpty) 'storeId': storeId, 'onlyActive': true},
-      (data) => MenuCategoryResponseModel.fromJson(data).items);
+      {'storeId': id, 'onlyActive': true},
+      (data) => MenuCategoryResponseModel.fromJson(data).items,
+    );
+  }
 
   @override
   Future<MenuItemPageModel> getItems(MenuItemQuery query) {
@@ -50,13 +64,31 @@ class StoreMenuRemoteDataSourceImpl implements StoreMenuRemoteDataSource {
   }
 
   Future<T> _get<T>(
-      String path, Map<String, Object> query, T Function(Object?) parse) {
-    return _reads.share(catalogReadKey(path, query), () async {
+      String path, Map<String, Object> query, T Function(Object?) parse) async {
+    final key = catalogReadKey(path, query);
+    final cache = _cache;
     try {
-      // Public browsing: no auth extra, token read, manual bearer or signout.
-      final response =
-          await _client.dio.get<Object?>(path, queryParameters: query);
-      return parse(response.data);
+      if (cache != null && query['storeId'] != null) {
+        return await cache.read(
+          key: key,
+          freshness: const Duration(minutes: 5),
+          refreshInBackground: path == ApiConstants.getAllMenuItems,
+          parse: parse,
+          cacheable: (body, value) => PublicCatalogCache.completeCollection(
+              body, value is List ? value.length : (value as MenuItemPageModel).items.length),
+          fetch: (cached) => _client.dio.get<Object?>(path,
+              queryParameters: query,
+              options: PublicCatalogCache.validators(cached)),
+        );
+      }
+      return await _reads.share(key, () async {
+        final response =
+            await _client.dio.get<Object?>(path, queryParameters: query);
+        return parse(response.data);
+      });
+    } on TimeoutException {
+      throw const RemoteException(
+          code: FailureCode.network, message: 'Catalog read timed out');
     } on DioException catch (error) {
       logDiagnostic(
         () => '[catalog] GET $path -> ${error.type} '
@@ -71,7 +103,6 @@ class StoreMenuRemoteDataSourceImpl implements StoreMenuRemoteDataSource {
           code: FailureCode.unknown,
           message: 'Invalid menu response: ${error.message}');
     }
-    });
   }
 
   RemoteException _mapError(DioException error) {

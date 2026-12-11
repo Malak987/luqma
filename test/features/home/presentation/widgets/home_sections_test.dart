@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:luqma_app/core/widgets/app_network_image.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -139,12 +140,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final images = tester
-          .widgetList<Image>(find.byType(Image))
-          .map((image) => image.image)
-          .toList();
-      final networkUrls = images
-          .whereType<NetworkImage>()
+      final networkUrls = tester
+          .widgetList<AppNetworkImage>(find.byType(AppNetworkImage))
+          .where((image) => image.url?.isNotEmpty ?? false)
           .map((image) => image.url)
           .toList();
 
@@ -180,9 +178,8 @@ void main() {
       await tester.pumpAndSettle();
 
       final urls = tester
-          .widgetList<Image>(find.byType(Image))
-          .map((image) => image.image)
-          .whereType<NetworkImage>()
+          .widgetList<AppNetworkImage>(find.byType(AppNetworkImage))
+          .where((image) => image.url?.isNotEmpty ?? false)
           .map((image) => image.url)
           .toList();
       expect(find.byType(StoreArtworkPlaceholder), findsWidgets);
@@ -215,9 +212,8 @@ void main() {
       await tester.pumpAndSettle();
 
       final urls = tester
-          .widgetList<Image>(find.byType(Image))
-          .map((image) => image.image)
-          .whereType<NetworkImage>()
+          .widgetList<AppNetworkImage>(find.byType(AppNetworkImage))
+          .where((image) => image.url?.isNotEmpty ?? false)
           .map((image) => image.url)
           .toList();
       // Cover first, logo badge second — neither slot is dropped.
@@ -248,9 +244,8 @@ void main() {
       await tester.pumpAndSettle();
 
       final urls = tester
-          .widgetList<Image>(find.byType(Image))
-          .map((image) => image.image)
-          .whereType<NetworkImage>()
+          .widgetList<AppNetworkImage>(find.byType(AppNetworkImage))
+          .where((image) => image.url?.isNotEmpty ?? false)
           .map((image) => image.url)
           .toList();
       expect(urls, <String>[
@@ -395,12 +390,11 @@ void main() {
         )],
       ));
       await tester.pumpAndSettle();
-      // TestWidgetsFlutterBinding rejects network images; the image request is
-      // present while AppNetworkImage's errorBuilder renders the fallback.
-      expect(find.byType(Image), findsOneWidget);
+      expect(tester.widgetList<AppNetworkImage>(find.byType(AppNetworkImage))
+          .map((image) => image.url), contains('https://example.test/broken.png'));
+      expect(find.byType(Image), findsNothing);
       expect(find.text('Broken Image'), findsOneWidget);
       expect(find.byType(StoreArtworkPlaceholder), findsNWidgets(2));
-      expect(find.byKey(const Key('app_network_image_error')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

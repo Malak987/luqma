@@ -77,6 +77,7 @@ class CatalogChoiceSelector extends StatelessWidget {
                       child: choice == null
                           ? Icon(Icons.grid_view_rounded, size: 32, color: colors.link)
                           : AppNetworkImage(url: choice.imageUrl, fit: BoxFit.cover,
+                              allowRelative: true, freshness: const Duration(days: 30),
                               placeholder: Icon(Icons.restaurant_menu_rounded, size: 32, color: colors.link)))),
                   ),
                   const SizedBox(height: AppSpacing.xs),

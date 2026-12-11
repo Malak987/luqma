@@ -1,6 +1,9 @@
 import 'package:dio/dio.dart';
 import '../../../../core/error/failures.dart';
+import '../../../../core/cache/public_catalog_cache.dart';
+import '../../../../core/network/inflight_request_gate.dart';
 import '../../../../core/network/dio_client.dart';
+import '../../domain/entities/store.dart';
 import '../../domain/queries/catalog_identifiers.dart';
 import '../../domain/repositories/store_details_repository.dart';
 import '../models/catalog_response_envelope_model.dart';
@@ -12,10 +15,13 @@ import 'store_fulfillment_cache.dart';
 class StoreDetailsRepositoryImpl implements StoreDetailsRepository {
   StoreDetailsRepositoryImpl(this._client,
       {this.ttl = const Duration(minutes: 3), DateTime Function()? clock,
-      StoreFulfillmentCache? fulfillment})
-      : _clock = clock ?? DateTime.now, _fulfillment = fulfillment;
+      StoreFulfillmentCache? fulfillment, PublicCatalogCache? disk})
+      : _clock = clock ?? DateTime.now, _fulfillment = fulfillment, _disk = disk;
   final DioClient _client;
   final StoreFulfillmentCache? _fulfillment;
+  final PublicCatalogCache? _disk;
+  int _requestSequence = 0;
+  final _latest = <String, int>{};
   final Duration ttl;
   final DateTime Function() _clock;
   final Map<String, StoreDetailsSnapshot> _cache = {};
@@ -46,38 +52,57 @@ class StoreDetailsRepositoryImpl implements StoreDetailsRepository {
         age < ttl) {
       return Future.value(previous);
     }
-    final running = _inFlight[key];
+    final requestKey = force ? "live:$key" : key;
+    final running = _inFlight[requestKey];
     if (running != null) return running;
-    final future = _fetch(id, location).then((snapshot) {
+    final generation = ++_requestSequence;
+    _latest[key] = generation;
+    final future = _fetch(id, location, force: force).then((snapshot) {
+      if (_latest[key] != generation) return snapshot;
       _cache.remove(key);
       _cache[key] = snapshot;
       if (_cache.length > 50) _cache.remove(_cache.keys.first);
       return snapshot;
     });
-    _inFlight[key] = future;
-    future.then<void>((_) => _inFlight.remove(key),
-        onError: (Object _, StackTrace __) {
-      _inFlight.remove(key);
-    });
+    _inFlight[requestKey] = future;
+    void clear() {
+      _inFlight.remove(requestKey);
+      if (_latest[key] == generation) _latest.remove(key);
+    }
+    future.then<void>((_) => clear(), onError: (Object _, StackTrace __) => clear());
     return future;
   }
 
   Future<StoreDetailsSnapshot> _fetch(
-      String id, StoreDetailsLocation? location) async {
+      String id, StoreDetailsLocation? location, {required bool force}) async {
     try {
-      final response = await _client.dio.get<Object?>(
-        '/api/Store/GetById/$id',
-        queryParameters: location == null
-            ? null
-            : {'latitude': location.latitude, 'longitude': location.longitude},
-      );
-      final store = StoreModel.fromJson(
-              CatalogResponseEnvelopeModel.fromJson(response.data)
-                  .requireSuccess())
-          .toDomain();
-      if (store.id.toLowerCase() != id.toLowerCase()) {
-        throw const FailureException(Failure(FailureCode.unknown));
+      final path = '/api/Store/GetById/$id';
+      final query = <String, Object>{
+        if (location != null) ...{
+          'latitude': location.latitude,
+          'longitude': location.longitude,
+        },
+      };
+      Store parse(Object? data) {
+        final store = StoreModel.fromJson(
+            CatalogResponseEnvelopeModel.fromJson(data).requireSuccess()).toDomain();
+        if (store.id.toLowerCase() != id.toLowerCase()) {
+          throw const FailureException(Failure(FailureCode.unknown));
+        }
+        return store;
       }
+      final disk = _disk;
+      final store = disk == null || force
+          ? parse((await _client.dio.get<Object?>(
+              path, queryParameters: query.isEmpty ? null : query)).data)
+          : await disk.read(
+              key: catalogReadKey(path, query),
+              freshness: ttl,
+              parse: parse,
+              fetch: (cached) => _client.dio.get<Object?>(path,
+                  queryParameters: query.isEmpty ? null : query,
+                  options: PublicCatalogCache.validators(cached)),
+            );
       return StoreDetailsSnapshot(_fulfillment?.resolve(store) ?? store, _clock());
     } on FailureException {
       rethrow;

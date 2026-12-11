@@ -40,6 +40,21 @@ NotificationTapRouter _orderRouter(Future<OrdersPage> Function(int) getMyOrders)
     ).resolve);
 
 void main() {
+  _testAndroidWidgets('a hung Firebase startup times out independently',
+      (tester) async {
+    final setup = await _Setup.create(tester);
+    final gate = setup.platform.firebaseGate = Completer<void>();
+    final start = setup.service.start();
+    await tester.pump(const Duration(seconds: 12));
+    await start;
+    expect(setup.logs, contains(contains('firebase_initialization_failed')));
+    expect(setup.platform.presentationStarted, isFalse);
+    expect(setup.upload.calls, isEmpty);
+    gate.complete();
+    await tester.pump();
+    expect(setup.platform.presentationStarted, isFalse);
+  });
+
   _testAndroidWidgets('initialization reports a safe category without the error text', (tester) async {
     final setup = await _Setup.create(tester);
     setup.platform.initializationError = StateError('sensitive initialization detail');
@@ -226,8 +241,10 @@ void main() {
       'type': 'order_status',
       'recipientUserId': owner,
       'orderId': order,
+      'createdAt': '2026-06-20T13:30:00+03:00',
     });
     await tester.pump();
+    expect(setup.platform.lastEventTime, DateTime.utc(2026, 6, 20, 10, 30));
     expect(resolved, isEmpty);
     expect(routes, isEmpty);
     expect(setup.platform.lastShownPayload, isNotNull);
@@ -605,6 +622,8 @@ class _Platform extends PushNotificationPlatform {
   int initialReads = 0;
   final shown = <int>[];
   Object? initializationError;
+  Completer<void>? firebaseGate;
+  DateTime? lastEventTime;
   bool presentationStarted = false;
   AuthorizationStatus authorization = AuthorizationStatus.authorized;
   String? token = 'device-a';
@@ -616,6 +635,7 @@ class _Platform extends PushNotificationPlatform {
   @override
   Future<PushProject> initializeFirebase() async {
     if (initializationError case final failure?) throw failure;
+    await firebaseGate?.future;
     return (projectId: 'luqma-c3766', messagingSenderId: '587240620921');
   }
   @override
@@ -662,8 +682,10 @@ class _Platform extends PushNotificationPlatform {
     token = 'rotated-token';
   }
   @override
-  Future<void> show(int id, RemoteNotification notice, String payload) async {
+  Future<void> show(int id, RemoteNotification notice, String payload,
+      {DateTime? eventTime}) async {
     lastShownPayload = payload;
+    lastEventTime = eventTime;
     shown.add(id);
   }
   @override

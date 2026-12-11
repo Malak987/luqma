@@ -1,8 +1,6 @@
 
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
-import '../../../../core/constants/app_assets.dart';
 import '../../../../core/extensions/locale_extensions.dart';
 import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -167,77 +165,16 @@ class HomeCategories extends StatelessWidget {
     );
   }
 
-  /// Restaurants, sweets, drinks, pharmacy, then everything else untouched.
-  /// The sort is stable, so unknown categories keep the API order.
   static List<HomeCategory> _ordered(List<HomeCategory> input) {
-    final indexed = input.asMap().entries.toList()
+    final indexed = input.indexed.toList()
       ..sort((a, b) {
-        final byRank = _rankOf(a.value).compareTo(_rankOf(b.value));
-        return byRank != 0 ? byRank : a.key.compareTo(b.key);
+        final order = a.$2.displayOrder.compareTo(b.$2.displayOrder);
+        return order == 0 ? a.$1.compareTo(b.$1) : order;
       });
-
-    return indexed.map((e) => e.value).toList(growable: false);
-  }
-
-  static int _rankOf(HomeCategory category) {
-    final names =
-    '${category.nameAr} ${category.nameEn}'.toLowerCase();
-
-    bool has(List<String> terms) => terms.any(names.contains);
-
-    if (has(_CategoryTerms.restaurants)) return 0;
-    if (has(_CategoryTerms.sweets)) return 1;
-    if (has(_CategoryTerms.drinks)) return 2;
-    if (has(_CategoryTerms.pharmacy)) return 3;
-
-    return 4;
+    return indexed.map((entry) => entry.$2).toList(growable: false);
   }
 }
 
-/// Arabic and English terms used to identify the main categories.
-abstract final class _CategoryTerms {
-  static const pharmacy = <String>[
-    'صيدليات',
-    'صيدلية',
-    'أدوية',
-    'دواء',
-    'pharmacy',
-  ];
-
-  static const drinks = <String>[
-    'مشروبات',
-    'مشروب',
-    'عصائر',
-    'drinks',
-    'beverages',
-  ];
-
-  static const sweets = <String>[
-    'حلويات',
-    'حلوى',
-    'كيك',
-    'dessert',
-    'sweets',
-    'cakes',
-  ];
-
-  static const restaurants = <String>[
-    'مأكولات',
-    'أطعمة',
-    'طعام',
-    'مطاعم',
-    'مطعم',
-    'وجبات',
-    'وجبات سريعة',
-    'food',
-    'foods',
-    'fast food',
-    'restaurant',
-    'restaurants',
-  ];
-}
-
-/// A unified category card with large artwork and a transparent label area.
 class _CategoryItem extends StatelessWidget {
   const _CategoryItem({
     required this.category,
@@ -321,164 +258,25 @@ class _CategoryItem extends StatelessWidget {
   }
 }
 
-/// Resolves category artwork.
-///
-/// Priority:
-/// 1. API-uploaded image (`iconUrl`) when provided by the backend.
-/// 2. Bundled 3D artwork for the four main categories (fallback).
-/// 3. Bundled SVG line art.
-/// 4. A semantic fallback icon.
 class _CategoryArtwork extends StatelessWidget {
-  const _CategoryArtwork({
-    required this.category,
-    required this.size,
-  });
+  const _CategoryArtwork({required this.category, required this.size});
 
   final HomeCategory category;
   final double size;
 
-  static const Map<String, String> _assets = <String, String>{
-    'vegetables': 'assets/category_icons/vegetables.svg',
-    'bakery': 'assets/category_icons/bakery.svg',
-    'grill': 'assets/category_icons/grill.svg',
-    'food': 'assets/category_icons/food.svg',
-  };
-
-  String get _names =>
-      '${category.nameAr} ${category.nameEn}'.toLowerCase();
-
-  bool _has(List<String> terms) => terms.any(_names.contains);
-
-  String? _imageForCategory() {
-    if (_has(_CategoryTerms.pharmacy)) {
-      return AppAssets.categoryPharmacy;
-    }
-    if (_has(_CategoryTerms.drinks)) {
-      return AppAssets.categoryDrinks;
-    }
-    if (_has(_CategoryTerms.sweets)) {
-      return AppAssets.categoryDesserts;
-    }
-    if (_has(_CategoryTerms.restaurants)) {
-      return AppAssets.categoryFastFood;
-    }
-    return null;
-  }
-
-  String? _lineArtForCategory() {
-    if (_has(const [
-      'خضروات',
-      'خضار',
-      'فواكه',
-      'vegetable',
-      'vegetables',
-    ])) {
-      return _assets['vegetables'];
-    }
-
-    if (_has(const [
-      'مخبوزات',
-      'خبز',
-      'معجنات',
-      'bakery',
-      'bread',
-      'pastry',
-    ])) {
-      return _assets['bakery'];
-    }
-
-    if (_has(const [
-      'مشويات',
-      'لحوم',
-      'شواء',
-      'grill',
-      'grills',
-      'meat',
-      'bbq',
-    ])) {
-      return _assets['grill'];
-    }
-
-    return null;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final localImage = _imageForCategory();
-    final localLineArt = _padded(_lineArt(context));
-
-    final Widget localFallback = localImage != null
-        ? Semantics(
-            image: true,
-            excludeSemantics: true,
-            child: Image.asset(
-              localImage,
-              key: ValueKey<String>(localImage),
-              width: double.infinity,
-              height: double.infinity,
-              fit: BoxFit.contain,
-              alignment: Alignment.center,
-              filterQuality: FilterQuality.high,
-              cacheWidth: (size * 3).round(),
-              errorBuilder: (_, __, ___) => localLineArt,
-            ),
-          )
-        : localLineArt;
-
-    final iconUrl = category.iconUrl?.trim();
-    if (iconUrl != null && iconUrl.isNotEmpty) {
-      return AppNetworkImage(
-        url: iconUrl,
-        fit: BoxFit.contain,
-        placeholder: localFallback,
-      );
-    }
-
-    return localFallback;
-  }
-
-  Widget _padded(Widget child) {
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.all(size * .08),
-        child: child,
-      ),
-    );
-  }
-
-  Widget _lineArt(BuildContext context) {
-    final theme = Theme.of(context);
-
-    final colors =
-        theme.extension<AppSemanticColors>() ?? AppSemanticColors.light;
-
-    final isDark = theme.brightness == Brightness.dark;
-    final asset = _lineArtForCategory();
-
-    if (asset == null) {
-      return Icon(
-        Icons.restaurant_menu_rounded,
-        size: size * .65,
-        color: colors.primary,
-      );
-    }
-
-    final svg = SvgPicture.asset(
-      asset,
-      key: ValueKey<String>(asset),
+    final colors = Theme.of(context).extension<AppSemanticColors>() ??
+        AppSemanticColors.light;
+    return AppNetworkImage(
+      url: category.iconUrl,
       fit: BoxFit.contain,
-      excludeFromSemantics: true,
-    );
-
-    // Keep the original burgundy line art readable in dark mode.
-    return isDark
-        ? ColorFiltered(
-      colorFilter: const ColorFilter.mode(
-        Color(0xFFE59AA3),
-        BlendMode.srcIn,
+      allowRelative: true,
+      freshness: const Duration(days: 30),
+      placeholder: Center(
+        child: Icon(Icons.restaurant_menu_rounded,
+            size: size * .65, color: colors.primary),
       ),
-      child: svg,
-    )
-        : svg;
+    );
   }
 }

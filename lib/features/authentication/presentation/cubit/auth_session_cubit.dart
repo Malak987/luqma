@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/storage/secure_storage_service.dart';
@@ -24,6 +26,8 @@ class AuthSessionCubit extends Cubit<AuthSessionState> {
   bool _deleting = false;
   int _generation = 0;
   Future<void>? _clearing;
+  Timer? _sessionReadTimer;
+  Completer<List<String?>>? _sessionRead;
 
   Future<void> deleteAccount({required Future<bool> Function() confirm}) async {
     if (_deleting || isClosed) return;
@@ -69,7 +73,13 @@ class AuthSessionCubit extends Cubit<AuthSessionState> {
 
   Future<void> checkSession() async {
     final clearing = _clearing;
-    if (clearing != null) await clearing;
+    if (clearing != null) {
+      try {
+        await clearing;
+      } catch (_) {
+        return;
+      }
+    }
     if (isClosed || state.status == AuthSessionStatus.checking) return;
     final generation = _generation;
     emit(const AuthSessionState.checking());
@@ -77,12 +87,15 @@ class AuthSessionCubit extends Cubit<AuthSessionState> {
     DateTime? expiration;
     String? token;
     try {
-      token = await _secureStorageService.getToken();
-      expiration = DateTime.tryParse(
-        await _secureStorageService.getExpiresAt() ?? '',
-      );
+      final credentials = await _readCredentials();
+      if (credentials.isEmpty) return;
+      token = credentials[0];
+      expiration = DateTime.tryParse(credentials[1] ?? '');
     } catch (_) {
-      token = null;
+      if (!isClosed && generation == _generation) {
+        emit(const AuthSessionState.unavailable());
+      }
+      return;
     }
     if (isClosed || generation != _generation) return;
     if (token == null ||
@@ -96,9 +109,52 @@ class AuthSessionCubit extends Cubit<AuthSessionState> {
     }
   }
 
+  Future<List<String?>> _readCredentials() async {
+    final result = Completer<List<String?>>();
+    _sessionRead = result;
+    final timer = _sessionReadTimer = Timer(const Duration(seconds: 6),
+        () => result.completeError(TimeoutException('Session restoration')));
+    try {
+      unawaited(Future.wait<String?>([
+        _secureStorageService.getToken(),
+        _secureStorageService.getExpiresAt(),
+      ], eagerError: true)
+          .then<void>((credentials) {
+        if (!result.isCompleted) result.complete(credentials);
+      }, onError: (Object error, StackTrace stack) {
+        if (!result.isCompleted) result.completeError(error, stack);
+      }));
+      return await result.future;
+    } finally {
+      timer.cancel();
+      if (identical(_sessionRead, result)) {
+        _sessionRead = null;
+        _sessionReadTimer = null;
+      }
+    }
+  }
+
+  void cancelSessionCheck() {
+    final pending = _sessionRead;
+    if (pending == null || pending.isCompleted) return;
+    _generation++;
+    _sessionReadTimer?.cancel();
+    pending.complete(const []);
+    if (!isClosed && state.status == AuthSessionStatus.checking) {
+      emit(const AuthSessionState.unavailable());
+    }
+  }
+
+  @override
+  Future<void> close() {
+    cancelSessionCheck();
+    return super.close();
+  }
+
   Future<void> logout() {
     final pending = _clearing;
     if (pending != null) return pending;
+    cancelSessionCheck();
     _generation++;
     return _clearing = _clearSession().whenComplete(() {
       _clearing = null;

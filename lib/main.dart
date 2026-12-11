@@ -1,16 +1,17 @@
 import 'dart:async';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'app/app.dart';
 import 'core/di/service_locator.dart';
+import 'core/localization/app_localizations.dart';
+import 'core/services/app_readiness_service.dart';
+import 'core/theme/app_theme.dart';
+import 'core/utils/diagnostic_log.dart';
+import 'features/splash/presentation/pages/splash_page.dart';
 import 'core/notifications/push_notifications_service.dart';
-import 'core/network/api_constants.dart';
-import 'core/network/dio_client.dart';
-import 'core/network/retry_interceptor.dart';
 import 'core/presentation/cubit/app_settings_cubit.dart';
 import 'features/authentication/presentation/cubit/auth_session_cubit.dart';
 import 'features/onboarding/presentation/cubit/onboarding_cubit.dart';
@@ -23,54 +24,65 @@ Future<void> main() async {
     debugPrint = (String? message, {int? wrapWidth}) {};
   }
 
-  await configureDependencies();
+  runApp(const LuqmaStartup());
+}
 
-  // Fire-and-forget: wakes the sleeping backend and opens the TLS connection
-  // while the splash/onboarding/login screens are shown, so the first real
-  // request (login, address, home) no longer pays the cold-start cost.
-  unawaited(_warmUpBackend());
+class LuqmaStartup extends StatefulWidget {
+  const LuqmaStartup({super.key, this.configure});
 
-  final startPushEarly =
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-  if (startPushEarly) {
+  final Future<void> Function()? configure;
+
+  @override
+  State<LuqmaStartup> createState() => _LuqmaStartupState();
+}
+
+class _LuqmaStartupState extends State<LuqmaStartup> {
+  bool _ready = false;
+  final _startup = Stopwatch()..start();
+
+  bool _timedFirstFrame = false;
+
+  Future<void> _prepare(BuildContext context) async {
+    if (!_timedFirstFrame) {
+      _timedFirstFrame = true;
+      logDiagnostic(() =>
+          'Startup first framework frame in ${_startup.elapsedMilliseconds} ms');
+    }
+    await (widget.configure?.call() ?? configureDependencies());
+    if (!mounted || !context.mounted) return;
+    logDiagnostic(() =>
+        'Startup dependencies ready in ${_startup.elapsedMilliseconds} ms');
+    // Register after Flutter can draw. Onboarding assets and push setup are
+    // independent of the local authentication and address gates.
+    unawaited(AppReadinessService.prepareApp(context)
+        .timeout(const Duration(seconds: 4))
+        .catchError((Object _) =>
+            logDiagnostic(() => 'Startup asset preload unavailable')));
     unawaited(sl<PushNotificationsService>().start());
   }
 
-  runApp(
-    MultiBlocProvider(
+  @override
+  Widget build(BuildContext context) {
+    if (!_ready) {
+      return MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: SplashPage(
+          readinessTask: _prepare,
+          onSplashCompleted: () => setState(() => _ready = true),
+        ),
+      );
+    }
+    return MultiBlocProvider(
       providers: <BlocProvider<dynamic>>[
-        BlocProvider<AppSettingsCubit>.value(
-          value: sl<AppSettingsCubit>(),
-        ),
-        BlocProvider<AuthSessionCubit>.value(
-          value: sl<AuthSessionCubit>(),
-        ),
-        BlocProvider<OnboardingCubit>(
-          create: (_) => sl<OnboardingCubit>(),
-        ),
+        BlocProvider<AppSettingsCubit>.value(value: sl<AppSettingsCubit>()),
+        BlocProvider<AuthSessionCubit>.value(value: sl<AuthSessionCubit>()),
+        BlocProvider<OnboardingCubit>(create: (_) => sl<OnboardingCubit>()),
       ],
-      child: const LuqmaApp(),
-    ),
-  );
-  if (!startPushEarly) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(sl<PushNotificationsService>().start());
-    });
-  }
-}
-
-Future<void> _warmUpBackend() async {
-  try {
-    await sl<DioClient>().dio.get<Object?>(
-          ApiConstants.getAllMainCategories,
-          options: Options(
-            extra: <String, dynamic>{
-              DioClient.requiresAuthenticationExtraKey: false,
-              RetryInterceptor.disableKey: true,
-            },
-          ),
-        );
-  } catch (_) {
-    // Best effort only; real requests handle their own errors.
+      child: const LuqmaApp(startupSplashComplete: true),
+    );
   }
 }

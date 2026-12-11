@@ -20,13 +20,17 @@ import '../features/splash/presentation/pages/splash_page.dart';
 import '../core/di/service_locator.dart';
 
 class LuqmaApp extends StatefulWidget {
-  const LuqmaApp({super.key});
+  const LuqmaApp({this.startupSplashComplete = false, super.key});
+
+  final bool startupSplashComplete;
 
   @override
   State<LuqmaApp> createState() => _LuqmaAppState();
 }
 
 class _LuqmaAppState extends State<LuqmaApp> with WidgetsBindingObserver {
+  AuthSessionCubit? _session;
+
   @override
   void initState() {
     super.initState();
@@ -37,14 +41,25 @@ class _LuqmaAppState extends State<LuqmaApp> with WidgetsBindingObserver {
         return;
       }
 
-      context.read<AuthSessionCubit>().checkSession();
+      _session = context.read<AuthSessionCubit>();
+      _session?.checkSession();
     });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _session?.cancelSessionCheck();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final session = _session;
+    if (state == AppLifecycleState.resumed &&
+        session?.state.status == AuthSessionStatus.unavailable) {
+      session?.checkSession();
+    }
   }
 
   @override
@@ -108,7 +123,9 @@ class _LuqmaAppState extends State<LuqmaApp> with WidgetsBindingObserver {
           // Initial screen
           // ------------------------------------------------------------
 
-          home: const _AppStartupGate(),
+          home: widget.startupSplashComplete
+              ? const _RootFlowGate()
+              : const _AppStartupGate(),
         );
       },
     );
@@ -214,6 +231,17 @@ class _RootFlowGate extends StatelessWidget {
               case AuthSessionStatus.initial:
               case AuthSessionStatus.checking:
                 return const _AuthLoadingScreen();
+
+              case AuthSessionStatus.unavailable:
+                return Scaffold(
+                  body: Center(
+                    child: TextButton.icon(
+                      onPressed: context.read<AuthSessionCubit>().checkSession,
+                      icon: const Icon(Icons.refresh),
+                      label: Text(AppLocalizations.of(context).cart.retry),
+                    ),
+                  ),
+                );
 
               case AuthSessionStatus.unauthenticated:
                 return BlocProvider<LoginCubit>(

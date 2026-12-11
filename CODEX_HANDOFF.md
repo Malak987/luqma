@@ -1,5 +1,12 @@
 # Codex handoff
 
+Current archive baseline `3ccd21485a68176069b01a2b5aa94bbd2ada7350` on `security/final-hardening`. The additional changes are applied to this source archive. Read [the final production readiness report](docs/FINAL_PRODUCTION_READINESS.md) for verification results, the cache policies and changed paths. Use [local setup](LOCAL_SETUP.md) and the updated [Android device checklist](docs/security/ANDROID_DEVICE_CHECKLIST.md) for the first verification on Fedora. No GitHub authentication, push, or merge was performed for this archive.
+
+The previous audit remains useful for its historical context. Its commit references and counts describe its own snapshot.
+
+<details>
+<summary>Previous audit at 98ccd18</summary>
+
 Snapshot: `98ccd18e280eaa9b00dc2305de0d38f8370e6316`  
 Branch: `security/production-readiness`  
 Parent of the branch: `main` at `9e347d87c680ee562fca08c4976a268dda67fd27`  
@@ -116,3 +123,5 @@ The Linux suite does not cover any of these. Mark a row only after the physical 
 - A measured FPS, battery, memory, or startup number.
 - That staging scenarios C, H, or D passed.
 - That a local mock run of 3 journeys stands for 1,000 customers.
+
+</details>

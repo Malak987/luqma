@@ -1,6 +1,6 @@
 # Local setup on Fedora
 
-This archive is the Flutter project at commit `98ccd18e280eaa9b00dc2305de0d38f8370e6316` on `security/production-readiness`. It contains the full tree, including the changes from all four commits on that branch. It does not contain `.git`, so `git log` will not work until you import history separately. The matching git bundle, if you still have it, is `security-production-readiness.bundle`. This zip is the source Codex should open.
+This archive is the complete Flutter source based on `3ccd21485a68176069b01a2b5aa94bbd2ada7350` on `security/final-hardening`, with the changes described in [the final readiness report](docs/FINAL_PRODUCTION_READINESS.md). It contains no Git history, generated build output, or release signing materials.
 
 Do not change the application id, Firebase files, API contracts, branding, UI, checkout field names, or payment codes while setting this up.
 
@@ -14,7 +14,7 @@ sudo dnf install -y git unzip zip curl wget java-17-openjdk-devel which
 
 You also need:
 
-- Flutter SDK `>=3.27.0`. The audit ran on Flutter 3.50.2 and Dart 3.14.2. Use that pair if you want analyzer output to be comparable. `pubspec.yaml` allows Dart `>=3.6.0 <4.0.0`.
+- Flutter SDK `>=3.27.0`. The audit ran on Flutter 3.50.2 and Dart 3.14.2. The final checks used Flutter 3.44.0 and Dart 3.12.0 in a disposable copy. With that SDK, run ordinary `flutter pub get` in the extracted project. The imported lockfile requires a five-package SDK resolution change on 3.44.0. See the final report before committing any lockfile change. `pubspec.yaml` allows Dart `>=3.6.0 <4.0.0`.
 - Android SDK with platform tools, build-tools, and a platform that matches `android/app/build.gradle.kts`. `flutter doctor -v` is the check that matters.
 - A physical Android device with USB debugging, or continue with Codex until the device is connected. This archive was not built into an APK or AAB.
 - k6, only when you run the load scripts. The local script check used k6 0.57.0. In that version, `__ENV` is filled by `k6 run -e`, not by the shell environment.
@@ -24,9 +24,9 @@ Do not install a release keystore inside the extracted project. Keep it outside 
 ## 2. Extract and install dependencies
 
 ```bash
-unzip -t Luqma_Production_Ready_Source.zip
-unzip Luqma_Production_Ready_Source.zip -d "$HOME/src"
-cd "$HOME/src/Luqma_Production_Ready_Source"
+unzip -t Luqma_Final_Optimized_Source.zip
+unzip Luqma_Final_Optimized_Source.zip -d "$HOME/src"
+cd "$HOME/src/Luqma_Final_Optimized_Source"
 flutter --version
 flutter pub get
 ```
